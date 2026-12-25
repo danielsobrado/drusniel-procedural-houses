@@ -4,6 +4,8 @@ Medieval houses, towers, gates, street props and free-standing walls, built in c
 library) and a realtime three.js WebGPU workshop for authoring with it (the Lab). It works with a
 mouse and on a phone.
 
+**Live demo:** [danielsobrado.github.io/drusniel-procedural-houses](https://danielsobrado.github.io/drusniel-procedural-houses/)
+
 ![The Lab with a jettied tavern](docs/images/house.jpg)
 
 ## The Lab

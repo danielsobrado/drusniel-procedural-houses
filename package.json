@@ -59,7 +59,7 @@
     "verify": "npm run check:config && npm run test && npm run build:app && npm run build:lib",
     "pack:check": "npm run build:lib && node scripts/verify-packed-package.mjs",
     "predeploy": "npm run build:app",
-    "deploy": "gh-pages -d dist -b gh-pages"
+    "deploy": "gh-pages --nojekyll -d dist -b gh-pages"
   },
   "peerDependencies": {
     "three": ">=0.185.0 <1"
