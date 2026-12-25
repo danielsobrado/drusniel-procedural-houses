@@ -1,0 +1,175 @@
+# Using the houses in a game
+
+`@drusniel/procedural-house` builds what the Procedural House Lab shows: houses, towers, gates, walls, street
+props and 382 free-form designs, each with three levels of detail, weathered materials and collision. The Lab
+uses the same modules, so there is one implementation.
+
+> Status: beta. The recipe format is versioned apart from the package.
+
+```text
+@drusniel/procedural-house
+        +-- .            recipes and typed-array meshes; no DOM, no renderer
+        +-- ./presets    423 designs and the built-in materials
+        +-- ./collision  one solid mesh, or wall lines for a walker
+        +-- ./three      objects, materials, weather, levels of detail, GLB
+        +-- ./worker     geometry off the page's thread
+        +-- ./walls      free-standing walls, drawn as a line and edited
+        +-- ./walls-worker
+```
+
+## Install
+
+three.js `>=0.185` is a peer dependency. Materials are node materials, so use `WebGPURenderer` (it falls back
+to WebGL 2 by itself). The package is not on npm yet:
+
+```bash
+npm install github:danielsobrado/drusniel-procedural-houses three
+```
+
+## Quick start
+
+```ts
+import { createHouseRecipe } from '@drusniel/procedural-house/presets';
+import { createHouse, createHouseBuilder } from '@drusniel/procedural-house/three';
+
+const builder = createHouseBuilder({
+  createWorker: () => new Worker(new URL('@drusniel/procedural-house/worker', import.meta.url), { type: 'module' }),
+  workers: 2
+});
+const house = await createHouse(createHouseRecipe('house-tavern', { seed: 12 }), { builder });
+scene.add(house.object);
+
+// Later
+house.dispose();
+```
+
+Without a `builder` the house is built on the calling thread, which takes from a few milliseconds for a lamp to
+seconds for a large inn. [`examples/three-village`](../examples/three-village/main.ts) is a complete scene: run
+`npm run build:lib` in the repository, then `npm install` and `npm run dev` there.
+
+A house stands on y = 0 with its front to +Z, in metres. To set a design down many times, build it once and
+`object.clone()` it: copies share geometry and materials, which stay with the first `HouseObject`.
+
+## createHouse options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `builder` | calling thread | A shared builder, with workers |
+| `levels` | all three | Any of `near`, `middle`, `far`. With several, `object` is a `THREE.LOD` |
+| `lodScale` | 1 | Multiplies the distances at which plainer levels take over |
+| `weather` | `HOUSE_WEATHER` | From `createHouseWeather`, for houses with a weather of their own |
+| `components` | `false` | Keep each region a mesh of its own, to pick or paint; more draw calls |
+| `signal` | none | An `AbortSignal` that drops the request |
+
+## Levels of detail
+
+| Level | What is left | A cottage | Memory |
+|---|---|---|---|
+| `near` | everything | 70,000 triangles | 7.4 MB |
+| `middle` | blocks without bevels, no ivy, no tiny fittings | 31,000 | 2.6 MB |
+| `far` | walls, roof and beams | 8,000 | 0.6 MB |
+
+`middle` and `far` come from one plain build, so ask for them together. Free-form designs save less, because
+their stones already form one surface.
+
+## Recipes
+
+A recipe is plain data, and the same recipe always gives the same house.
+
+```ts
+import { normalizeHouseRecipe, parseHouseRecipe, serializeHouseRecipe } from '@drusniel/procedural-house';
+
+const tower = normalizeHouseRecipe({ archetype: 'tower', height: 11, seed: 4 });
+const text = serializeHouseRecipe(tower);
+const again = parseHouseRecipe(text);
+```
+
+`normalizeHouseRecipe` fills in what is missing from the archetype's own proportions and throws an error that
+names a wrong field. `HOUSE_LIMITS` holds the ranges. The Lab's *Export recipe for games* writes the same text.
+
+- `house` and `prop` have designs, chosen with `variant`. `manor`, `tower`, `square-tower`, `gatehouse` and `wall` have one each.
+- A recipe with `composition.primitives` is a free-form design, and those volumes replace the archetype. Its sizes
+  belong to the design; `reshapeHouse` changes its roofs and age.
+
+## Materials
+
+```ts
+import { withHouseMaterial } from '@drusniel/procedural-house';
+
+const thatched = withHouseMaterial(createHouseRecipe('house-farmhouse'), 'roof', 'proc-thatch');
+```
+
+`HOUSE_MATERIAL_PRESETS` lists the materials with their family and a colour for a chip. To give one wall or roof
+its own, build with `components: true`, read the `region.id` of the part (`housePartOf(mesh)`), and set it in
+`materialAreaOverrides`.
+
+Materials marked `scanned` load textures. The package does not carry them: serve the repository's
+`public/textures/` and call `setHouseTextureBase('/my/textures/')`. Without them nothing else changes but
+the fine grain on stone.
+
+## Weather
+
+```ts
+import { HOUSE_WEATHER } from '@drusniel/procedural-house/three';
+
+HOUSE_WEATHER.set({ dusk: 1, snow: 0.6 });
+```
+
+`dusk` lights the windows and lamps; `snow` and `wet` lie on what faces up; `moss`, `grime` and `wear`
+multiply what the recipe's `weathering` gives. These are uniforms: nothing is rebuilt or recompiled.
+
+## Collision
+
+```ts
+import { createHouseCollision, createHouseWallSegments, pushOutOfWalls } from '@drusniel/procedural-house/collision';
+
+const { positions, indices } = createHouseCollision(middleMesh); // for a physics engine
+const walls = createHouseWallSegments(middleMesh);               // for a simple walker
+const [x, z] = pushOutOfWalls(walls, wantedX, wantedZ, 0.34);    // in the house's own frame
+```
+
+Give both the `middle` level (`house.meshes`): near detail only slows them down.
+
+## Walls
+
+A free-standing wall is a line on the ground with a height, a style of stone and openings. What the Lab's *Walls*
+mode does with a finger are plain functions here, and each returns a new wall:
+
+```ts
+import { carveWalls, drawWall, openWall, raiseWall, serializeWalls } from '@drusniel/procedural-house/walls';
+import { createWallBuilder, createWallObject } from '@drusniel/procedural-house/three';
+
+let wall = drawWall([{ x: 0, z: 0 }, { x: 4, z: 1 }, { x: 9, z: 0 }], { id: 'yard', look: { height: 2.4 } });
+if (!wall) throw new Error('Too short to be a wall.');
+wall = openWall(wall, { x: 4, z: 1 }, { kind: 'gate' });
+wall = raiseWall(wall, { x: 8, z: 0 }, 1.2);
+
+const builder = createWallBuilder({
+  createWorker: () => new Worker(new URL('@drusniel/procedural-house/walls-worker', import.meta.url), { type: 'module' })
+});
+const object = createWallObject(wall, await builder.build(wall));
+scene.add(object.object);
+
+// After an edit only the stretches that changed are built and swapped.
+const next = raiseWall(wall, { x: 2, z: 0 }, 0.5);
+object.update(next, await builder.build(next, { known: object.known() }));
+```
+
+| Function | What it does |
+|---|---|
+| `drawWall` | Freehand stroke, straight line or circle to a wall. Closes a loop that ends where it began; `null` when too short |
+| `openWall`, `carveWalls` | An arch, door, gate or window at a spot, or wherever a stroke crosses |
+| `raiseWall`, `levelWallTop` | Pulls the top up or down round a spot, or makes it level again |
+| `moveWallPoint`, `addWallPoint`, `removeWallPoint`, `bendWall`, `moveWall` | Reshapes the line. `snapWallPoint` says where a dragged point catches |
+| `withWallLook` | `style`, `height`, `thickness`, `top`, `growth` and `material` |
+| `serializeWalls`, `parseWalls` | Text to keep |
+
+Pass `ground` to `builder.build` (from `sampleWallGround`) to let a wall follow a landscape; without it walls stand on
+y = 0. For collision give
+`wallParts(mesh)` to `createHouseWallSegments` or `createHouseCollision`.
+
+## Without three.js materials
+
+`generateHouse` and `generateHouseLevels` return plain typed arrays: positions, normals, uvs, linear vertex
+colours, baked shade and indices for each material slot. The geometry code uses three.js for its math, so the
+package must be installed, but no renderer is touched and it runs in Node.

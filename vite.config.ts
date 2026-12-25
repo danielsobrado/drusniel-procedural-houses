@@ -1,0 +1,16 @@
+import { defineConfig } from 'vitest/config';
+import { thumbnailWriter } from './scripts/thumbnail-writer';
+
+export default defineConfig({
+  base: './',
+  plugins: [thumbnailWriter()],
+  server: { watch: { ignored: ['**/public/thumbnails/**'] } },
+  resolve: { dedupe: ['three'] },
+  optimizeDeps: { include: ['three', 'three/webgpu', 'three/tsl'] },
+  worker: { format: 'es' },
+  build: { target: 'es2022', chunkSizeWarningLimit: 1600 },
+  test: {
+    include: ['tests/**/*.test.{ts,js}'],
+    testTimeout: 90_000
+  }
+});

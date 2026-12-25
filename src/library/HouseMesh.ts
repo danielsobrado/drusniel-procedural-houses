@@ -1,0 +1,71 @@
+/** The family of materials a part is drawn with. */
+export type HouseSlot = 'stone' | 'mortar' | 'wood' | 'roof' | 'metal' | 'foliage' | 'recess' | 'glow';
+
+/** How much of the house is built: everything, plain blocks without ivy and tiny fittings, or its body alone. */
+export type HouseLevel = 'near' | 'middle' | 'far';
+
+/** One buffer of triangles that share a material. Plain arrays, so it can cross to and from a worker. */
+export interface HousePart {
+  readonly slot: HouseSlot;
+  /** The material preset it wears, or null for the recipe's own look. */
+  readonly preset: string | null;
+  /** What a painted material is stored under in `materialAreaOverrides`. */
+  readonly region: { readonly id: string; readonly label: string; readonly family: string } | null;
+  /** The component it belongs to, when the house was built with `components`. */
+  readonly component: string | null;
+  readonly positions: Float32Array;
+  readonly normals: Float32Array;
+  readonly uvs: Float32Array | null;
+  /** Linear RGB. */
+  readonly colors: Float32Array | null;
+  /** Baked cavity shade, 0 closed in to 255 open. */
+  readonly occlusion: Uint8Array;
+  readonly indices: Uint16Array | Uint32Array;
+}
+
+export interface HouseBounds {
+  readonly min: readonly [number, number, number];
+  readonly max: readonly [number, number, number];
+}
+
+/** A wall, roof, door or window that can be told apart. */
+export interface HouseComponent {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: string;
+  readonly parent: string | null;
+  /** Where it stands and turns, in the house's own frame. */
+  readonly pivot: readonly [number, number, number];
+  /** Radians about Y of the wall it sits in. */
+  readonly yaw: number;
+}
+
+export interface HouseStats {
+  readonly triangles: number;
+  readonly vertices: number;
+  readonly bytes: number;
+  readonly stones: number;
+  readonly buildMs: number;
+}
+
+/** A finished house, free of any renderer. Metres, Y up, standing on y = 0. */
+export interface HouseMesh {
+  readonly level: HouseLevel;
+  readonly parts: readonly HousePart[];
+  readonly components: readonly HouseComponent[];
+  readonly bounds: HouseBounds;
+  readonly stats: HouseStats;
+}
+
+/** The buffers of a mesh, to hand over to another thread without copying them. */
+export function houseTransferables(meshes: readonly HouseMesh[]): ArrayBuffer[] {
+  const buffers = new Set<ArrayBuffer>();
+  for (const { parts } of meshes) {
+    for (const part of parts) {
+      for (const array of [part.positions, part.normals, part.uvs, part.colors, part.occlusion, part.indices]) {
+        if (array) buffers.add(array.buffer as ArrayBuffer);
+      }
+    }
+  }
+  return [...buffers];
+}

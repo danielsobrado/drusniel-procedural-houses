@@ -1,0 +1,102 @@
+import {
+  WORKSHOP_ARCHETYPE_DEFAULTS,
+  getWorkshopVariant
+} from '../kernel/workshop/ProceduralWorkshopArchetypeCatalog.js';
+import { normalizeProceduralRecipe, serializeProceduralRecipe } from '../kernel/workshop/ProceduralAssetStore.js';
+
+export type HouseArchetype = 'house' | 'manor' | 'tower' | 'square-tower' | 'gatehouse' | 'wall' | 'prop';
+export type HouseStoneStyle = 'granite' | 'limestone' | 'sandstone';
+export type HouseRoofStyle = 'battlements' | 'slate' | 'terracotta';
+export type HouseFinish = 'masonry' | 'ochre' | 'limewash' | 'rose';
+
+/** A move, turn and resize of one component, in metres and radians, against where the design puts it. */
+export interface HouseComponentTransform {
+  readonly position: readonly [number, number, number];
+  readonly rotation: readonly [number, number, number];
+  readonly scale: readonly [number, number, number];
+}
+
+/** Everything that decides a house. The same recipe always gives the same house. */
+export interface HouseRecipe {
+  readonly archetype: HouseArchetype;
+  /** The design within an archetype that has several: `house` and `prop`. */
+  readonly variant?: string;
+  readonly style: HouseStoneStyle;
+  readonly topStyle: HouseRoofStyle;
+  readonly finish: HouseFinish;
+  readonly shape: 'classic' | 'stepped' | 'tapered';
+  readonly towerSide: 'left' | 'right' | 'none';
+  readonly walls: 'default' | 'logs';
+  /** Metres. For castle archetypes `depth` is a wall thickness factor. */
+  readonly width: number;
+  readonly depth: number;
+  readonly height: number;
+  readonly roofScale: number;
+  readonly roofOverhang: number;
+  readonly roofPitch: number;
+  readonly seed: number;
+  /** 1 plain, 2 normal, 3 fine. */
+  readonly detail: number;
+  readonly weathering: number;
+  readonly irregularity: number;
+  readonly windows: boolean;
+  readonly ivy: boolean;
+  /** Free-form volumes. When it has any, they replace the archetype. */
+  readonly composition: { readonly version: number; readonly primitives: readonly object[] };
+  /** Material presets of the recipe's own, beside the built-in ones. */
+  readonly materialLibrary: { readonly presets: Readonly<Record<string, object>>; readonly sources: Readonly<Record<string, object>> };
+  /** Material preset by family, such as `roof` or `walls`. */
+  readonly materialDefaults: Readonly<Record<string, string | null>>;
+  /** Material preset by region id, over the family's. */
+  readonly materialAreaOverrides: Readonly<Record<string, string | null>>;
+  readonly componentTransforms: Readonly<Record<string, HouseComponentTransform>>;
+}
+
+/** What a caller has to give: any part of a recipe. The rest takes the archetype's own proportions. */
+export type HouseRecipeInput = { readonly [Key in keyof HouseRecipe]?: HouseRecipe[Key] | undefined };
+
+export const HOUSE_LIMITS = Object.freeze({
+  width: [2, 16],
+  depth: [1, 12],
+  height: [2, 14],
+  roofScale: [0.55, 2],
+  roofOverhang: [0.1, 0.9],
+  roofPitch: [15, 60],
+  weathering: [0, 1],
+  irregularity: [0, 1],
+  detail: [1, 3],
+  seed: [0, 0x7fffffff]
+} as const);
+
+const DOCUMENT = 'drusniel-house';
+const DOCUMENT_VERSION = 1;
+
+function archetypeDefaults(input: HouseRecipeInput): object {
+  const archetype = input.archetype ?? 'wall';
+  const design = getWorkshopVariant(archetype, input.variant);
+  if (design) {
+    const { label: _label, ...defaults } = design.defaults as { label: string };
+    return defaults;
+  }
+  return (WORKSHOP_ARCHETYPE_DEFAULTS as Record<string, object>)[archetype] ?? {};
+}
+
+/** Checks a recipe and fills in what it leaves out. Throws an Error that names the wrong field. */
+export function normalizeHouseRecipe(input: HouseRecipeInput): HouseRecipe {
+  const given = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
+  return normalizeProceduralRecipe({ ...archetypeDefaults(input), ...given }) as unknown as HouseRecipe;
+}
+
+/** A recipe as JSON text, to keep or to send. */
+export function serializeHouseRecipe(recipe: HouseRecipe): string {
+  return JSON.stringify({ format: DOCUMENT, version: DOCUMENT_VERSION, recipe: serializeProceduralRecipe(recipe) });
+}
+
+/** Reads what `serializeHouseRecipe` wrote. */
+export function parseHouseRecipe(text: string): HouseRecipe {
+  const document = JSON.parse(text) as { format?: unknown; version?: unknown; recipe?: HouseRecipeInput } | null;
+  if (document?.format !== DOCUMENT) throw new Error('This is not a house recipe.');
+  if (document.version !== DOCUMENT_VERSION) throw new Error(`House recipe version ${String(document.version)} is not supported.`);
+  if (typeof document.recipe !== 'object' || document.recipe === null) throw new Error('The house recipe is empty.');
+  return normalizeHouseRecipe(document.recipe);
+}

@@ -1,0 +1,512 @@
+import * as THREE from 'three/webgpu';
+import type { HouseMesh } from '../library/index';
+import { createHouseBuilder, createWallBuilder } from '../library/three/index';
+import { HouseScene, boxOf } from '../engine/HouseScene';
+import { LabStage } from '../engine/LabStage';
+import { VillageScene } from '../engine/VillageScene';
+import { Walker, type Obstacle } from '../engine/Walker';
+import { WallScene } from '../engine/WallScene';
+import { LAB } from '../config/labConfig';
+import { ExportDialog } from '../ui/ExportDialog';
+import { Inspector } from '../ui/Inspector';
+import { LibraryPanel } from '../ui/LibraryPanel';
+import { PaintBar } from '../ui/PaintBar';
+import { wallLength } from '../library/walls/index';
+import type { ControlGroup } from '../ui/controls';
+import { controlGroups } from '../ui/parameters';
+import { Shell, type ShownMode } from '../ui/Shell';
+import { downloadBlob } from '../utils/download';
+import { presetLabel, recipeOf, startProject, withPreset, type Project, type StageMode } from './Project';
+import { ProjectStore } from './ProjectStore';
+import { ProjectFiles } from './ProjectFiles';
+import { readShareLink } from './ShareLink';
+import { UiPreferences } from './UiPreferences';
+import { WallEditor } from './WallEditor';
+
+const TAP_REACH = 7;
+const TAP_MS = 450;
+/** A drag asks for many houses; only the last of a burst is built. */
+const BURST_MS = 60;
+const WORKERS = Math.min(4, Math.max(2, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
+
+/** What decides the house, and so what makes a new one necessary. */
+const houseKey = ({ preset, custom, changes, reshape, level }: Project): string => JSON.stringify([preset, custom, changes, reshape, level]);
+const villageKey = ({ village }: Project): string => JSON.stringify(village);
+
+/** Brings project, stage and interface together. */
+export class App {
+  private readonly shell: Shell;
+  private readonly store: ProjectStore;
+  private readonly house: HouseScene;
+  private readonly village: VillageScene;
+  private readonly builder = createHouseBuilder({
+    createWorker: () => new Worker(new URL('../library/worker.ts', import.meta.url), { type: 'module' }),
+    workers: WORKERS
+  });
+  private readonly walls: WallScene;
+  private readonly wallEditor: WallEditor;
+  private readonly files: ProjectFiles;
+  private readonly inspector: Inspector;
+  private readonly libraryPanel: LibraryPanel;
+  private readonly paint: PaintBar;
+  private readonly exports: ExportDialog;
+  private walker: Walker | null = null;
+  private painting = false;
+  private compare: { a: Project; b: Project; side: 'a' | 'b' } | null = null;
+  private shownHouse = '';
+  private shownVillage = '';
+  private framed = '';
+  private pending = 0;
+  private jobs = 0;
+
+  private constructor(project: Project, private readonly stage: LabStage, shell: Shell) {
+    this.shell = shell;
+    this.store = new ProjectStore(project);
+    this.house = new HouseScene(stage, this.builder);
+    this.village = new VillageScene(stage, this.builder);
+    this.walls = new WallScene(stage, createWallBuilder({
+      createWorker: () => new Worker(new URL('../library/walls/worker.ts', import.meta.url), { type: 'module' })
+    }), (error) => this.report(error));
+    this.wallEditor = new WallEditor(shell.viewport, stage, this.walls, {
+      walls: () => this.store.project.walls.list,
+      next: () => this.store.project.walls.next,
+      change: (list, commit) => this.store.update({ ...this.store.project, walls: { ...this.store.project.walls, list } }, commit),
+      select: () => this.inspector.render(),
+      say: (message) => shell.toast(message)
+    });
+    this.files = new ProjectFiles(this.builder, () => this.store.project, async () => {
+      await this.walls.ready();
+      return this.walls.objects;
+    });
+    const preferences = new UiPreferences();
+    this.inspector = new Inspector(shell.inspector, {
+      project: () => this.store.project,
+      groups: () => this.groups(),
+      change: (next, commit) => this.store.update(next, commit)
+    }, preferences);
+    this.libraryPanel = new LibraryPanel(shell.library, (id) => this.pickPreset(id));
+    this.paint = new PaintBar(shell.viewport, (region, material) => {
+      const overrides: Record<string, string | null> = { ...recipeOf(this.store.project).materialAreaOverrides };
+      if (material) overrides[region.id] = material;
+      else {
+        const designed = recipeOf({ ...this.store.project, changes: {} }).materialAreaOverrides[region.id];
+        if (designed) overrides[region.id] = designed;
+        else delete overrides[region.id];
+      }
+      this.store.update({ ...this.store.project, changes: { ...this.store.project.changes, materialAreaOverrides: overrides } });
+      this.paint.show(region, recipeOf(this.store.project));
+    }, () => this.setPainting(false));
+    this.exports = new ExportDialog(shell.root, (level) => this.attempt(() => this.files.saveHouse(level)));
+    this.bind();
+  }
+
+  public static async start(host: HTMLElement): Promise<App> {
+    let notice = '';
+    let project = await readShareLink(window.location.hash).catch(() => {
+      notice = 'That link is damaged, so your last house is shown.';
+      return null;
+    });
+    if (project) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    project ??= ProjectStore.stored();
+    const shell = new Shell(host);
+    const app = new App(project, await LabStage.open(shell.viewport), shell);
+    shell.onInsets((insets) => app.stage.setInsets(insets));
+    app.stage.setLook(project.scene);
+    app.draw();
+    // A village takes seconds, and says so on the stage.
+    const building = app.attempt(() => app.refresh());
+    if (project.mode !== 'village') await building;
+    if (notice) shell.toast(notice, 'error');
+    return app;
+  }
+
+  /** For scripts that photograph the Lab. */
+  public get settled(): boolean {
+    return this.jobs === 0 && this.pending === 0 && this.stage.settled;
+  }
+
+  public get tools(): { readonly stage: LabStage; readonly house: HouseScene; readonly walls: WallScene; readonly store: ProjectStore; pick(id: string): void } {
+    return { stage: this.stage, house: this.house, walls: this.walls, store: this.store, pick: (id) => this.pickPreset(id) };
+  }
+
+  private get shown(): ShownMode {
+    return this.walker ? 'walk' : this.store.project.mode;
+  }
+
+  private groups(): ControlGroup[] {
+    return controlGroups(this.store.project, this.wallEditor.selected);
+  }
+
+  private bind(): void {
+    const { shell, stage, store } = this;
+    store.onChange((project, before) => this.follow(project, before));
+    stage.onStatsChange((stats) => shell.setStats(stats));
+    shell.onTab((tab) => this.inspector.show(tab));
+    shell.onPick('mode', (mode) => this.setMode(mode as ShownMode));
+    shell.onPick('view', (side) => {
+      this.leaveWalk();
+      stage.rig.look(side);
+    });
+    shell.onPick('side', (side) => this.showSide(side as 'a' | 'b'));
+    const commands: Record<string, () => void> = {
+      undo: () => store.undo(),
+      redo: () => store.redo(),
+      reroll: () => this.reroll(),
+      paint: () => this.setPainting(!this.painting),
+      camera: () => shell.toggleCameraMenu(),
+      frame: () => this.frame(true),
+      turntable: () => {
+        this.leaveWalk();
+        stage.turntable = !stage.turntable;
+        shell.setPressed('turntable', stage.turntable);
+      },
+      compare: () => (this.compare ? this.endCompare() : this.beginCompare()),
+      'compare-end': () => this.endCompare(),
+      share: () => void this.attempt(async () => {
+        const message = await this.files.share();
+        if (message) shell.toast(message);
+      }),
+      snapshot: () => void this.attempt(async () => downloadBlob(await stage.picture(), `${this.files.name()}.png`)),
+      export: () => void this.attempt(() => (store.project.mode === 'walls'
+        ? this.files.saveWalls()
+        : this.exports.open(() => this.builder.build(recipeOf(store.project), { levels: ['near', 'middle', 'far'] })))),
+      'export-recipe': () => this.files.saveRecipe(),
+      open: () => shell.fileInput.click(),
+      save: () => this.files.save(),
+      restart: () => {
+        this.endCompare();
+        store.update(startProject());
+        shell.toast('Started over. Undo brings the last house back.');
+      },
+      help: () => shell.showDialog('help'),
+      credits: () => shell.showDialog('credits')
+    };
+    for (const [id, run] of Object.entries(commands)) shell.onCommand(id, run);
+    shell.fileInput.addEventListener('change', () => {
+      const [file] = shell.fileInput.files ?? [];
+      shell.fileInput.value = '';
+      if (file) {
+        void this.attempt(async () => {
+          const project = await this.files.open(file);
+          this.endCompare();
+          store.update(project);
+          shell.toast(`Opened ${file.name}.`);
+        });
+      }
+    });
+    this.bindTaps();
+    window.addEventListener('keydown', (event) => this.handleKey(event));
+  }
+
+  private handleKey(event: KeyboardEvent): void {
+    if (event.target instanceof Element && event.target.closest('input, select, dialog')) return;
+    const key = event.key.toLowerCase();
+    if (event.ctrlKey || event.metaKey) {
+      if (key === 'z') (event.shiftKey ? this.store.redo() : this.store.undo());
+      else if (key === 'y') this.store.redo();
+      else return;
+      event.preventDefault();
+      return;
+    }
+    if (event.altKey) return;
+    if (this.wallEditor.key(key)) {
+      event.preventDefault();
+      return;
+    }
+    if (key === 'escape') {
+      this.setPainting(false);
+      this.leaveWalk();
+    } else if (key === 'r') this.reroll();
+    else if (key === 'p') this.setPainting(!this.painting);
+    else if (key === 'c') (this.compare ? this.endCompare() : this.beginCompare());
+    else if (key === 'f') this.frame(true);
+  }
+
+  /** A tap picks a part to paint; a drag still turns the camera. */
+  private bindTaps(): void {
+    const canvas = this.stage.renderer.domElement;
+    let from: { x: number; y: number; at: number; id: number } | null = null;
+    canvas.addEventListener('pointerdown', ({ clientX: x, clientY: y, timeStamp: at, pointerId: id, isPrimary }) => {
+      from = isPrimary ? { x, y, at, id } : null;
+    });
+    canvas.addEventListener('pointerup', (event) => {
+      const start = from;
+      from = null;
+      if (!this.painting || !start || start.id !== event.pointerId) return;
+      if (event.timeStamp - start.at > TAP_MS || Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_REACH) return;
+      const { left, top, width, height } = canvas.getBoundingClientRect();
+      const region = this.house.pick(new THREE.Vector2(((event.clientX - left) / width) * 2 - 1, 1 - ((event.clientY - top) / height) * 2))?.region;
+      if (!region) return;
+      this.paint.show(region, recipeOf(this.store.project));
+      this.house.flash(region.id);
+    });
+  }
+
+  private follow(project: Project, before: Project): void {
+    if (project.scene !== before.scene) {
+      this.stage.setLook(project.scene);
+      if (project.scene.wireframe !== before.scene.wireframe) this.house.setLook(project.scene);
+    }
+    if (this.walker && (project.mode !== before.mode || project.walls !== before.walls || houseKey(project) !== houseKey(before) || villageKey(project) !== villageKey(before))) this.leaveWalk();
+    if (project.mode !== 'house' && this.painting) this.setPainting(false);
+    this.draw();
+    // Walls are built while they are drawn; the rest waits for a pause.
+    if (project.mode === 'walls') this.walls.show(project.walls.list);
+    window.clearTimeout(this.pending);
+    this.pending = window.setTimeout(() => {
+      this.pending = 0;
+      void this.attempt(() => this.refresh());
+    }, BURST_MS);
+  }
+
+  /** Interface only; building is `refresh`'s work. */
+  private draw(): void {
+    const { project, canUndo, canRedo } = this.store;
+    const { shell } = this;
+    shell.setMode(this.shown);
+    shell.setTabs(new Set(this.groups().map(({ tab }) => tab)));
+    shell.setEnabled('undo', canUndo);
+    shell.setEnabled('redo', canRedo);
+    shell.setEnabled('paint', project.mode === 'house' && !this.walker);
+    shell.setEnabled('export', project.mode !== 'village');
+    shell.setEnabled('export-recipe', project.mode !== 'village');
+    this.wallEditor.setActive(project.mode === 'walls' && !this.walker);
+    this.wallEditor.render();
+    this.inspector.render();
+    this.libraryPanel.render(project);
+    this.describe();
+  }
+
+  private describe(progress = ''): void {
+    const { project } = this.store;
+    if (project.mode === 'village') {
+      this.shell.setLabel(LAB.peoples[project.village.people].label, progress || `${this.village.houses} houses from ${this.village.designCount} designs`);
+      return;
+    }
+    if (project.mode === 'walls') {
+      const { list } = project.walls;
+      const metres = list.reduce((sum, wall) => sum + wallLength(wall), 0);
+      this.shell.setLabel(`${list.length === 0 ? 'No' : list.length} ${list.length === 1 ? 'wall' : 'walls'}`, `${this.walls.triangles.toLocaleString('en')} triangles · ${metres.toFixed(0)} m long${this.walls.overBudget ? ' · one is too long for all its stones' : ''}`);
+      return;
+    }
+    const mesh = this.house.mesh;
+    const metres = mesh ? [0, 1, 2].map((k) => ((mesh.bounds.max[k] as number) - (mesh.bounds.min[k] as number)).toFixed(1)).join(' × ') : '';
+    this.shell.setLabel(presetLabel(project), mesh ? `${mesh.stats.triangles.toLocaleString('en')} triangles · ${metres} m · built in ${Math.round(mesh.stats.buildMs)} ms` : progress);
+  }
+
+  /** Builds whatever the project asks for and the stage does not show yet. */
+  private async refresh(): Promise<void> {
+    const { project } = this.store;
+    this.jobs += 1;
+    this.shell.setBusy(true);
+    try {
+      if (project.mode === 'village') await this.refreshVillage(project);
+      else if (project.mode === 'walls') await this.refreshWalls(project);
+      else await this.refreshHouse(project);
+    } finally {
+      this.jobs -= 1;
+      if (this.jobs === 0) this.shell.setBusy(false);
+    }
+  }
+
+  /** Builds the house if it is not there yet. False when a newer order overtook it. */
+  private async buildHouse(project: Project): Promise<boolean> {
+    this.village.cancel();
+    const key = `${houseKey(project)}${this.painting}`;
+    if (key !== this.shownHouse) {
+      this.shownHouse = key;
+      try {
+        if (!(await this.house.show(recipeOf(project), project.level, this.painting && project.level === 'near'))) return false;
+      } catch (error) {
+        this.shownHouse = '';
+        throw error;
+      }
+    }
+    return true;
+  }
+
+  private async refreshHouse(project: Project): Promise<void> {
+    if (!(await this.buildHouse(project)) || this.store.project.mode !== 'house') return;
+    this.setStage('house');
+    this.house.settle();
+    this.describe();
+    const framed = `house ${project.preset} ${project.custom ? 'custom' : ''}`;
+    if (framed !== this.framed) {
+      const first = this.framed === '';
+      this.framed = framed;
+      this.frame(!first);
+    }
+  }
+
+  private async refreshWalls(project: Project): Promise<void> {
+    this.walls.show(project.walls.list);
+    if (project.walls.house && !(await this.buildHouse(project))) return;
+    await this.walls.ready();
+    const { mode, walls } = this.store.project;
+    // While somebody still draws, the ground can wait.
+    if (mode !== 'walls' || walls !== project.walls) return;
+    this.setStage('walls');
+    this.walls.settle(this.houseAmongWalls());
+    this.describe();
+    if (this.framed !== 'walls') {
+      const first = this.framed === '';
+      this.framed = 'walls';
+      this.frame(!first);
+    }
+  }
+
+  private houseAmongWalls(): HouseMesh | null {
+    return this.store.project.walls.house ? this.house.mesh : null;
+  }
+
+  private async refreshVillage(project: Project): Promise<void> {
+    const key = villageKey(project);
+    if (key !== this.shownVillage) {
+      this.shownVillage = key;
+      try {
+        if (!(await this.village.show(project.village, (done, all) => this.describe(`Building ${done} of ${all} designs`)))) {
+          if (this.shownVillage === key) this.shownVillage = '';
+          return;
+        }
+      } catch (error) {
+        this.shownVillage = '';
+        throw error;
+      }
+    }
+    if (this.store.project.mode !== 'village') return;
+    this.setStage('village');
+    this.village.settle();
+    this.describe();
+    if (!this.framed.startsWith('village')) {
+      const first = this.framed === '';
+      this.framed = 'village';
+      this.frame(!first);
+    }
+  }
+
+  private setStage(mode: StageMode): void {
+    this.house.setVisible(mode === 'house' || (mode === 'walls' && this.store.project.walls.house));
+    this.walls.setVisible(mode === 'walls');
+    this.village.setVisible(mode === 'village');
+    this.stage.invalidate();
+  }
+
+  private frame(fly: boolean): void {
+    this.leaveWalk();
+    const { mode } = this.store.project;
+    const { mesh } = this.house;
+    if (mode === 'house' && !mesh) return;
+    const view = mode === 'village' ? this.stage.viewOf(this.village.box(), 0.5, 0.38)
+      : mode === 'walls' ? this.stage.viewOf(this.walls.box(this.houseAmongWalls()), 0.45, 0.5)
+        : this.stage.viewOf(boxOf(mesh as HouseMesh));
+    if (fly) this.stage.rig.fly(view);
+    else this.stage.rig.set(view);
+  }
+
+  private pickPreset(id: string): void {
+    this.leaveWalk();
+    if (this.painting) this.setPainting(false);
+    this.store.update(withPreset(this.store.project, id));
+  }
+
+  private reroll(): void {
+    const { project } = this.store;
+    if (project.mode === 'walls') {
+      const only = this.wallEditor.selected;
+      const list = project.walls.list.map((wall) => (only === null || wall.id === only ? { ...wall, seed: wall.seed + 1, revision: wall.revision + 1 } : wall));
+      this.store.update({ ...project, walls: { ...project.walls, list } });
+      return;
+    }
+    this.store.update(project.mode === 'village'
+      ? { ...project, village: { ...project.village, seed: project.village.seed + 1 } }
+      : { ...project, changes: { ...project.changes, seed: recipeOf(project).seed + 1 } });
+  }
+
+  private setMode(mode: ShownMode): void {
+    if (mode === 'walk') {
+      if (!this.walker) this.beginWalk();
+      return;
+    }
+    this.leaveWalk();
+    if (mode !== this.store.project.mode) this.store.update({ ...this.store.project, mode });
+  }
+
+  private beginWalk(): void {
+    if (this.jobs > 0) {
+      this.shell.toast('Still building. Try again in a moment.');
+      return;
+    }
+    this.setPainting(false);
+    this.shell.openPanel(null);
+    const { place, obstacles } = this.walkable();
+    this.walker = new Walker(this.stage, obstacles, place, this.shell.pad);
+    this.shell.setPressed('turntable', false);
+    this.draw();
+  }
+
+  /** Where a walk starts and what stands in its way. */
+  private walkable(): { readonly place: { x: number; z: number; yaw: number }; readonly obstacles: readonly Obstacle[] } {
+    const { mode } = this.store.project;
+    const { mesh } = this.house;
+    if (mode === 'village') return { place: this.village.entrance(), obstacles: this.village.obstacles() };
+    if (mode === 'walls') {
+      const house = this.houseAmongWalls();
+      return { place: { x: 1.4, z: this.walls.box(house).max.z + 6, yaw: 0 }, obstacles: [...this.walls.obstacles(), ...(house ? this.house.obstacles() : [])] };
+    }
+    return { place: { x: 0.8, z: (mesh?.bounds.max[2] ?? 0) + 7, yaw: 0 }, obstacles: this.house.obstacles() };
+  }
+
+  private leaveWalk(): void {
+    if (!this.walker) return;
+    this.walker.dispose();
+    this.walker = null;
+    this.draw();
+  }
+
+  private setPainting(on: boolean): void {
+    if (on === this.painting || (on && this.store.project.mode !== 'house')) return;
+    this.leaveWalk();
+    this.painting = on;
+    this.shell.setPainting(on);
+    if (on) {
+      this.shell.openPanel(null);
+      this.paint.open();
+      if (this.store.project.level !== 'near') this.store.update({ ...this.store.project, level: 'near' });
+    } else this.paint.close();
+    void this.attempt(() => this.refresh());
+  }
+
+  private beginCompare(): void {
+    const { project } = this.store;
+    this.compare = { a: project, b: project, side: 'b' };
+    this.shell.setCompare('b');
+    this.shell.toast('A holds this version. Change something, then switch between A and B.');
+  }
+
+  private showSide(side: 'a' | 'b'): void {
+    const { compare } = this;
+    if (!compare || side === compare.side) return;
+    compare[compare.side] = this.store.project;
+    compare.side = side;
+    this.shell.setCompare(side);
+    this.store.update(compare[side]);
+  }
+
+  private endCompare(): void {
+    this.compare = null;
+    this.shell.setCompare(null);
+  }
+
+  private async attempt(work: () => Promise<void>): Promise<void> {
+    try {
+      await work();
+    } catch (error) {
+      this.report(error);
+    }
+  }
+
+  private report(error: unknown): void {
+    console.error(error);
+    this.shell.toast(error instanceof Error ? error.message : 'That did not work.', 'error');
+  }
+}

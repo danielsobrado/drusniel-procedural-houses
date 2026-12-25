@@ -1,0 +1,8 @@
+irregular:
+  # Keep large-scale wandering subtle; individual crown stones own the silhouette.
+  macroAmplitude: 0.10
+  macroWavelength: 6.4
+  stoneAmplitude: 0.26
+  stoneWavelength: 1.05
+  fineWavelengthRatio: 0.58
+  maxCopingSlopeRadians: 0.16

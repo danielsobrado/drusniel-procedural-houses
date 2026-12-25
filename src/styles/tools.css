@@ -1,0 +1,171 @@
+.walk-help {
+  position: absolute;
+  z-index: 3;
+  bottom: 12px;
+  left: 14px;
+  color: #fff;
+  font-size: var(--text-small);
+  text-shadow: 0 0 3px rgb(0 0 0 / 0.8);
+  pointer-events: none;
+}
+
+.walk-stick {
+  position: absolute;
+  z-index: 3;
+  bottom: 26px;
+  display: none;
+  border: 1.5px solid rgb(255 255 255 / 0.55);
+  border-radius: 50%;
+  background: rgb(24 25 27 / 0.45);
+  touch-action: none;
+}
+
+.walk-stick { left: 22px; place-items: center; width: 116px; height: 116px; }
+.walk-stick span { width: 50px; height: 50px; border-radius: 50%; background: rgb(255 255 255 / 0.8); pointer-events: none; }
+
+[data-on-stage]:not([data-on-stage="walk"]) .walk-help,
+[data-on-stage="walk"] .performance-hud { display: none; }
+
+@media (pointer: coarse) {
+  [data-on-stage="walk"] .walk-stick { display: grid; }
+  .walk-help { display: none; }
+}
+
+@media (max-width: 1023px), (max-height: 499px) {
+  .walk-stick { bottom: calc(var(--tabs-bar) + 22px); }
+  .walk-help { bottom: calc(var(--tabs-bar) + 10px); }
+}
+
+@media (max-height: 499px) and (orientation: landscape) {
+  .walk-stick { bottom: 22px; left: calc(var(--side) + 20px); }
+  .walk-help { bottom: 12px; left: calc(var(--side) + 12px); }
+}
+
+/* Paint */
+.paint-bar {
+  position: absolute;
+  z-index: 4;
+  bottom: 14px;
+  left: 50%;
+  width: min(680px, calc(100% - 24px));
+  border-radius: 14px;
+  background: var(--overlay);
+  transform: translateX(-50%);
+}
+
+.paint-bar header { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 4px 14px; }
+.paint-bar header span { color: var(--ink-soft); }
+.paint-materials { display: flex; gap: 8px; overflow-x: auto; padding: 4px 14px 12px; scrollbar-width: thin; scrollbar-color: var(--raised-strong) transparent; }
+.paint-materials .swatch { flex: 0 0 84px; }
+.paint-materials .swatch i { height: 46px; }
+.is-painting .lab-canvas { cursor: crosshair; }
+.is-painting .performance-hud { display: none; }
+.is-painting .toast { bottom: 150px; }
+
+@media (max-width: 1023px), (max-height: 499px) {
+  .paint-bar { bottom: calc(var(--tabs-bar) + 8px); width: calc(100% - 16px); }
+  [data-open="library"] .paint-bar, [data-open="inspector"] .paint-bar { display: none; }
+}
+
+@media (max-height: 499px) and (orientation: landscape) {
+  .paint-bar { bottom: 8px; left: calc((100% + var(--side)) / 2); width: min(560px, calc(100% - var(--side) - 16px)); }
+}
+
+/* Walls */
+.wall-overlay { position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+.wall-overlay svg { position: absolute; width: 100%; height: 100%; }
+.wall-overlay polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.wall-outline { stroke: rgb(255 255 255 / 0.75); stroke-width: 1.5; stroke-dasharray: 2 6; }
+.wall-arms { stroke: var(--accent); stroke-width: 1.5; }
+.wall-stroke { stroke: #fff; stroke-width: 3; }
+.wall-stroke.is-bad { stroke: var(--danger); }
+
+/* The button is a finger wide; what is seen of it is the ::before. */
+.wall-handle {
+  position: absolute;
+  top: -15px;
+  left: -15px;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font-weight: 700;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+.wall-handle[hidden] { display: none; }
+.wall-handle::before {
+  position: absolute;
+  z-index: -1;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent-ink);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  content: '';
+}
+.wall-handle.is-opening::before { border-radius: 3px; background: var(--changed); rotate: 45deg; }
+.wall-handle.is-bend::before { width: 10px; height: 10px; background: var(--accent); }
+.wall-handle.is-add::before { width: 18px; height: 18px; border: 0; background: rgb(143 193 212 / 0.85); }
+.wall-handle.is-picked::before { background: var(--accent); outline: 2px solid #fff; }
+
+.wall-bar {
+  position: absolute;
+  z-index: 4;
+  bottom: 14px;
+  left: 50%;
+  display: grid;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  gap: 6px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--overlay);
+  transform: translateX(-50%);
+}
+.wall-bar[hidden] { display: none; }
+.wall-options { display: flex; min-height: 30px; align-items: center; gap: 12px; overflow-x: auto; scrollbar-width: none; }
+.wall-options .chips { flex: none; flex-wrap: nowrap; }
+.wall-options .chip { flex: none; }
+.wall-hint { flex: none; padding-left: 6px; color: var(--ink-soft); font-size: var(--text-small); }
+.wall-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.wall-tools button {
+  display: flex;
+  min-width: 92px;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.wall-tools button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.lab-canvas.is-drawing { cursor: crosshair; }
+[data-on-stage="walls"] .performance-hud { display: none; }
+[data-on-stage="walls"] .toast { bottom: 130px; }
+
+@media (max-width: 1023px), (max-height: 499px) {
+  .wall-bar { bottom: calc(var(--tabs-bar) + 8px); width: calc(100% - 16px); }
+  .wall-tools button { min-width: 0; min-height: 42px; }
+  .wall-handle { top: -22px; left: -22px; width: 44px; height: 44px; }
+  .wall-handle::before { width: 18px; height: 18px; }
+  .wall-handle.is-add::before { width: 22px; height: 22px; }
+  [data-open="library"] .wall-bar, [data-open="inspector"] .wall-bar { display: none; }
+  [data-on-stage="walls"] .toast { bottom: calc(var(--tabs-bar) + 120px); }
+}
+
+@media (max-height: 499px) and (orientation: landscape) {
+  .wall-bar { bottom: 8px; left: calc((100% + var(--side)) / 2); width: min(560px, calc(100% - var(--side) - 16px)); }
+}
+@media (min-width: 1024px) and (min-height: 500px) {
+  .wall-options { flex-wrap: wrap; gap: 6px 12px; overflow: visible; }
+}

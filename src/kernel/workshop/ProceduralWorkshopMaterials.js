@@ -1,0 +1,693 @@
+import * as THREE from 'three/webgpu';
+import { createSurfaceTexturePixels } from '../assets/proceduralTexturePixels.js';
+import { getForgedIronPbrMaps, getRippledGlassPbrMaps } from '../assets/detailPbrMaps.js';
+import { mixSeed } from './ProceduralRandom.js';
+import { getSurfaceTexture } from './ProceduralWorkshopTextureConfig.js';
+import { stoneSurfaceProfile } from './ProceduralWorkshopStoneSurfaceConfig.js';
+import { applyStoneGrain, sharedStoneGrainTexture } from './StoneGrain.js';
+import { WORKSHOP_UV_DENSITY } from './WorkshopProjectedUv.js';
+import { createStoneTexturePixels } from './ProceduralWorkshopStoneTexture.js';
+import { workshopSurfaceOverride } from './ProceduralWorkshopSurfaceOverrides.js';
+
+import { STONE_PALETTES, ROOF_PALETTES, PLASTER_PALETTES, roofPaletteMean } from './WorkshopPalettes.js';
+export { STONE_PALETTES, ROOF_PALETTES, PLASTER_PALETTES, defineStonePalette, roofPaletteMean } from './WorkshopPalettes.js';
+
+function clampByte(value) {
+  return Math.max(0, Math.min(255, Math.round(value)));
+}
+
+function createTexture(size, pixel, { colorSpace = THREE.SRGBColorSpace } = {}) {
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const index = (y * size + x) * 4;
+      const color = pixel(x, y);
+      data[index] = clampByte(color[0]);
+      data[index + 1] = clampByte(color[1]);
+      data[index + 2] = clampByte(color[2]);
+      data[index + 3] = 255;
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  texture.colorSpace = colorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function createByteTexture(data, size, colorSpace = THREE.NoColorSpace) {
+  const texture = new THREE.DataTexture(
+    data,
+    size,
+    size,
+    THREE.RGBAFormat,
+    THREE.UnsignedByteType,
+  );
+  texture.colorSpace = colorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// Exported so live constructions can build the same stone surface rather than
+// approximating it. A wall and a workshop building of nominally the same stone
+// have to match, and the cheapest way to guarantee that is one implementation.
+export function proceduralNormalTexture(kind, seed) {
+  const pixels = createSurfaceTexturePixels(kind, { size: 128, seed });
+  return createByteTexture(pixels.normal, pixels.size);
+}
+
+function stoneTexture(recipe) {
+  const palette = STONE_PALETTES[recipe.style];
+  const surface = stoneSurfaceProfile(recipe.style);
+  const pixels = createStoneTexturePixels({
+    palette,
+    surface,
+    seed: recipe.seed,
+    weathering: recipe.weathering,
+  });
+  const texture = new THREE.DataTexture(
+    pixels.data,
+    pixels.size,
+    pixels.size,
+    THREE.RGBAFormat,
+  );
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function surfaceBumpTexture(seed, scale = 1) {
+  return createTexture(128, (x, y) => {
+    const fine = mixSeed(seed + y * 719, x * 313) & 255;
+    const broad = mixSeed(seed + Math.floor(y / 5), Math.floor(x / 5)) & 255;
+    const value = 112 + (fine - 127) * 0.16 * scale + (broad - 127) * 0.13 * scale;
+    return [value, value, value];
+  }, { colorSpace: THREE.NoColorSpace });
+}
+
+export function surfaceRoughnessTexture(seed, {
+  base = 220,
+  variation = 24,
+  broadScale = 9,
+} = {}) {
+  return createTexture(128, (x, y) => {
+    const fine = (mixSeed(seed + y * 433, x * 271) & 255) / 255 - 0.5;
+    const broad = (
+      (mixSeed(
+        seed + Math.floor(y / broadScale) * 97,
+        Math.floor(x / broadScale) * 53,
+      ) & 255) / 255 - 0.5
+    );
+    const value = base + fine * variation * 0.45 + broad * variation;
+    return [value, value, value];
+  }, { colorSpace: THREE.NoColorSpace });
+}
+
+/**
+ * The roof's tile detail — seams, per-tile value noise, the shaded lower lip —
+ * over a muted multiplier. Each tile's hue is its vertex colour
+ * (`ROOF_PALETTES`, read as linear), and roof decks take the palette's mean
+ * (`vertexColorFill`); the map only deepens it to fired clay or slate. The old
+ * map was the full terracotta again, which squared the palette into one
+ * saturated orange that drowned the per-tile variation.
+ */
+function roofTexture(topStyle, seed) {
+  const slate = topStyle === 'slate';
+  const base = slate ? [137, 140, 147] : [196, 150, 124];
+  return createTexture(256, (x, y) => {
+    const rowHeight = 20;
+    const tileWidth = 30;
+    const row = Math.floor(y / rowHeight);
+    const tileX = (x + (row % 2) * tileWidth / 2) % tileWidth;
+    const localY = y % rowHeight;
+    const seam = tileX < 2 || localY < 2;
+    const lowerShade = Math.max(0, (localY - rowHeight * 0.68) / (rowHeight * 0.32)) * 10;
+    const noise = ((mixSeed(seed + row, Math.floor((x + row * 11) / tileWidth)) & 255) / 255 - 0.5) * 22;
+    return base.map((channel, index) => (
+      channel + noise - (seam ? 30 : 0) - lowerShade + (index === 1 && slate ? 4 : 0)
+    ));
+  });
+}
+
+function roofBumpTexture(seed) {
+  return createTexture(256, (x, y) => {
+    const rowHeight = 20;
+    const tileWidth = 30;
+    const row = Math.floor(y / rowHeight);
+    const tileX = (x + (row % 2) * tileWidth / 2) % tileWidth;
+    const localY = y % rowHeight;
+    const seam = tileX < 2 || localY < 2;
+    const grain = (mixSeed(seed + y * 37, x * 19) & 31) - 15;
+    const value = seam ? 54 : 160 + grain;
+    return [value, value, value];
+  }, { colorSpace: THREE.NoColorSpace });
+}
+
+function plasterTexture(recipe) {
+  const palette = PLASTER_PALETTES[recipe.finish];
+  return createTexture(256, (x, y) => {
+    const coarse = (mixSeed(recipe.seed + Math.floor(y / 10), Math.floor(x / 10)) & 255) / 255;
+    const fine = (mixSeed(recipe.seed + y * 97, x * 61) & 255) / 255;
+    const age = recipe.weathering * Math.max(0, 1 - y / 100);
+    const mottling = (coarse - 0.5) * 12 + (fine - 0.5) * 5;
+    return palette.base.map((channel, index) => (
+      channel + mottling - age * (index === 1 ? 12 : 20)
+    ));
+  });
+}
+
+function woodTexture(seed) {
+  return createTexture(128, (x, y) => {
+    const grain = Math.sin((x + Math.sin(y * 0.18) * 7) * 0.23) * 8;
+    const noise = ((mixSeed(seed + y * 11, x * 5) & 255) / 255 - 0.5) * 9;
+    return [105 + grain + noise, 65 + grain * 0.55 + noise, 35 + noise * 0.5];
+  });
+}
+
+function configureImportedTexture(texture, selection) {
+  const wrapping = selection.slot.mapping === 'mirror'
+    ? THREE.MirroredRepeatWrapping
+    : selection.slot.mapping === 'clamp'
+      ? THREE.ClampToEdgeWrapping
+      : THREE.RepeatWrapping;
+  const repeat = selection.slot.mapping === 'clamp' ? 1 : selection.slot.repeat;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = wrapping;
+  texture.wrapT = wrapping;
+  texture.center.set(0.5, 0.5);
+  texture.repeat.set(repeat, repeat);
+  texture.rotation = THREE.MathUtils.degToRad(selection.slot.rotation);
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function createImportedAlbedoResolver(recipe) {
+  if (typeof Image === 'undefined') {
+    return () => null;
+  }
+  const loader = new THREE.TextureLoader();
+  const sourceTextures = new Map();
+  const sourceUses = new Map();
+  return (slotKey) => {
+    const selection = getSurfaceTexture(recipe.surfaceTextures, slotKey);
+    if (!selection) return null;
+
+    let baseTexture = sourceTextures.get(selection.slot.sourceId);
+    if (!baseTexture) {
+      baseTexture = loader.load(selection.source.dataUrl);
+      baseTexture.name = `workshop-${selection.slot.sourceId}`;
+      sourceTextures.set(selection.slot.sourceId, baseTexture);
+    }
+    const useCount = sourceUses.get(selection.slot.sourceId) ?? 0;
+    const texture = useCount === 0 ? baseTexture : baseTexture.clone();
+    sourceUses.set(selection.slot.sourceId, useCount + 1);
+    configureImportedTexture(texture, selection);
+    return Object.freeze({
+      texture,
+      tint: selection.slot.tint,
+    });
+  };
+}
+
+/**
+ * Tint over a neutral roof set. The synthesised roof albedo is itself slate- or
+ * clay-coloured, so the per-tile palette lands on a dark base; a neutral photo
+ * needs that depth put back, or every roof bleaches in the sun.
+ */
+// Weathered slate is near neutral, a shade cool, and fired clay a weathered orange; the
+// medieval kit's slate and terracotta read the same (medkit/materials.py).
+const ROOF_SET_TINTS = Object.freeze({ slate: '#a7a8ac', terracotta: '#d2875f' });
+
+/** Base colour of the foliage family; per-leaf vertex colours multiply it. */
+export const FOLIAGE_BASE_COLOR = '#4c8a37';
+
+/** Archetypes whose `mortar` family is a rendered wall shell rather than joint mortar. */
+const PLASTERED_ARCHETYPES = new Set(['manor', 'house']);
+
+export function hasPlasterWalls(recipe) {
+  // A log town raises every storey over its stone base in logs (HouseStoreys): no wall of it is rendered.
+  return PLASTERED_ARCHETYPES.has(recipe.archetype) && recipe.finish !== 'masonry' && recipe.walls !== 'logs';
+}
+
+function tagWorkshopMaterial(material, slot) {
+  material.userData.workshopSlot = slot;
+  return material;
+}
+
+const IMPORTED_ALBEDO_CACHE = new WeakMap();
+
+/**
+ * Whether a material family will be painted by an imported albedo image.
+ *
+ * Mirrors the slot resolution inside `createWorkshopMaterials` exactly,
+ * including its `typeof Image` guard, so a generator writing vertex colours and
+ * the material consuming them can never disagree — in headless runs neither
+ * sees an import.
+ *
+ * Memoized per recipe: recipes are frozen and stable for one generation pass,
+ * and this is consulted once per masonry unit.
+ */
+export function hasImportedAlbedoFamily(recipe, family) {
+  if (typeof Image === 'undefined') return false;
+  let byFamily = IMPORTED_ALBEDO_CACHE.get(recipe);
+  if (!byFamily) {
+    byFamily = new Map();
+    IMPORTED_ALBEDO_CACHE.set(recipe, byFamily);
+  }
+  const cached = byFamily.get(family);
+  if (cached !== undefined) return cached;
+
+  const slot = (key) => Boolean(getSurfaceTexture(recipe.surfaceTextures, key));
+  let resolved = false;
+  if (family === 'roof') {
+    resolved = slot('roof');
+  } else {
+    const wallsAreStone = !hasPlasterWalls(recipe);
+    resolved = slot('stone') || (wallsAreStone && slot('walls'));
+  }
+  byFamily.set(family, resolved);
+  return resolved;
+}
+
+/**
+ * Baked crevice occlusion strengths.
+ *
+ * Implements the "AO-like joint emphasis" of
+ * docs/plans/procedural-medieval-construction/05-geometry-materials-and-stylized-realism-2026-09-27.md
+ * §9, and the per-stone "local AO strength" attribute of 04-…md §13, without a
+ * screen-space pass. Layers combine multiplicatively so the total stays bounded
+ * and no single term can crush the albedo — 05-…md §8 ("limit each layer").
+ */
+const OCCLUSION = Object.freeze({
+  /** Darkening at a unit's own underside. Draws the line beneath every brick. */
+  down: 0.34,
+  /** Downward-facing surfaces sit in their neighbour's shadow. */
+  face: 0.22,
+  /** Sky contribution on upward-facing surfaces. */
+  sky: 0.07,
+  /** Lower courses receive less bounce light. */
+  base: 0.16,
+  /** Units pushed back behind the wall plane lose more light. */
+  recess: 0.18,
+  /** Metres over which the ground-contact gradient fades out. */
+  baseHeight: 1.2,
+});
+
+function paletteStop(stops, index) {
+  return stops[index % stops.length];
+}
+
+/**
+ * Pick a per-unit base colour from a curated ramp.
+ *
+ * A ramp plus a rare outlier keeps variation coherent; sampling raw RGB noise
+ * instead is what 05-…md §8 warns makes a wall unreadable.
+ */
+function rampColor(palette, tintLane, outlierLane, channel) {
+  if (palette.outlier && outlierLane < palette.outlierChance) {
+    return palette.outlier[channel] / 255;
+  }
+  const stops = palette.ramp;
+  const scaled = tintLane * stops.length;
+  const index = Math.min(stops.length - 1, Math.floor(scaled));
+  const next = Math.min(stops.length - 1, index + 1);
+  return THREE.MathUtils.lerp(
+    paletteStop(stops, index)[channel] / 255,
+    paletteStop(stops, next)[channel] / 255,
+    scaled - index,
+  );
+}
+
+function unitPalette(recipe, family) {
+  if (family === 'roof') {
+    return ROOF_PALETTES[recipe.topStyle] ?? ROOF_PALETTES.terracotta;
+  }
+  return STONE_PALETTES[recipe.style] ?? STONE_PALETTES.granite;
+}
+
+/**
+ * The albedo half of `applyUnitShading`: one unit's ramp colour times its
+ * brightness lane, written into `out`.
+ *
+ * Shared with meshers that write vertex colours straight into typed arrays, so
+ * a construction stone and a workshop stone with the same seed, index and
+ * palette pick the same colour. `out` defaults to a `Float32Array` because that
+ * is the precision `applyUnitShading` has always stored the unit colour at.
+ */
+export function stoneUnitAlbedo(recipe, stableIndex, {
+  family = 'stone',
+  out = new Float32Array(3),
+} = {}) {
+  const palette = unitPalette(recipe, family);
+  const hash = mixSeed(recipe.seed, stableIndex);
+  const tintLane = (hash & 255) / 255;
+  const outlierLane = ((hash >>> 8) & 255) / 255;
+  const shading = stoneSurfaceProfile(recipe.style).unitShading;
+  const brightness = THREE.MathUtils.lerp(
+    shading.brightnessMin,
+    shading.brightnessMax,
+    tintLane,
+  );
+  for (let channel = 0; channel < 3; channel += 1) {
+    out[channel] = rampColor(palette, tintLane, outlierLane, channel) * brightness;
+  }
+  return out;
+}
+
+/** Weathering subtracted from a unit's colour: strongest near the ground. */
+export function stoneUnitWeathering(recipe, heightRatio = 0.5) {
+  return recipe.weathering
+    * (1 - heightRatio)
+    * stoneSurfaceProfile(recipe.style).unitShading.weatheringStrength;
+}
+
+/**
+ * Write per-unit vertex colours: curated hue variation plus baked crevice
+ * occlusion.
+ *
+ * @param {THREE.BufferGeometry} geometry a single already-transformed unit
+ * @param {object} recipe normalized workshop recipe
+ * @param {object} options
+ * @param {number} options.stableIndex seed-local identity of this unit (04-…md §14)
+ * @param {number} [options.heightRatio] 0..1 position up the structure, for weathering
+ * @param {'stone'|'roof'} [options.family] which palette to sample
+ * @param {number} [options.protrusion] signed out-of-plane offset; negative recesses
+ * @param {number} [options.depth] unit depth, to normalize `protrusion`
+ * @param {boolean} [options.neutral] write occlusion only, preserving an imported
+ *   albedo's hue. Defaults to whether this family actually has an import, which
+ *   is what lets vertex variation survive an imported image (15-…md line 89).
+ */
+export function applyUnitShading(geometry, recipe, {
+  stableIndex,
+  heightRatio = 0.5,
+  family = 'stone',
+  protrusion = 0,
+  depth = 0.3,
+  neutral = hasImportedAlbedoFamily(recipe, family),
+} = {}) {
+  const weather = stoneUnitWeathering(recipe, heightRatio);
+
+  const position = geometry.getAttribute('position');
+  if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
+  const normal = geometry.getAttribute('normal');
+
+  geometry.computeBoundingBox();
+  const bounds = geometry.boundingBox;
+  const spanY = Math.max(1e-4, bounds.max.y - bounds.min.y);
+
+  // Uniform across the unit: a recessed stone is evenly deeper in shadow.
+  const recessShade = OCCLUSION.recess
+    * THREE.MathUtils.clamp(-protrusion / Math.max(1e-4, depth), 0, 1);
+
+  const unit = new Float32Array(3);
+  if (!neutral) stoneUnitAlbedo(recipe, stableIndex, { family, out: unit });
+
+  const colors = new Float32Array(position.count * 3);
+  for (let vertex = 0; vertex < position.count; vertex += 1) {
+    const localY = (position.getY(vertex) - bounds.min.y) / spanY;
+    const normalY = normal.getY(vertex);
+
+    // Cubed so only a thin slice of each unit darkens, giving a crisp joint line
+    // rather than a gradient washing over the whole face.
+    //
+    // Masonry darkens at its underside, where the course below shades it. A roof
+    // tile is the other way up: its high edge is the one tucked under the course
+    // above, and its low edge is the exposed lip that catches light.
+    const occludedEnd = family === 'roof' ? localY : 1 - localY;
+    const downShade = OCCLUSION.down * (occludedEnd ** 3);
+    const faceShade = OCCLUSION.face * Math.max(0, -normalY);
+    const skyLift = OCCLUSION.sky * Math.max(0, normalY);
+    const baseShade = OCCLUSION.base * THREE.MathUtils.clamp(
+      1 - position.getY(vertex) / OCCLUSION.baseHeight,
+      0,
+      1,
+    );
+
+    const shade = (1 - downShade)
+      * (1 - faceShade)
+      * (1 - baseShade)
+      * (1 - recessShade)
+      * (1 + skyLift);
+
+    const offset = vertex * 3;
+    for (let channel = 0; channel < 3; channel += 1) {
+      const albedo = neutral ? 1 : unit[channel];
+      colors[offset + channel] = THREE.MathUtils.clamp(
+        albedo * shade - weather,
+        0,
+        1,
+      );
+    }
+  }
+
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geometry;
+}
+
+/**
+ * What a masonry finish is walled in: the caller's rubble, which in some towns is brick. Brick fills a house's
+ * frame, but behind a castle's blocks it showed red in every joint, so there a castle's core has a set of its own.
+ */
+function masonryCoreSet(recipe) {
+  return (recipe.archetype === 'house' ? null : workshopSurfaceOverride('core')) ?? workshopSurfaceOverride('rubble');
+}
+
+/** Whether a building's `mortar` is the core of a stone castle, seen only in its joints and passages (shadedCore). */
+export const hasStoneCore = (recipe) => recipe.finish === 'masonry' && CASTLE_ARCHETYPES.has(recipe.archetype);
+const CASTLE_ARCHETYPES = new Set(['wall', 'gatehouse', 'tower', 'square-tower']);
+
+export function createWorkshopMaterials(recipe) {
+  const importedAlbedo = createImportedAlbedoResolver(recipe);
+  const wallAlbedo = importedAlbedo('walls');
+  const explicitStoneAlbedo = importedAlbedo('stone');
+  const wallsAreStone = !hasPlasterWalls(recipe);
+  const stoneAlbedo = explicitStoneAlbedo ?? (wallsAreStone ? importedAlbedo('walls') : null);
+  const roofAlbedo = importedAlbedo('roof');
+  const woodAlbedo = importedAlbedo('wood');
+  const stoneSurface = stoneSurfaceProfile(recipe.style);
+  const stoneConfig = stoneSurface.material;
+  // Photographed sets a caller supplied for this generation (a settlement's
+  // dressing). An imported albedo still wins: it is the author's explicit choice.
+  const timberSet = woodAlbedo ? null : workshopSurfaceOverride('timber');
+  // A masonry finish is walled in rubble rather than rendered, when a caller supplies one.
+  const plasterSet = wallAlbedo ? null : recipe.finish === 'masonry' ? masonryCoreSet(recipe) : workshopSurfaceOverride('plaster');
+  const plasterTint = PLASTER_PALETTES[recipe.finish]?.base;
+  // Stone and roof units already carry their palette as vertex colour, so their
+  // sets are neutral — unlike the synthesised albedo, which repeats the palette
+  // and darkens every wall by multiplying it in twice.
+  const stoneSet = stoneAlbedo ? null : workshopSurfaceOverride('stone');
+  const roofSet = roofAlbedo ? null : workshopSurfaceOverride('roof');
+  const roofSetTint = ROOF_SET_TINTS[recipe.topStyle] ?? '#ffffff';
+
+  // A family dressed in a supplied set needs none of its synthesised maps, and
+  // synthesising them anyway was most of what installing a settlement mesh cost.
+  const stoneBump = stoneSet ? null : surfaceBumpTexture(recipe.seed, stoneConfig.bumpTextureScale);
+  const roofBump = roofSet ? null : roofBumpTexture(recipe.seed);
+  const plasterBump = plasterSet ? null : surfaceBumpTexture(recipe.seed + 913, 0.72);
+  const stoneRoughness = stoneSet ? null : surfaceRoughnessTexture(recipe.seed + 101, {
+    base: stoneConfig.roughnessBase,
+    variation: stoneConfig.roughnessVariation,
+    broadScale: stoneConfig.roughnessBroadScale,
+  });
+  const mortarRoughness = plasterSet ? null : surfaceRoughnessTexture(recipe.seed + 211, {
+    base: 242,
+    variation: 15,
+    broadScale: 13,
+  });
+  const woodRoughness = timberSet ? null : surfaceRoughnessTexture(recipe.seed + 307, {
+    base: 208,
+    variation: 32,
+    broadScale: 6,
+  });
+  const roofRoughness = roofSet ? null : surfaceRoughnessTexture(recipe.seed + 401, {
+    base: recipe.topStyle === 'slate' ? 210 : 194,
+    variation: 36,
+    broadScale: 10,
+  });
+  const highQuality = recipe.detail >= 2;
+  const stoneNormalKind = stoneConfig.normalKind
+    ?? (recipe.style === 'granite' ? 'granite' : 'stoneBlock');
+  const stoneNormal = highQuality && !stoneSet
+    ? proceduralNormalTexture(stoneNormalKind, recipe.seed + 503)
+    : null;
+  const plasterNormal = highQuality && !plasterSet
+    ? proceduralNormalTexture(
+      recipe.finish === 'masonry' ? 'rubble' : 'plaster',
+      recipe.seed + 601,
+    )
+    : null;
+  const woodNormal = highQuality && !timberSet
+    ? proceduralNormalTexture('timber', recipe.seed + 701)
+    : null;
+  const roofNormal = highQuality && !roofSet
+    ? proceduralNormalTexture(
+      recipe.topStyle === 'terracotta' ? 'roofTile' : 'shingle',
+      recipe.seed + 809,
+    )
+    : null;
+  const stone = tagWorkshopMaterial(new THREE.MeshStandardNodeMaterial({
+    flatShading: stoneConfig.flatShading,
+    color: stoneAlbedo?.tint ?? (recipe.albedo || stoneSet ? '#ffffff' : STONE_PALETTES[recipe.style].color),
+    map: stoneAlbedo?.texture ?? stoneSet?.color ?? (recipe.albedo ? stoneTexture(recipe) : null),
+    bumpMap: stoneBump,
+    bumpScale: stoneConfig.bumpScale,
+    normalMap: stoneSet?.normal ?? stoneNormal,
+    normalScale: new THREE.Vector2(
+      stoneConfig.workshopNormalScale,
+      stoneConfig.workshopNormalScale,
+    ),
+    roughnessMap: stoneSet?.arm ?? stoneRoughness,
+    // The set's packed map carries occlusion in red: the pits and joints of the photograph.
+    aoMap: stoneSet?.arm ?? null,
+    // Always on. Before 2026-07-25 an imported albedo disabled vertex colours
+    // entirely, which contradicted 15-…md line 89 and threw away the baked
+    // crevice occlusion. `applyUnitShading` switches to a neutral grey
+    // occlusion-only term when an import is present, so the imported hue
+    // survives while joints stay dark.
+    vertexColors: true,
+    roughness: 1,
+    metalness: 0,
+    envMapIntensity: stoneConfig.workshopEnvMapIntensity,
+  }), 'stone');
+  // The same scanned grain as live construction stones, so the preview matches the
+  // world; a supplied stone set already carries its own scanned surface.
+  if (!stoneSet) {
+    applyStoneGrain(stone, sharedStoneGrainTexture(), {
+      albedo: stoneConfig.grainAlbedo,
+      roughness: stoneConfig.grainRoughness,
+      bump: stoneConfig.grainBump,
+      uvDensity: WORKSHOP_UV_DENSITY,
+    });
+  }
+  stone.userData.stoneSurfaceProfile = recipe.style;
+  stone.userData.stoneSurface = Object.freeze({
+    palette: recipe.style,
+    bumpScale: stoneConfig.bumpScale,
+    bumpTextureScale: stoneConfig.bumpTextureScale,
+    normalKind: stoneNormalKind,
+    normalScale: stoneConfig.workshopNormalScale,
+    roughnessBase: stoneConfig.roughnessBase,
+    roughnessVariation: stoneConfig.roughnessVariation,
+    roughnessBroadScale: stoneConfig.roughnessBroadScale,
+    envMapIntensity: stoneConfig.workshopEnvMapIntensity,
+  });
+  const roof = tagWorkshopMaterial(new THREE.MeshStandardNodeMaterial({
+    color: roofAlbedo?.tint ?? (roofSet ? roofSetTint : '#ffffff'),
+    map: roofAlbedo?.texture ?? roofSet?.color ?? roofTexture(recipe.topStyle, recipe.seed),
+    bumpMap: roofBump,
+    bumpScale: 0.095,
+    normalMap: roofSet?.normal ?? roofNormal,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: roofSet?.arm ?? roofRoughness,
+    aoMap: roofSet?.arm ?? null,
+    vertexColors: true,
+    roughness: 1,
+    metalness: 0,
+    envMapIntensity: 0.82,
+  }), 'roof');
+  // Roof decks carry no per-tile colour; they take the palette's mean, so the
+  // neutral tile map reads as terracotta or slate on decks and shingles alike.
+  roof.userData.vertexColorFill = roofAlbedo ? null : roofPaletteMean(recipe.topStyle);
+  const ironPbr = getForgedIronPbrMaps();
+  const glassPbr = getRippledGlassPbrMaps();
+  return Object.freeze({
+    stone,
+    mortar: tagWorkshopMaterial(new THREE.MeshStandardNodeMaterial({
+      color: wallAlbedo?.tint ?? (recipe.finish === 'masonry'
+        // Rubble is the stone itself, at the style's own tone; bare joint mortar is
+        // darker; brick keeps its own fired colour.
+        ? plasterSet ? plasterSet.ownColour ? '#ffffff' : new THREE.Color().setRGB(...STONE_PALETTES[recipe.style].base.map((channel) => channel / 255), THREE.SRGBColorSpace)
+          : (stoneConfig.mortarColor ?? new THREE.Color(
+          STONE_PALETTES[recipe.style].base[0] / 255 * 0.66,
+          STONE_PALETTES[recipe.style].base[1] / 255 * 0.66,
+          STONE_PALETTES[recipe.style].base[2] / 255 * 0.66,
+        ))
+        : plasterSet ? new THREE.Color().setRGB(plasterTint[0] / 255, plasterTint[1] / 255, plasterTint[2] / 255, THREE.SRGBColorSpace)
+          : '#ffffff'),
+      map: wallAlbedo?.texture ?? plasterSet?.color ?? (recipe.finish === 'masonry' ? null : plasterTexture(recipe)),
+      bumpMap: plasterBump,
+      bumpScale: recipe.finish === 'masonry' ? 0.025 : 0.075,
+      normalMap: plasterSet?.normal ?? plasterNormal,
+      // Render read as flat paint at 0.48: trowel marks and patching need their relief.
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: plasterSet?.arm ?? mortarRoughness,
+      aoMap: plasterSet?.arm ?? null,
+      vertexColors: hasStoneCore(recipe),
+      roughness: 1,
+      metalness: 0,
+      envMapIntensity: 0.66,
+    }), 'mortar'),
+    wood: tagWorkshopMaterial(new THREE.MeshStandardNodeMaterial({
+      color: woodAlbedo?.tint ?? (timberSet ? workshopSurfaceOverride('timberTint') ?? '#ffffff' : '#ffffff'),
+      map: woodAlbedo?.texture ?? timberSet?.color ?? woodTexture(recipe.seed),
+      bumpMap: timberSet ? null : surfaceBumpTexture(recipe.seed + 317, 0.5),
+      bumpScale: 0.035,
+      normalMap: timberSet?.normal ?? woodNormal,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: timberSet?.arm ?? woodRoughness,
+      aoMap: timberSet?.arm ?? null,
+      roughness: 1,
+      metalness: 0,
+      envMapIntensity: 0.78,
+    }), 'wood'),
+    roof,
+    metal: tagWorkshopMaterial(new THREE.MeshStandardNodeMaterial({
+      color: '#b38a35',
+      normalMap: ironPbr.normal,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: ironPbr.arm,
+      metalnessMap: ironPbr.arm,
+      aoMap: ironPbr.arm,
+      roughness: 0.9,
+      metalness: 0.82,
+      envMapIntensity: 1.05,
+      side: THREE.DoubleSide,
+    }), 'metal'),
+    foliage: tagWorkshopMaterial(new THREE.MeshStandardNodeMaterial({
+      color: FOLIAGE_BASE_COLOR,
+      // Per-leaf tint and a base-to-tip gradient, baked by `leaf()`. Vines carry
+      // no colour of their own and are filled white at merge time.
+      vertexColors: true,
+      roughness: 0.9,
+      metalness: 0,
+      side: THREE.DoubleSide,
+    }), 'foliage'),
+    recess: tagWorkshopMaterial(new THREE.MeshStandardNodeMaterial({
+      color: '#233b43',
+      roughness: 0.62,
+      metalness: 0.05,
+      emissive: '#071216',
+      emissiveIntensity: 0.18,
+    }), 'recess'),
+    // Lit lantern glass and hearth embers. Emissive rather than a light source:
+    // a baked object may be placed hundreds of times, and a real light per
+    // placement would not scale.
+    glow: tagWorkshopMaterial(new THREE.MeshStandardNodeMaterial({
+      color: '#ffe2a8',
+      normalMap: glassPbr.normal,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughnessMap: glassPbr.arm,
+      roughness: 0.85,
+      metalness: 0.05,
+      envMapIntensity: 1.1,
+      emissive: '#ffae45',
+      emissiveIntensity: 1.6,
+    }), 'glow'),
+  });
+}

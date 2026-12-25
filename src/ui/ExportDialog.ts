@@ -1,0 +1,61 @@
+import type { HouseLevel, HouseMesh } from '../library/index';
+import { icon } from './icons';
+
+const LEVELS: readonly { readonly id: HouseLevel; readonly label: string; readonly note: string }[] = [
+  { id: 'near', label: 'Near', note: 'Everything, to walk up to' },
+  { id: 'middle', label: 'Middle', note: 'Plain blocks, no ivy' },
+  { id: 'far', label: 'Far', note: 'The body alone' }
+];
+
+/** Asks which level of detail to export and tells how heavy each is. */
+export class ExportDialog {
+  private readonly dialog = document.createElement('dialog');
+  private level: HouseLevel = 'near';
+
+  public constructor(parent: HTMLElement, onExport: (level: HouseLevel) => Promise<void>) {
+    this.dialog.className = 'dialog export-dialog';
+    this.dialog.setAttribute('aria-label', 'Export 3D model');
+    parent.append(this.dialog);
+    this.dialog.addEventListener('click', ({ target }) => {
+      const element = target as HTMLElement;
+      if (element === this.dialog || element.closest('[data-close]')) this.dialog.close();
+      const button = element.closest<HTMLButtonElement>('[data-export]');
+      if (!button) return;
+      button.disabled = true;
+      void onExport(this.level).finally(() => {
+        button.disabled = false;
+        this.dialog.close();
+      });
+    });
+    this.dialog.addEventListener('change', ({ target }) => {
+      this.level = (target as HTMLInputElement).value as HouseLevel;
+    });
+  }
+
+  public async open(build: () => Promise<readonly HouseMesh[]>): Promise<void> {
+    this.draw(null);
+    this.dialog.showModal();
+    try {
+      this.draw(await build());
+    } catch (error) {
+      this.dialog.close();
+      throw error;
+    }
+  }
+
+  private draw(meshes: readonly HouseMesh[] | null): void {
+    this.dialog.innerHTML = `
+      <header><h2>Export 3D model</h2><button class="icon-button" type="button" data-close aria-label="Close">${icon('close')}</button></header>
+      <div class="dialog-body">
+        <h3>Level of detail</h3>
+        <div class="export-levels">${LEVELS.map(({ id, label, note }) => {
+          const stats = meshes?.find(({ level }) => level === id)?.stats;
+          return `<label class="export-level"><input type="radio" name="level" value="${id}" ${id === this.level ? 'checked' : ''}>
+            <span>${label}<small>${note}</small></span>
+            <output>${stats ? `${stats.triangles.toLocaleString('en')} triangles<small>${(stats.bytes / 1e6).toFixed(1)} MB in memory</small>` : 'Building…'}</output></label>`;
+        }).join('')}</div>
+        <p class="group-note">A GLB with plain colours and baked shade. Moss, snow and scanned textures are drawn by the library and stay behind; the recipe travels inside the file.</p>
+        <button class="button is-primary" type="button" data-export ${meshes ? '' : 'disabled'}>${icon('cube')}<span>Export GLB</span></button>
+      </div>`;
+  }
+}

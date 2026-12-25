@@ -1,0 +1,147 @@
+import * as THREE from 'three/webgpu';
+import {
+  abs, attribute, clamp, dot, float, materialAO, materialColor, materialRoughness, mix, normalGeometry, normalWorld,
+  normalize, positionGeometry, pow, smoothstep, uniform, vec2, vec3, vertexColor,
+} from 'three/tsl';
+import { NOISE, planarNoise, triplanarNoise } from './houseNoise.js';
+
+/**
+ * The finish every house surface shares: one palette, and the weather it has stood in.
+ * Moss where rain settles, runs under ledges, hairline cracks, uneven limewash, a damp foot,
+ * then rain and snow on top. Everything is placed in the building's own frame, with the ground at y = 0.
+ */
+
+/** The vertex attribute that carries baked cavity shade, 0 closed in to 1 open. */
+export const HOUSE_AO_ATTRIBUTE = 'houseAo';
+
+/** Linear multiplier, warm-daylight hue, how much of the surface's own hue stays, and gain. */
+const GRADE = Object.freeze({
+  stone: Object.freeze({ tone: [0.98, 0.96, 0.92], hue: [1.24, 1, 0.74], keep: 0.78, gain: 1.04 }),
+  rubble: Object.freeze({ tone: [0.98, 0.96, 0.92], hue: [1.24, 1, 0.74], keep: 0.55, gain: 1.28 }),
+  plaster: Object.freeze({ tone: [1, 0.97, 0.92], hue: [1.14, 1, 0.78], keep: 0.72, gain: 1.14 }),
+  mortar: Object.freeze({ tone: [0.78, 0.757, 0.718] }),
+  wood: Object.freeze({ tone: [0.98, 0.95, 0.9], hue: [1.2, 0.98, 0.76], keep: 0.42, gain: 0.94 }),
+  roof: Object.freeze({ tone: [0.95, 0.92, 0.88] }),
+});
+/** How much of each kind of weather a family takes. */
+const WEATHER = Object.freeze({
+  stone: Object.freeze({ moss: 0.48, streaks: 0.65, damp: 0.75, dust: 0.34, cracks: 0.45, wash: 0.35 }),
+  rubble: Object.freeze({ moss: 0.48, streaks: 0.65, damp: 0.75, dust: 0.34, cracks: 0.3, wash: 0.35 }),
+  plaster: Object.freeze({ moss: 0.14, streaks: 0.5, damp: 0.65, dust: 0.28, cracks: 0.7, wash: 1 }),
+  mortar: Object.freeze({ moss: 0.26, streaks: 0.45, damp: 0.75, dust: 0.32, cracks: 0.35, wash: 0.5 }),
+  wood: Object.freeze({ moss: 0.18, streaks: 0.35, damp: 0.55, dust: 0.24, cracks: 0, wash: 0.3 }),
+  roof: Object.freeze({ moss: 0.42, streaks: 0, damp: 0, dust: 0.32, cracks: 0, wash: 0.45 }),
+});
+const LUMA = vec3(0.3, 0.55, 0.15);
+const FORGED_IRON = '#464039';
+const MOSS = vec3(0.105, 0.135, 0.038), MOSS_LIGHT = vec3(0.23, 0.27, 0.085);
+const DAMP = vec3(0.31, 0.27, 0.21);
+const SNOW = vec3(0.84, 0.88, 0.94);
+/** Metres the damp climbs from the ground, and metres between two houses' weather. */
+const DAMP_FOOT = 1.15, SEED_SPREAD = 173;
+/** The recipe's own default weathering, at which every amount above holds as written. */
+const PLAIN_WEATHERING = 0.35;
+
+const luminance = (value) => dot(value, LUMA);
+const signed = (noise) => noise.sub(0.5).mul(1.335);
+
+function hued(albedo, { hue, keep, gain }) {
+  if (!hue) return albedo;
+  const scale = gain / (hue[0] * 0.3 + hue[1] * 0.55 + hue[2] * 0.15);
+  return mix(vec3(...hue.map((channel) => channel * scale)).mul(luminance(albedo)), albedo.mul(gain), keep);
+}
+
+function weathered(albedo, family, { place, height, up, weather, amount }) {
+  const wall = abs(up).oneMinus().clamp(0, 1);
+  const spread = pow(abs(normalize(normalGeometry)), vec3(4));
+  const blend = spread.div(spread.x.add(spread.y).add(spread.z));
+  const patch = signed(triplanarNoise(NOISE.patch, place.mul(0.6), blend));
+  const fine = signed(triplanarNoise(NOISE.fbm, place.mul(3.1), blend));
+  const grit = triplanarNoise(NOISE.grit, place.mul(20), blend);
+  const grime = weather.grime.mul(amount), wear = weather.wear.mul(amount);
+
+  // Water runs down whichever wall plane faces us, in lines that break along their fall.
+  const runs = (kind, wide, tall) => {
+    const tap = (u) => signed(planarNoise(kind, vec2(u.mul(wide), place.y.mul(tall))));
+    return tap(place.z).mul(blend.x).add(tap(place.x).mul(blend.z)).div(blend.x.add(blend.z).max(1e-3));
+  };
+  const streak = smoothstep(0.05, 0.55, runs(NOISE.fbm, 2.4, 0.16)).mul(wall).mul(family.streaks * 0.22).mul(grime);
+  const drip = smoothstep(0.3, 0.6, runs(NOISE.grit, 0.9, 0.035)).mul(smoothstep(-0.1, 0.3, patch)).mul(wall).mul(family.streaks * 0.3).mul(grime);
+  const crack = smoothstep(0.02, 0.09, triplanarNoise(NOISE.cracks, place.mul(0.9), blend)).oneMinus()
+    .mul(smoothstep(0, 0.35, patch)).mul(family.cracks * 0.5).mul(wear);
+  const wash = patch.mul(0.6).add(fine.mul(0.6)).mul(family.wash * 0.36).add(1);
+  let color = albedo.mul(wash).mul(float(1).sub(streak).sub(drip).sub(crack).max(0.3));
+
+  const foot = pow(smoothstep(0, DAMP_FOOT, height).oneMinus(), 1.6);
+  const damp = foot.mul(patch.mul(0.5).add(0.75)).mul(family.damp * 0.46).mul(grime).clamp(0, 0.8);
+  color = mix(color, DAMP.mul(luminance(albedo).mul(1.35).add(0.12)), damp);
+
+  // Sun-bleached dust keeps the hue of what it lies on.
+  const pale = mix(vec3(luminance(albedo)), albedo, 0.7).mul(0.58).add(0.2);
+  color = mix(color, pale, smoothstep(0.15, 0.88, up).mul(patch.mul(0.3).add(0.75)).mul(family.dust * 0.6).clamp(0, 0.45));
+
+  const settled = smoothstep(0.3, 0.8, up).mul(family.moss).mul(weather.moss).mul(amount);
+  const edge = mix(float(0.62), float(-0.32), settled.clamp(0, 1));
+  const moss = smoothstep(edge, edge.add(0.16), patch.add(fine.mul(0.35))).mul(smoothstep(0.02, 0.12, settled));
+  color = mix(color, mix(MOSS, MOSS_LIGHT, grit.mul(0.7).add(fine.mul(0.5)).clamp(0, 1)), moss.mul(0.88));
+  return { color, moss, patch, fine };
+}
+
+/** Rain darkens and glosses; snow lies on what faces up and thins toward the steep. */
+function underWeather(color, roughness, { up, patch, fine, weather }) {
+  const soaked = weather.wet.mul(up.mul(0.3).add(0.7)).clamp(0, 1);
+  const wetColor = color.mul(mix(float(1), float(0.62), soaked));
+  const wetRoughness = mix(roughness, roughness.mul(0.42), soaked);
+  const lying = up.add(patch.mul(0.22)).add(fine.mul(0.16));
+  const bare = mix(float(1.35), float(0.28), weather.snow);
+  const snow = smoothstep(bare, bare.add(0.2), lying).mul(smoothstep(0, 0.04, weather.snow));
+  return { color: mix(wetColor, SNOW.mul(fine.mul(0.08).add(1)), snow), roughness: mix(wetRoughness, float(0.92), snow) };
+}
+
+/**
+ * Finish one material in place.
+ *
+ * @param {object} material a workshop material
+ * @param {string} slot its family: stone, mortar, wood, roof, metal, foliage, recess or glow
+ * @param {object} options
+ * @param {boolean} options.plastered whether `mortar` is a rendered wall, or else the joints behind stones
+ * @param {object} options.weather uniforms from createHouseWeather
+ * @param {number} options.weathering the recipe's weathering, 0..1
+ * @param {number} options.seed shifts the pattern, so two houses are not weathered alike
+ * @param {boolean} [options.bakedAo] whether the geometry carries HOUSE_AO_ATTRIBUTE
+ */
+export function gradeHouseMaterial(material, slot, { plastered, weather, weathering, seed, bakedAo = false }) {
+  if (slot === 'metal') {
+    material.color.set(FORGED_IRON);
+    material.metalness = 0.5;
+    material.roughness = 0.62;
+  }
+  const up = normalWorld.y;
+  // Uniforms, not numbers in the shader: houses that differ only in these share their compiled pipelines.
+  const place = positionGeometry.add(uniform(new THREE.Vector3(seed * SEED_SPREAD, 0, seed * SEED_SPREAD * 0.61)));
+  const spread = pow(abs(normalize(normalGeometry)), vec3(4));
+  const blend = spread.div(spread.x.add(spread.y).add(spread.z));
+  // Three multiplies vertex colours in after the colour node. Taken in here, they are graded too.
+  const own = (material.colorNode ?? materialColor).rgb;
+  const painted = material.vertexColors ? own.mul(vertexColor().rgb) : own;
+
+  const rubble = slot === 'mortar' && !plastered && Boolean(material.map);
+  const family = slot !== 'mortar' ? slot : rubble ? 'rubble' : plastered ? 'plaster' : 'mortar';
+  const grade = GRADE[family];
+  let surface;
+  if (grade) {
+    const amount = uniform(0.25 + 0.75 * weathering / PLAIN_WEATHERING);
+    surface = weathered(hued(painted.mul(vec3(...grade.tone)), grade), WEATHER[family], { place, height: positionGeometry.y, up, weather, amount });
+  } else {
+    surface = { color: painted, patch: signed(triplanarNoise(NOISE.patch, place.mul(0.6), blend)), fine: signed(triplanarNoise(NOISE.fbm, place.mul(3.1), blend)) };
+  }
+  material.vertexColors = false;
+  const roughness = clamp(material.roughnessNode ?? materialRoughness, 0.22, 1);
+  const finished = underWeather(surface.color, surface.moss ? mix(roughness, float(0.95), surface.moss) : roughness, { up, weather, ...surface });
+  material.colorNode = finished.color;
+  material.roughnessNode = finished.roughness;
+  if (bakedAo) {
+    const open = attribute(HOUSE_AO_ATTRIBUTE, 'float');
+    material.aoNode = (material.aoNode ?? (material.aoMap ? materialAO : float(1))).mul(mix(float(0.35), float(1), open));
+  }
+}

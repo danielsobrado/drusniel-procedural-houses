@@ -1,0 +1,70 @@
+import type { WallLook, WallOpeningKind, WallOpeningProfile, WallShape } from '../library/walls/index';
+import raw from './lab.generated.json';
+
+export type TabId = 'look' | 'shape' | 'surface' | 'material' | 'scene' | 'light';
+export type TimeId = keyof typeof raw.times;
+export type GroundId = keyof typeof raw.grounds;
+export type PeopleId = keyof typeof raw.peoples;
+
+export interface TimeOfDay {
+  readonly label: string;
+  /** Degrees above the horizon, and round the compass. */
+  readonly sun: number;
+  readonly turn: number;
+  readonly sunColor: string;
+  readonly sunPower: number;
+  readonly skyTop: string;
+  readonly skyLow: string;
+  readonly ground: string;
+  readonly fill: number;
+  readonly exposure: number;
+  readonly dusk: number;
+  readonly fog: number;
+}
+
+export interface GroundLook {
+  readonly label: string;
+  readonly color: string;
+  readonly second: string;
+  readonly blades: boolean;
+}
+
+export interface People {
+  readonly label: string;
+  readonly houses: readonly string[];
+  readonly centre: readonly string[];
+  readonly props: readonly string[];
+  readonly ground: GroundId;
+}
+
+export interface HelpSection {
+  readonly title: string;
+  readonly rows: readonly (readonly [string, string])[];
+}
+
+export interface WallExample {
+  readonly id: string;
+  readonly label: string;
+  /** Whether the house on stage stands with them. */
+  readonly house: boolean;
+  readonly walls: readonly {
+    readonly shape?: WallShape;
+    readonly points: readonly (readonly [number, number])[];
+    readonly look: Partial<WallLook>;
+    readonly openings: readonly { readonly at: readonly [number, number]; readonly kind: WallOpeningKind; readonly profile?: WallOpeningProfile; readonly y?: number }[];
+  }[];
+}
+
+interface LabConfig {
+  readonly app: { readonly name: string; readonly storageKey: string; readonly startPreset: string; readonly startSeed: number };
+  readonly limits: { readonly shareLink: number; readonly history: number };
+  readonly tabs: readonly { readonly id: TabId; readonly label: string }[];
+  readonly times: Readonly<Record<TimeId, TimeOfDay>>;
+  readonly grounds: Readonly<Record<GroundId, GroundLook>>;
+  readonly peoples: Readonly<Record<PeopleId, People>>;
+  readonly walls: { readonly look: WallLook; readonly examples: readonly WallExample[] };
+  readonly walk: { readonly eye: number; readonly radius: number; readonly speed: number; readonly run: number };
+  readonly help: readonly HelpSection[];
+}
+
+export const LAB = raw as unknown as LabConfig;

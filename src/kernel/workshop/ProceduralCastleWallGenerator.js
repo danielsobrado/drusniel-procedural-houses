@@ -1,0 +1,412 @@
+import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { disposeModelParts } from '../assets/modelParts.js';
+import {
+  beveledBox,
+  harmonizeVertexColors,
+} from './ProceduralWorkshopGeometry.js';
+import { buildProceduralFacadeIvy } from './ProceduralWorkshopIvy.js';
+import { packCourse, stackCourses } from './ProceduralWorkshopCoursePacker.js';
+import { wornMerlon } from './ProceduralWorkshopMerlonWear.js';
+import { createSurfaceRelief } from './ProceduralWorkshopSurfaceRelief.js';
+import { stoneJitter } from './ProceduralWorkshopIrregularity.js';
+import { applyUnitShading } from './ProceduralWorkshopMaterials.js';
+import { createRandom, mixSeed } from './ProceduralRandom.js';
+import {
+  getCastleWallButtressPositions,
+  getCastleWallOpenings,
+  getCastleWallTopHeight,
+  intersectsCastleOpening,
+} from './ProceduralCastleWallLayout.js';
+import { createGradedWorkshopMaterials } from './ProceduralWorkshopGradedMaterials.js';
+
+const MAX_STONES = 1800;
+const MIN_STONE_WIDTH = 0.26;
+const ARCH_BLOCK_HEIGHT = 0.27;
+const COPING_HEIGHT = 0.16;
+const MATERIAL_SLOTS = Object.freeze([
+  'stone',
+  'mortar',
+  'wood',
+  'roof',
+  'metal',
+  'foliage',
+  'recess',
+]);
+
+function createGeometrySets() {
+  return {
+    stone: [],
+    mortar: [],
+    wood: [],
+    roof: [],
+    metal: [],
+    foliage: [],
+    recess: [],
+  };
+}
+
+function disposeGeometries(geometries) {
+  new Set(geometries).forEach((geometry) => geometry.dispose());
+}
+
+function disposeGeometrySets(sets) {
+  disposeGeometries(MATERIAL_SLOTS.flatMap((slot) => sets[slot]));
+}
+
+/** Returns the shaped parameters so callers can record surface relief. */
+function addStone(target, recipe, params, stableIndex, heightRatio, category = 'field') {
+  if (target.length >= MAX_STONES) {
+    throw new Error(`Castle wall generation exceeded ${MAX_STONES} stones.`);
+  }
+  const shaped = stoneJitter(recipe, params, stableIndex, category);
+  target.push(applyUnitShading(
+    beveledBox({ ...params, ...shaped, detail: recipe.detail }),
+    recipe,
+    {
+      stableIndex,
+      heightRatio,
+      protrusion: shaped.protrusion,
+      depth: shaped.depth,
+    },
+  ));
+  return shaped;
+}
+
+function shouldDropRuinStone(recipe, random, x, y, localTop) {
+  if (recipe.shape !== 'tapered') return false;
+  const topDistance = localTop - y;
+  if (topDistance > 0.75) return false;
+  const edgeRatio = Math.abs(x) / Math.max(0.01, recipe.width / 2);
+  return random() < 0.12 + edgeRatio * 0.2;
+}
+
+function buildWallBody(sets, recipe, openings, relief = null) {
+  const random = createRandom(mixSeed(recipe.seed, 910));
+  const courses = stackCourses(recipe.height, 0.42 - recipe.detail * 0.038, random);
+  const targetStoneWidth = 0.76 - recipe.detail * 0.058;
+  let stableIndex = 9_100_000;
+
+  // Joints of the course below, so this course breaks bond against them
+  // (04-…md §5). Replaces the old fixed `rowOffset`, which shifted the cursor
+  // outside the wall span and produced clipped part-stones at both ends.
+  let previousJoints = [];
+
+  for (const { y, height: actualCourseHeight } of courses) {
+    const { stones, joints } = packCourse({
+      span: recipe.width,
+      targetWidth: targetStoneWidth,
+      minWidth: MIN_STONE_WIDTH,
+      random,
+      forbiddenJoints: previousJoints,
+    });
+    previousJoints = joints;
+
+    for (const stone of stones) {
+      const x = stone.center;
+      const localTop = getCastleWallTopHeight(recipe, x);
+      const openingHit = openings.some((opening) => intersectsCastleOpening(
+        opening,
+        x,
+        y,
+        stone.width / 2 + 0.018,
+        actualCourseHeight / 2 + 0.012,
+      ));
+
+      if (
+        y <= localTop
+        && !openingHit
+        && !shouldDropRuinStone(recipe, random, x, y, localTop)
+      ) {
+        const inset = 0.012 + random() * 0.018;
+        const shaped = addStone(sets.stone, recipe, {
+          width: Math.max(0.12, stone.width - inset),
+          height: Math.max(0.12, actualCourseHeight - inset * 0.7),
+          depth: recipe.depth * (0.95 + random() * 0.035),
+          position: [
+            x,
+            y + (random() - 0.5) * 0.025,
+            (random() - 0.5) * 0.018,
+          ],
+          rotation: [
+            (random() - 0.5) * 0.006,
+            (random() - 0.5) * 0.012,
+            (random() - 0.5) * 0.01,
+          ],
+        }, stableIndex, y / recipe.height);
+        relief?.record(x, y, shaped.protrusion);
+      }
+
+      stableIndex += 1;
+    }
+  }
+}
+
+function buildArchFace(sets, recipe, opening, faceSign, stableOffset) {
+  const faceZ = faceSign * (recipe.depth / 2 + 0.075);
+  const trimDepth = Math.min(0.34, recipe.depth * 0.26);
+  const trimWidth = Math.max(0.2, opening.width * 0.105);
+  const jambCourses = Math.max(3, Math.ceil(opening.springHeight / ARCH_BLOCK_HEIGHT));
+  const jambHeight = opening.springHeight / jambCourses;
+  let stableIndex = stableOffset;
+
+  for (let course = 0; course < jambCourses; course += 1) {
+    const y = opening.bottom + (course + 0.5) * jambHeight;
+    for (const side of [-1, 1]) {
+      addStone(sets.stone, recipe, {
+        width: trimWidth,
+        height: jambHeight * 0.92,
+        depth: trimDepth,
+        position: [
+          opening.centerX + side * (opening.width / 2 + trimWidth * 0.46),
+          y,
+          faceZ,
+        ],
+      }, stableIndex, y / recipe.height, 'ashlar');
+      stableIndex += 1;
+    }
+  }
+
+  const ringRadius = opening.radius + trimWidth * 0.48;
+  const blockCount = Math.max(9, Math.ceil(Math.PI * ringRadius / 0.28));
+  for (let block = 0; block < blockCount; block += 1) {
+    const angle = (block + 0.5) / blockCount * Math.PI;
+    const x = opening.centerX + Math.cos(angle) * ringRadius;
+    const y = opening.bottom + opening.springHeight + Math.sin(angle) * ringRadius;
+    addStone(sets.stone, recipe, {
+      width: Math.PI * ringRadius / blockCount * 0.93,
+      height: trimWidth,
+      depth: trimDepth,
+      position: [x, y, faceZ],
+      rotation: [0, 0, angle - Math.PI / 2],
+    }, stableIndex, y / recipe.height, 'voussoir');
+    stableIndex += 1;
+  }
+
+  const crownY = opening.bottom + opening.springHeight + opening.radius + trimWidth * 0.45;
+  addStone(sets.stone, recipe, {
+    width: trimWidth * 1.35,
+    height: trimWidth * 1.28,
+    depth: trimDepth * 1.06,
+    position: [opening.centerX, crownY, faceZ + faceSign * 0.012],
+  }, stableIndex, crownY / recipe.height, 'ashlar');
+}
+
+function buildOpenings(sets, recipe, openings) {
+  openings.forEach((opening, index) => {
+    buildArchFace(sets, recipe, opening, 1, 9_300_000 + index * 10_000);
+    buildArchFace(sets, recipe, opening, -1, 9_400_000 + index * 10_000);
+  });
+}
+
+function buildButtresses(sets, recipe, openings) {
+  const positions = getCastleWallButtressPositions(recipe, openings);
+  const courseHeight = 0.42;
+
+  positions.forEach((x, positionIndex) => {
+    const top = getCastleWallTopHeight(recipe, x) * (recipe.shape === 'tapered' ? 0.62 : 0.72);
+    const courses = Math.max(2, Math.ceil(top / courseHeight));
+    const actualHeight = top / courses;
+
+    for (const faceSign of [-1, 1]) {
+      for (let course = 0; course < courses; course += 1) {
+        const progress = course / Math.max(1, courses - 1);
+        const projection = THREE.MathUtils.lerp(recipe.depth * 0.62, recipe.depth * 0.22, progress);
+        const width = THREE.MathUtils.lerp(0.62, 0.42, progress);
+        const y = (course + 0.5) * actualHeight;
+        addStone(sets.stone, recipe, {
+          width,
+          height: actualHeight * 0.91,
+          depth: projection,
+          position: [
+            x,
+            y,
+            faceSign * (recipe.depth / 2 + projection / 2 - 0.05),
+          ],
+          rotation: [0, 0, faceSign * (progress - 0.5) * 0.012],
+        }, 9_600_000 + positionIndex * 10_000 + (faceSign > 0 ? 5000 : 0) + course, y / recipe.height);
+      }
+    }
+  });
+}
+
+function buildCoping(sets, recipe) {
+  const count = Math.max(4, Math.ceil(recipe.width / 0.58));
+  const segmentWidth = recipe.width / count;
+  const target = recipe.topStyle === 'battlements' ? sets.stone : sets.roof;
+
+  for (let index = 0; index < count; index += 1) {
+    const x = -recipe.width / 2 + segmentWidth * (index + 0.5);
+    const sampleOffset = Math.min(0.15, segmentWidth * 0.35);
+    const leftHeight = getCastleWallTopHeight(recipe, x - sampleOffset);
+    const rightHeight = getCastleWallTopHeight(recipe, x + sampleOffset);
+    const top = getCastleWallTopHeight(recipe, x);
+    const slope = Math.atan2(rightHeight - leftHeight, sampleOffset * 2);
+    const geometry = beveledBox({
+      width: segmentWidth * 0.96,
+      height: COPING_HEIGHT,
+      depth: recipe.depth + 0.22,
+      position: [x, top + COPING_HEIGHT * 0.4, 0],
+      rotation: [0, 0, slope],
+      detail: recipe.detail,
+      bevelRatio: 0.12,
+    });
+    if (recipe.topStyle === 'battlements') {
+      if (target.length >= MAX_STONES) {
+        geometry.dispose();
+        throw new Error(`Castle wall generation exceeded ${MAX_STONES} stones.`);
+      }
+      target.push(applyUnitShading(geometry, recipe, {
+        stableIndex: 9_800_000 + index,
+        heightRatio: 1,
+        depth: recipe.depth + 0.22,
+      }));
+    } else {
+      target.push(geometry);
+    }
+  }
+}
+
+function buildBattlements(sets, recipe) {
+  if (recipe.topStyle !== 'battlements') return;
+  const count = Math.max(3, Math.ceil(recipe.width / 1.18));
+  const spacing = recipe.width / count;
+  const random = createRandom(mixSeed(recipe.seed, 930));
+
+  for (let index = 0; index < count; index += 1) {
+    const x = -recipe.width / 2 + spacing * (index + 0.5);
+    const top = getCastleWallTopHeight(recipe, x);
+    const { height, lean } = wornMerlon(random, 0.62);
+    addStone(sets.stone, recipe, {
+      width: Math.min(0.62, spacing * 0.58),
+      height,
+      depth: recipe.depth + 0.16,
+      position: [x, top + 0.08 + height / 2, 0],
+      rotation: [0, 0, lean],
+    }, 9_900_000 + index, 1);
+  }
+}
+
+function buildIvy(sets, recipe, relief = null) {
+  sets.foliage.push(...buildProceduralFacadeIvy(recipe, {
+    width: recipe.width,
+    height: recipe.height,
+    frontZ: recipe.depth / 2 + 0.09,
+    seedOffset: 970,
+    topAtX: (x) => getCastleWallTopHeight(recipe, x),
+    relief,
+  }));
+}
+
+function disposeMaterial(material) {
+  for (const value of Object.values(material)) {
+    if (value?.isTexture && value.userData?.sharedSurface !== true) value.dispose();
+  }
+  material.dispose();
+}
+
+function createPartsForSet(geometries, material, remesh) {
+  if (geometries.length === 0) {
+    disposeMaterial(material);
+    return [];
+  }
+  harmonizeVertexColors(geometries, {
+    required: material.vertexColors === true,
+    fill: material.userData?.vertexColorFill,
+  });
+  if (!remesh) {
+    return geometries.map((geometry) => ({
+      geometry,
+      material,
+      matrix: new THREE.Matrix4(),
+    }));
+  }
+
+  let merged = null;
+  try {
+    merged = mergeGeometries(geometries, false);
+    if (!merged) {
+      throw new Error('The workshop could not merge the castle wall geometry.');
+    }
+    merged.computeBoundingBox();
+    merged.computeBoundingSphere();
+    return [{ geometry: merged, material, matrix: new THREE.Matrix4() }];
+  } catch (error) {
+    merged?.dispose();
+    disposeMaterial(material);
+    throw error;
+  } finally {
+    disposeGeometries(geometries);
+  }
+}
+
+function disposeUnprocessedSlots(sets, materials, startIndex) {
+  for (let index = startIndex; index < MATERIAL_SLOTS.length; index += 1) {
+    const slot = MATERIAL_SLOTS[index];
+    disposeGeometries(sets[slot]);
+    disposeMaterial(materials[slot]);
+  }
+}
+
+function buildParts(recipe, sets) {
+  const materials = createGradedWorkshopMaterials(recipe);
+  const parts = [];
+  for (let index = 0; index < MATERIAL_SLOTS.length; index += 1) {
+    const slot = MATERIAL_SLOTS[index];
+    try {
+      parts.push(...createPartsForSet(sets[slot], materials[slot], recipe.remesh));
+    } catch (error) {
+      disposeModelParts(parts);
+      disposeUnprocessedSlots(sets, materials, index + 1);
+      throw error;
+    }
+  }
+  return parts;
+}
+
+function buildStats(recipe, sets) {
+  const allGeometry = MATERIAL_SLOTS.flatMap((slot) => sets[slot]);
+  const populatedSets = MATERIAL_SLOTS.filter((slot) => sets[slot].length > 0);
+  return Object.freeze({
+    stones: sets.stone.length,
+    features: allGeometry.length - sets.stone.length,
+    sourceVertices: allGeometry.reduce(
+      (sum, geometry) => sum + geometry.getAttribute('position').count,
+      0,
+    ),
+    drawParts: recipe.remesh ? populatedSets.length : allGeometry.length,
+  });
+}
+
+function buildCastleWall(recipe) {
+  const sets = createGeometrySets();
+  try {
+    const openings = getCastleWallOpenings(recipe);
+    const relief = createSurfaceRelief();
+    buildWallBody(sets, recipe, openings, relief);
+    buildOpenings(sets, recipe, openings);
+    buildButtresses(sets, recipe, openings);
+    buildCoping(sets, recipe);
+    buildBattlements(sets, recipe);
+    buildIvy(sets, recipe, relief);
+    return sets;
+  } catch (error) {
+    disposeGeometrySets(sets);
+    throw error;
+  }
+}
+
+export function createProceduralCastleWallParts(recipe) {
+  const sets = buildCastleWall(recipe);
+  const stats = buildStats(recipe, sets);
+  const parts = buildParts(recipe, sets);
+  Object.defineProperty(parts, 'stats', { value: stats, enumerable: false });
+  return Object.freeze(parts);
+}
+
+export function getProceduralCastleWallStats(recipe) {
+  const sets = buildCastleWall(recipe);
+  const stats = buildStats(recipe, sets);
+  disposeGeometrySets(sets);
+  return stats;
+}

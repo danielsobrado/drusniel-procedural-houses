@@ -1,0 +1,296 @@
+import { LAB, type TabId } from '../config/labConfig';
+import type { StageStats, ViewInsets } from '../engine/view';
+import { escapeHtml } from '../utils/html';
+import { creditsMarkup } from './credits';
+import { icon, type IconName } from './icons';
+import { Sheet } from './Sheet';
+
+/** Matches the compact layouts in layout.css. */
+const COMPACT = '(max-width: 1023px), (max-height: 499px)';
+const LOW = '(max-height: 499px) and (orientation: landscape)';
+
+export type Panel = 'library' | TabId;
+/** Walking is a way to look at a house or a village, so projects know nothing of it. */
+export type ShownMode = 'house' | 'village' | 'walls' | 'walk';
+
+interface Command {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: IconName;
+  readonly title?: string;
+}
+
+const MODES: readonly { readonly id: ShownMode; readonly label: string; readonly title: string }[] = [
+  { id: 'house', label: 'House', title: 'One house' },
+  { id: 'village', label: 'Village', title: 'A village of one people' },
+  { id: 'walls', label: 'Walls', title: 'Draw walls and carve them' },
+  { id: 'walk', label: 'Walk', title: 'Walk round what is on stage' }
+];
+
+const TOOLS: readonly Command[] = [
+  { id: 'reroll', label: 'Next seed', icon: 'dice', title: 'Next seed (R)' },
+  { id: 'paint', label: 'Paint', icon: 'paint', title: 'Give one part its own material (P)' },
+  { id: 'camera', label: 'Camera', icon: 'camera', title: 'Views and turntable' },
+  { id: 'compare', label: 'Compare', icon: 'compare', title: 'Compare two versions (C)' }
+];
+
+const MENU: readonly (readonly Command[])[] = [
+  [
+    { id: 'share', label: 'Share a link', icon: 'link' },
+    { id: 'snapshot', label: 'Save picture', icon: 'image' },
+    { id: 'export', label: 'Export 3D model (GLB)', icon: 'cube' },
+    { id: 'export-recipe', label: 'Export recipe for games (JSON)', icon: 'save' }
+  ],
+  [
+    { id: 'open', label: 'Open project or recipe', icon: 'open' },
+    { id: 'save', label: 'Save project', icon: 'save' },
+    { id: 'restart', label: 'Start over', icon: 'reset' }
+  ],
+  [
+    { id: 'help', label: 'Gestures and keys', icon: 'help' },
+    { id: 'credits', label: 'Credits', icon: 'info' }
+  ]
+];
+
+const VIEWS = ['front', 'right', 'back', 'left', 'top'] as const;
+
+function required<T extends Element>(root: ParentNode, selector: string): T {
+  const element = root.querySelector<T>(selector);
+  if (!element) throw new Error(`Missing UI element: ${selector}`);
+  return element;
+}
+
+const iconButton = ({ id, label, icon: name, title }: Command): string =>
+  `<button class="icon-button" type="button" data-command="${id}" aria-label="${label}" title="${title ?? label}">${icon(name)}</button>`;
+const menuRow = ({ id, label, icon: name }: Command): string =>
+  `<button class="menu-row" type="button" data-command="${id}">${icon(name)}<span>${label}</span></button>`;
+const tabButton = (id: Panel, label: string): string =>
+  `<button class="tab" type="button" data-panel="${id}">${icon(id)}<span>${escapeHtml(label)}</span></button>`;
+
+function dialog(id: string, title: string, body: string): string {
+  return `
+    <dialog class="dialog" data-dialog="${id}" aria-label="${title}">
+      <header><h2>${title}</h2><button class="icon-button" type="button" data-close aria-label="Close">${icon('close')}</button></header>
+      <div class="dialog-body">${body}</div>
+    </dialog>`;
+}
+
+const helpMarkup = (): string => LAB.help.map(({ title, rows }) => `
+  <h3>${escapeHtml(title)}</h3>
+  <dl class="help-list">${rows.map(([action, input]) => `<div><dt>${escapeHtml(action)}</dt><dd>${escapeHtml(input)}</dd></div>`).join('')}</dl>`).join('');
+
+/** The frame round the stage: bars, sheets, menus and messages. */
+export class Shell {
+  public readonly root: HTMLElement;
+  public readonly viewport: HTMLElement;
+  public readonly library: HTMLElement;
+  public readonly inspector: HTMLElement;
+  public readonly pad: HTMLElement;
+  public readonly fileInput: HTMLInputElement;
+
+  private readonly sheet: Sheet;
+  private readonly compact = window.matchMedia(COMPACT);
+  private readonly low = window.matchMedia(LOW);
+  private readonly commands = new Map<string, () => void>();
+  private toastTimer = 0;
+  private panel: Panel | null = null;
+  private tab: TabId = 'look';
+  private tabListener: ((tab: TabId) => void) | null = null;
+
+  public constructor(host: HTMLElement) {
+    host.innerHTML = `
+      <div class="app-shell">
+        <header class="topbar">
+          <strong class="brand">${escapeHtml(LAB.app.name)}</strong>
+          ${iconButton({ id: 'undo', label: 'Undo', icon: 'undo', title: 'Undo (Ctrl Z)' })}
+          ${iconButton({ id: 'redo', label: 'Redo', icon: 'redo', title: 'Redo (Ctrl Shift Z)' })}
+          <div class="segmented mode-switch" role="group" aria-label="What is on stage">
+            ${MODES.map(({ id, label, title }) => `<button type="button" data-mode="${id}" title="${title}">${label}</button>`).join('')}
+          </div>
+          <button class="button wide-only" type="button" data-command="share">${icon('link')}Share</button>
+          <button class="button wide-only" type="button" data-command="export">${icon('cube')}Export</button>
+          <button class="icon-button" type="button" popovertarget="lab-menu" aria-label="Menu" title="Menu">${icon('more')}</button>
+        </header>
+        <main class="viewport">
+          <div class="stage-label"><strong data-role="name" aria-live="polite"></strong><p data-role="detail"></p></div>
+          <div class="tool-rail" role="toolbar" aria-label="Tools">${TOOLS.map(iconButton).join('')}</div>
+          <div class="compare-bar" data-role="compare" hidden>
+            <div class="segmented" role="group" aria-label="Version shown"><button type="button" data-side="a">A</button><button type="button" data-side="b">B</button></div>
+            <button class="icon-button" type="button" data-command="compare-end" aria-label="Keep this version" title="Keep this version">${icon('check')}</button>
+          </div>
+          <div class="walk-stick" aria-hidden="true"><span></span></div>
+          <p class="walk-help">W A S D to walk · Shift to run · drag to look</p>
+          <p class="performance-hud" data-role="performance"></p>
+        </main>
+        <nav class="tabs" aria-label="Panels">${tabButton('library', 'Library')}${LAB.tabs.map(({ id, label }) => tabButton(id, label)).join('')}</nav>
+        <aside class="sheet library-sheet" aria-label="Library"><button class="sheet-handle" type="button" aria-label="Resize panel"></button><div class="panel" data-role="library"></div></aside>
+        <aside class="sheet inspector-sheet" aria-label="Settings"><button class="sheet-handle" type="button" aria-label="Resize panel"></button><div class="panel" data-role="inspector"></div></aside>
+        <div class="popover menu" id="lab-menu" popover>${MENU.map((rows) => `<div class="menu-section">${rows.map(menuRow).join('')}</div>`).join('')}</div>
+        <div class="popover camera-menu" id="camera-menu" popover>
+          <div class="menu-section">${menuRow({ id: 'frame', label: 'Frame the scene', icon: 'frame' })}${menuRow({ id: 'turntable', label: 'Turntable', icon: 'turntable' })}</div>
+          <div class="menu-section view-grid">${VIEWS.map((id) => `<button class="chip" type="button" data-view="${id}">${id.charAt(0).toUpperCase()}${id.slice(1)}</button>`).join('')}</div>
+        </div>
+        ${dialog('help', 'Gestures and keys', helpMarkup())}
+        ${dialog('credits', 'Credits', creditsMarkup())}
+        <p class="toast" data-role="toast" role="status"></p>
+        <input class="visually-hidden" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+      </div>`;
+    this.root = required(host, '.app-shell');
+    this.viewport = required(host, '.viewport');
+    this.library = this.role('library');
+    this.inspector = this.role('inspector');
+    this.pad = required(host, '.walk-stick');
+    this.fileInput = required(host, 'input[type="file"]');
+    this.sheet = new Sheet(this.root, host.querySelectorAll<HTMLElement>('.sheet-handle'), () => this.openPanel(null));
+    this.root.addEventListener('click', (event) => this.handleClick(event));
+    this.compact.addEventListener('change', () => this.openPanel(null));
+    this.openPanel(null);
+  }
+
+  public onCommand(command: string, callback: () => void): void {
+    this.commands.set(command, callback);
+  }
+
+  /** Clicks on `[data-<name>]` buttons, with the attribute's value. */
+  public onPick(name: 'mode' | 'view' | 'side', callback: (value: string) => void): void {
+    this.root.addEventListener('click', ({ target }) => {
+      const value = (target as HTMLElement).closest<HTMLElement>(`[data-${name}]`)?.dataset[name];
+      if (value !== undefined) callback(value);
+    });
+  }
+
+  public onTab(callback: (tab: TabId) => void): void {
+    this.tabListener = callback;
+  }
+
+  /** Reports how much of the stage the bars and sheets cover, whenever that changes. */
+  public onInsets(callback: (insets: ViewInsets) => void): void {
+    const report = (): void => callback(this.insets());
+    const observer = new ResizeObserver(report);
+    for (const element of this.root.querySelectorAll('.viewport, .topbar, .tabs, .sheet, .paint-bar, .wall-bar')) observer.observe(element);
+    report();
+  }
+
+  /** On wide screens both panels stay in view and only the tab changes. */
+  public openPanel(panel: Panel | null): void {
+    if (this.panel === null) this.sheet.set('half');
+    this.panel = panel;
+    if (panel !== null && panel !== 'library' && panel !== this.tab) {
+      this.tab = panel;
+      this.tabListener?.(panel);
+    }
+    this.root.dataset.open = panel === null ? 'none' : panel === 'library' ? 'library' : 'inspector';
+    this.markTabs();
+  }
+
+  public setMode(mode: ShownMode): void {
+    this.root.dataset.onStage = mode;
+    this.press('mode', mode);
+  }
+
+  /** Hides tabs that hold nothing for what is on stage. */
+  public setTabs(available: ReadonlySet<TabId>): void {
+    for (const { id } of LAB.tabs) required<HTMLElement>(this.root, `[data-panel="${id}"]`).hidden = !available.has(id);
+    if (available.has(this.tab)) return;
+    const open = this.panel !== null && this.panel !== 'library';
+    this.tab = 'look';
+    this.tabListener?.('look');
+    if (open) this.panel = 'look';
+    this.markTabs();
+  }
+
+  /** Shows that the next scene is being built. Brief waits stay unseen. */
+  public setBusy(busy: boolean): void {
+    this.root.classList.toggle('is-busy', busy);
+    this.root.setAttribute('aria-busy', String(busy));
+  }
+
+  public setPainting(painting: boolean): void {
+    this.root.classList.toggle('is-painting', painting);
+    this.setPressed('paint', painting);
+  }
+
+  public setPressed(command: string, pressed: boolean): void {
+    for (const button of this.root.querySelectorAll(`[data-command="${command}"]`)) button.setAttribute('aria-pressed', String(pressed));
+  }
+
+  public setEnabled(command: string, enabled: boolean): void {
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>(`[data-command="${command}"]`)) button.disabled = !enabled;
+  }
+
+  public setCompare(side: 'a' | 'b' | null): void {
+    this.role('compare').hidden = side === null;
+    this.setPressed('compare', side !== null);
+    this.press('side', side ?? '');
+  }
+
+  public toggleCameraMenu(): void {
+    required<HTMLElement>(this.root, '#camera-menu').togglePopover();
+  }
+
+  public showDialog(id: 'help' | 'credits'): void {
+    required<HTMLDialogElement>(this.root, `[data-dialog="${id}"]`).showModal();
+  }
+
+  public setStats({ fps, drawCalls, triangles }: StageStats): void {
+    this.role('performance').textContent = `${Math.round(fps)} FPS · ${drawCalls} calls · ${triangles.toLocaleString('en')} tris drawn`;
+  }
+
+  public setLabel(name: string, detail: string): void {
+    this.role('name').textContent = name;
+    this.role('detail').textContent = detail;
+  }
+
+  public toast(message: string, kind: 'info' | 'error' = 'info'): void {
+    window.clearTimeout(this.toastTimer);
+    const toast = this.role('toast');
+    toast.textContent = message;
+    toast.dataset.kind = kind;
+    toast.classList.add('is-visible');
+    this.toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), kind === 'error' ? 6000 : 3000);
+  }
+
+  private role(name: string): HTMLElement {
+    return required<HTMLElement>(this.root, `[data-role="${name}"]`);
+  }
+
+  private press(name: 'mode' | 'side', value: string): void {
+    for (const button of this.root.querySelectorAll<HTMLElement>(`[data-${name}]`)) button.setAttribute('aria-pressed', String(button.dataset[name] === value));
+  }
+
+  private markTabs(): void {
+    const shown = this.compact.matches ? this.panel : this.tab;
+    for (const tab of this.root.querySelectorAll<HTMLElement>('[data-panel]')) tab.setAttribute('aria-pressed', String(tab.dataset.panel === shown));
+  }
+
+  private handleClick(event: Event): void {
+    const target = event.target as HTMLElement;
+    const panel = target.closest<HTMLElement>('[data-panel]')?.dataset.panel as Panel | undefined;
+    if (panel !== undefined) {
+      this.openPanel(this.compact.matches && panel === this.panel ? null : panel);
+      return;
+    }
+    const shown = target.closest<HTMLDialogElement>('[data-dialog]');
+    if (shown && (target === shown || target.closest('[data-close]'))) {
+      shown.close();
+      return;
+    }
+    const command = target.closest<HTMLElement>('[data-command]')?.dataset.command;
+    if (command === undefined) return;
+    target.closest<HTMLElement>('.menu')?.hidePopover();
+    this.commands.get(command)?.();
+  }
+
+  private insets(): ViewInsets {
+    if (!this.compact.matches) return { top: 0, right: 0, bottom: 0, left: 0 };
+    const size = (selector: string): DOMRect => required<HTMLElement>(this.root, selector).getBoundingClientRect();
+    const tabs = size('.tabs');
+    const { open } = this.root.dataset;
+    const sheet = open === 'none' ? undefined : size(`.${open}-sheet`);
+    const top = size('.topbar').height;
+    const paint = Math.max(...[...this.root.querySelectorAll('.paint-bar, .wall-bar')].map((bar) => bar.getBoundingClientRect().height), 0);
+    return this.low.matches
+      ? { top, right: sheet?.width ?? 0, bottom: paint, left: tabs.width }
+      : { top, right: 0, bottom: Math.max(tabs.height + paint, sheet?.height ?? 0), left: 0 };
+  }
+}

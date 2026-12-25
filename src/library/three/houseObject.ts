@@ -1,0 +1,79 @@
+import { Group, LOD, Mesh, type Material, type Object3D } from 'three/webgpu';
+import { createHouseMaterialSet } from '../../kernel/houseMaterialSet.js';
+import type { HouseLevel, HouseMesh, HousePart } from '../HouseMesh';
+import type { HouseRecipe } from '../HouseRecipe';
+import { createHouseGeometry } from './houseGeometry';
+import { HOUSE_WEATHER, type HouseWeather } from './houseWeather';
+
+export interface HouseObjectOptions {
+  readonly weather?: HouseWeather;
+  /** Multiplies the distances at which plainer levels take over. */
+  readonly lodScale?: number;
+}
+
+export interface HouseObject {
+  /** Stands on y = 0 with its middle near the origin. With several levels it is a THREE.LOD. */
+  readonly object: Object3D;
+  readonly meshes: readonly HouseMesh[];
+  readonly materials: readonly Material[];
+  dispose(): void;
+}
+
+/** Distance, in house sizes, from which each level is drawn. */
+const LEVEL_FROM: Readonly<Record<HouseLevel, number>> = { near: 0, middle: 3.5, far: 9 };
+
+interface MaterialSet {
+  readonly materials: Material[];
+  get(slot: string, preset: string | null): Material;
+  dispose(): void;
+}
+
+/** Which part a mesh was made from, for picking. */
+export function housePartOf(object: Object3D): HousePart | undefined {
+  return object.userData.housePart as HousePart | undefined;
+}
+
+function levelObject(mesh: HouseMesh, materials: MaterialSet): Group {
+  const group = new Group();
+  group.name = `house-${mesh.level}`;
+  for (const part of mesh.parts) {
+    const child = new Mesh(createHouseGeometry(part), materials.get(part.slot, part.preset));
+    child.name = part.region?.label ?? part.slot;
+    child.castShadow = part.slot !== 'glow' && part.slot !== 'recess';
+    child.receiveShadow = part.slot !== 'glow';
+    child.userData.housePart = part;
+    group.add(child);
+  }
+  return group;
+}
+
+/** Dresses built meshes in materials and puts them in one object. */
+export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMesh[], options: HouseObjectOptions = {}): HouseObject {
+  const [first] = meshes;
+  if (!first) throw new Error('A house needs at least one level.');
+  const { weather = HOUSE_WEATHER, lodScale = 1 } = options;
+  const wanted = meshes.flatMap(({ parts }) => parts.map(({ slot, preset }) => ({ slot, preset })));
+  const materials = createHouseMaterialSet(recipe, wanted, { weather, bakedAo: true }) as unknown as MaterialSet;
+  const levels = meshes.map((mesh) => levelObject(mesh, materials));
+  let object: Object3D = levels[0] as Group;
+  if (levels.length > 1) {
+    const { min, max } = first.bounds;
+    const size = Math.max(...[0, 1, 2].map((k) => (max[k] as number) - (min[k] as number)));
+    const lod = new LOD();
+    levels.forEach((level, index) => {
+      lod.addLevel(level, LEVEL_FROM[(meshes[index] as HouseMesh).level] * size * lodScale, 0.08);
+    });
+    object = lod;
+  }
+  object.name = 'house';
+  return {
+    object,
+    meshes,
+    materials: materials.materials,
+    dispose() {
+      object.removeFromParent();
+      for (const level of levels) for (const child of level.children) (child as Mesh).geometry.dispose();
+      materials.dispose();
+    }
+  };
+}

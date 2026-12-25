@@ -1,0 +1,26 @@
+version: 1
+styles:
+  # Reference ivy: thick, angular zig-zag stems with sparse, large leaves.
+  glade-sandstone:
+    cellSize: 3.2
+    chance: 0.48
+    maximumHeight: 3.0
+    stems: 2
+    nodes: 9
+    leavesPerNode: 2
+    leafChance: 0.35
+    leafRadius: [0.12, 0.2]
+    spread: 0.42
+    zigzag: 0.24
+    stemRadius: 0.02
+    standOff: 0.03
+    clearance: 0.16
+    maxLeavesPerModule: 160
+    palette: ['#6b7841', '#889353', '#a3a461', '#596f42']
+    ground:
+      cellSize: 1.1
+      reach: 0.22
+      maxDetailsPerModule: 32
+      flowerChance: 0.18
+      pebbleChance: 0.25
+      mossChance: 0.22

@@ -1,0 +1,809 @@
+{
+  "app": {
+    "name": "Procedural House Lab",
+    "storageKey": "drusniel-house-lab",
+    "startPreset": "house-cottage",
+    "startSeed": 7
+  },
+  "limits": {
+    "shareLink": 24000,
+    "history": 80
+  },
+  "tabs": [
+    {
+      "id": "look",
+      "label": "Look"
+    },
+    {
+      "id": "shape",
+      "label": "Shape"
+    },
+    {
+      "id": "surface",
+      "label": "Surface"
+    },
+    {
+      "id": "material",
+      "label": "Material"
+    },
+    {
+      "id": "scene",
+      "label": "Scene"
+    },
+    {
+      "id": "light",
+      "label": "Light"
+    }
+  ],
+  "times": {
+    "morning": {
+      "label": "Morning",
+      "sun": 32,
+      "turn": -28,
+      "sunColor": "#ffd9a8",
+      "sunPower": 3.4,
+      "skyTop": "#5f8fc4",
+      "skyLow": "#e6d3b8",
+      "ground": "#7d7258",
+      "fill": 1.5,
+      "exposure": 1.02,
+      "dusk": 0,
+      "fog": 0.24
+    },
+    "noon": {
+      "label": "Noon",
+      "sun": 52,
+      "turn": -40,
+      "sunColor": "#fff3df",
+      "sunPower": 3.9,
+      "skyTop": "#4a86c8",
+      "skyLow": "#c9dcea",
+      "ground": "#7c7a60",
+      "fill": 1.55,
+      "exposure": 1,
+      "dusk": 0,
+      "fog": 0.12
+    },
+    "overcast": {
+      "label": "Overcast",
+      "sun": 48,
+      "turn": -30,
+      "sunColor": "#e6ebf0",
+      "sunPower": 1.1,
+      "skyTop": "#8c9aa6",
+      "skyLow": "#c3cbd0",
+      "ground": "#6d6e66",
+      "fill": 2.7,
+      "exposure": 1,
+      "dusk": 0.15,
+      "fog": 0.4
+    },
+    "sunset": {
+      "label": "Sunset",
+      "sun": 9,
+      "turn": -62,
+      "sunColor": "#ffad66",
+      "sunPower": 3.2,
+      "skyTop": "#47619a",
+      "skyLow": "#f3b07c",
+      "ground": "#6b5648",
+      "fill": 1.25,
+      "exposure": 1.06,
+      "dusk": 0.65,
+      "fog": 0.3
+    },
+    "night": {
+      "label": "Night",
+      "sun": 38,
+      "turn": -58,
+      "sunColor": "#9db8e8",
+      "sunPower": 1.5,
+      "skyTop": "#0d1730",
+      "skyLow": "#33486e",
+      "ground": "#2b3346",
+      "fill": 2.6,
+      "exposure": 1.15,
+      "dusk": 1,
+      "fog": 0.3
+    }
+  },
+  "grounds": {
+    "grass": {
+      "label": "Grass",
+      "color": "#61733a",
+      "second": "#7f7d48",
+      "blades": true
+    },
+    "dirt": {
+      "label": "Trodden earth",
+      "color": "#81694c",
+      "second": "#6a553d",
+      "blades": false
+    },
+    "cobble": {
+      "label": "Cobbles",
+      "color": "#7f7b72",
+      "second": "#5f5b53",
+      "blades": false
+    },
+    "sand": {
+      "label": "Sand",
+      "color": "#c2a878",
+      "second": "#ae9466",
+      "blades": false
+    }
+  },
+  "peoples": {
+    "village": {
+      "label": "Village",
+      "houses": [
+        "house-*"
+      ],
+      "centre": [
+        "house-market-hall"
+      ],
+      "props": [
+        "prop-well",
+        "prop-cart",
+        "prop-lantern-post",
+        "prop-barrels",
+        "prop-market-stall"
+      ],
+      "ground": "grass"
+    },
+    "lumeshire": {
+      "label": "Lumeshire",
+      "houses": [
+        "lumeshire-house-*",
+        "lumeshire-shop-*",
+        "lumeshire-inn-tavern"
+      ],
+      "centre": [
+        "lumeshire-plaza-fountain"
+      ],
+      "props": [
+        "prop-lantern-post",
+        "prop-planter"
+      ],
+      "ground": "grass"
+    },
+    "stonehold": {
+      "label": "Stonehold",
+      "houses": [
+        "stonehold-house-*",
+        "stonehold-shop-*",
+        "stonehold-inn-tavern"
+      ],
+      "centre": [
+        "stonehold-plaza-fountain"
+      ],
+      "props": [
+        "prop-stone-lantern",
+        "prop-barrels"
+      ],
+      "ground": "cobble"
+    },
+    "frostgard": {
+      "label": "Frostgard",
+      "houses": [
+        "frostgard-house-*",
+        "frostgard-shop-*",
+        "frostgard-inn-tavern"
+      ],
+      "centre": [
+        "frostgard-plaza-market"
+      ],
+      "props": [
+        "prop-torch-post",
+        "prop-crates"
+      ],
+      "ground": "dirt"
+    },
+    "zuraldi": {
+      "label": "Zuraldi",
+      "houses": [
+        "zuraldi-house-*",
+        "zuraldi-shop-*",
+        "zuraldi-inn-tavern"
+      ],
+      "centre": [
+        "zuraldi-plaza-fountain"
+      ],
+      "props": [
+        "prop-bench",
+        "prop-lantern-post"
+      ],
+      "ground": "grass"
+    },
+    "elenoria": {
+      "label": "Elenoria",
+      "houses": [
+        "elenoria-house-*",
+        "elenoria-shop-*",
+        "elenoria-inn-tavern"
+      ],
+      "centre": [
+        "elenoria-plaza-fountain"
+      ],
+      "props": [
+        "prop-stone-lantern",
+        "prop-planter"
+      ],
+      "ground": "grass"
+    },
+    "grukmar": {
+      "label": "Grukmar",
+      "houses": [
+        "grukmar-orc-house-*",
+        "grukmar-orc-shop-*",
+        "grukmar-goblin-house-*"
+      ],
+      "centre": [
+        "grukmar-orc-plaza-market"
+      ],
+      "props": [
+        "prop-torch-post",
+        "prop-totem"
+      ],
+      "ground": "dirt"
+    },
+    "umbrakor": {
+      "label": "Umbra'kor",
+      "houses": [
+        "umbrakor-house-*",
+        "umbrakor-shop-*"
+      ],
+      "centre": [
+        "umbrakor-plaza-fountain"
+      ],
+      "props": [
+        "prop-stone-lantern"
+      ],
+      "ground": "cobble"
+    },
+    "contia": {
+      "label": "Contia",
+      "houses": [
+        "contia-house-*",
+        "contia-shop-*",
+        "contia-inn-tavern"
+      ],
+      "centre": [
+        "contia-plaza-fountain"
+      ],
+      "props": [
+        "prop-lantern-post",
+        "prop-planter"
+      ],
+      "ground": "cobble"
+    },
+    "wyrmreach": {
+      "label": "Wyrmreach",
+      "houses": [
+        "wyrmreach-house-*",
+        "wyrmreach-shop-*",
+        "wyrmreach-inn-tavern"
+      ],
+      "centre": [
+        "wyrmreach-plaza-market"
+      ],
+      "props": [
+        "prop-torch-post",
+        "prop-crates"
+      ],
+      "ground": "dirt"
+    }
+  },
+  "walk": {
+    "eye": 1.68,
+    "radius": 0.34,
+    "speed": 2.6,
+    "run": 5.6
+  },
+  "walls": {
+    "look": {
+      "style": "glade-sandstone",
+      "height": 2.2,
+      "thickness": 0.6,
+      "top": "irregular",
+      "growth": true,
+      "material": null
+    },
+    "examples": [
+      {
+        "id": "garden",
+        "label": "Garden wall",
+        "house": true,
+        "walls": [
+          {
+            "points": [
+              [
+                -2,
+                8.6
+              ],
+              [
+                -8,
+                7.6
+              ],
+              [
+                -10,
+                0
+              ],
+              [
+                -8.6,
+                -6.6
+              ],
+              [
+                0,
+                -7.6
+              ],
+              [
+                8.6,
+                -6.8
+              ],
+              [
+                10.4,
+                0
+              ],
+              [
+                8.4,
+                7.8
+              ],
+              [
+                -2,
+                8.6
+              ]
+            ],
+            "look": {
+              "height": 1.9
+            },
+            "openings": [
+              {
+                "at": [
+                  1.6,
+                  9
+                ],
+                "kind": "gate"
+              },
+              {
+                "at": [
+                  -10,
+                  1
+                ],
+                "kind": "window"
+              },
+              {
+                "at": [
+                  10.3,
+                  1
+                ],
+                "kind": "window"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "courtyard",
+        "label": "Castle court",
+        "house": true,
+        "walls": [
+          {
+            "points": [
+              [
+                -11,
+                9
+              ],
+              [
+                0,
+                10.5
+              ],
+              [
+                11,
+                9
+              ]
+            ],
+            "look": {
+              "height": 4.2,
+              "thickness": 1.1,
+              "top": "crenellated"
+            },
+            "openings": [
+              {
+                "at": [
+                  0,
+                  10.5
+                ],
+                "kind": "gate"
+              }
+            ]
+          },
+          {
+            "points": [
+              [
+                11,
+                9
+              ],
+              [
+                12.5,
+                0
+              ],
+              [
+                11,
+                -9
+              ],
+              [
+                0,
+                -10.5
+              ],
+              [
+                -11,
+                -9
+              ],
+              [
+                -12.5,
+                0
+              ],
+              [
+                -11,
+                9
+              ]
+            ],
+            "look": {
+              "height": 3.6,
+              "thickness": 1,
+              "top": "crenellated"
+            },
+            "openings": [
+              {
+                "at": [
+                  12.5,
+                  0
+                ],
+                "kind": "door",
+                "profile": "pointed"
+              }
+            ]
+          },
+          {
+            "shape": "circle",
+            "points": [
+              [
+                -11,
+                9
+              ],
+              [
+                -8.6,
+                9
+              ]
+            ],
+            "look": {
+              "height": 6.4,
+              "thickness": 0.8,
+              "top": "crenellated"
+            },
+            "openings": [
+              {
+                "at": [
+                  -11,
+                  11.4
+                ],
+                "kind": "window",
+                "y": 4
+              }
+            ]
+          },
+          {
+            "shape": "circle",
+            "points": [
+              [
+                11,
+                9
+              ],
+              [
+                13.4,
+                9
+              ]
+            ],
+            "look": {
+              "height": 6.4,
+              "thickness": 0.8,
+              "top": "crenellated"
+            },
+            "openings": [
+              {
+                "at": [
+                  11,
+                  11.4
+                ],
+                "kind": "window",
+                "y": 4
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "arcade",
+        "label": "Arcade",
+        "house": false,
+        "walls": [
+          {
+            "points": [
+              [
+                -13,
+                3
+              ],
+              [
+                -5,
+                0
+              ],
+              [
+                5,
+                0
+              ],
+              [
+                13,
+                3
+              ]
+            ],
+            "look": {
+              "style": "ashlar",
+              "height": 4.4,
+              "thickness": 0.9,
+              "top": "flat"
+            },
+            "openings": [
+              {
+                "at": [
+                  -10.4,
+                  1.8
+                ],
+                "kind": "arch"
+              },
+              {
+                "at": [
+                  -7,
+                  0.6
+                ],
+                "kind": "arch"
+              },
+              {
+                "at": [
+                  -3.5,
+                  0
+                ],
+                "kind": "arch"
+              },
+              {
+                "at": [
+                  0,
+                  0
+                ],
+                "kind": "arch"
+              },
+              {
+                "at": [
+                  3.5,
+                  0
+                ],
+                "kind": "arch"
+              },
+              {
+                "at": [
+                  7,
+                  0.6
+                ],
+                "kind": "arch"
+              },
+              {
+                "at": [
+                  10.4,
+                  1.8
+                ],
+                "kind": "arch"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ruin",
+        "label": "Ruin",
+        "house": false,
+        "walls": [
+          {
+            "points": [
+              [
+                -7,
+                4
+              ],
+              [
+                -7.5,
+                -4
+              ],
+              [
+                0,
+                -5.5
+              ],
+              [
+                7,
+                -4
+              ]
+            ],
+            "look": {
+              "style": "coursed-rubble",
+              "height": 4.6,
+              "thickness": 0.9,
+              "top": "ruined"
+            },
+            "openings": [
+              {
+                "at": [
+                  -2.5,
+                  -5.2
+                ],
+                "kind": "window",
+                "profile": "pointed",
+                "y": 2.4
+              },
+              {
+                "at": [
+                  2.5,
+                  -5.2
+                ],
+                "kind": "window",
+                "profile": "pointed",
+                "y": 2.4
+              }
+            ]
+          },
+          {
+            "points": [
+              [
+                7,
+                -4
+              ],
+              [
+                7.6,
+                1
+              ],
+              [
+                5,
+                5
+              ]
+            ],
+            "look": {
+              "style": "coursed-rubble",
+              "height": 2.6,
+              "thickness": 0.9,
+              "top": "ruined"
+            },
+            "openings": []
+          }
+        ]
+      },
+      {
+        "id": "empty",
+        "label": "Nothing yet",
+        "house": false,
+        "walls": []
+      }
+    ]
+  },
+  "help": [
+    {
+      "title": "Look around",
+      "rows": [
+        [
+          "Turn",
+          "Drag, or one finger"
+        ],
+        [
+          "Move across",
+          "Right-drag, or two fingers"
+        ],
+        [
+          "Closer or farther",
+          "Wheel, or pinch"
+        ],
+        [
+          "Frame the scene",
+          "F"
+        ]
+      ]
+    },
+    {
+      "title": "Settings",
+      "rows": [
+        [
+          "Change a value",
+          "Drag across its bar"
+        ],
+        [
+          "Change it finely",
+          "Hold Shift while dragging"
+        ],
+        [
+          "Type a value",
+          "Tap the number"
+        ],
+        [
+          "Back to the preset",
+          "Double-tap the bar"
+        ]
+      ]
+    },
+    {
+      "title": "Keys",
+      "rows": [
+        [
+          "Next seed",
+          "R"
+        ],
+        [
+          "Paint parts",
+          "P"
+        ],
+        [
+          "Compare",
+          "C"
+        ],
+        [
+          "Undo and redo",
+          "Ctrl Z, Ctrl Shift Z"
+        ]
+      ]
+    },
+    {
+      "title": "Walls",
+      "rows": [
+        [
+          "Draw a wall",
+          "Drag on the ground. End where you began to close it"
+        ],
+        [
+          "Carve",
+          "Draw across a wall or up to it, or tap the wall"
+        ],
+        [
+          "Raise or lower",
+          "Press on a wall and drag up or down"
+        ],
+        [
+          "Reshape",
+          "Edit, tap a wall, then drag its points. Drag the wall to move it"
+        ],
+        [
+          "Turn while drawing",
+          "Right-drag, or two fingers"
+        ],
+        [
+          "Tools",
+          "1 to 4"
+        ],
+        [
+          "Delete what is selected",
+          "Delete"
+        ]
+      ]
+    },
+    {
+      "title": "Walk",
+      "rows": [
+        [
+          "Move",
+          "W A S D or arrows, or the left stick"
+        ],
+        [
+          "Look",
+          "Drag"
+        ],
+        [
+          "Run",
+          "Hold Shift, or push the stick to its edge"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+import {
+  abs, cameraPosition, color, dot, float, floor, fract, max, min, mix, normalGeometry, normalWorld, normalize,
+  positionGeometry, positionWorld, reflect, sin, smoothstep, step, vec2, vec3,
+} from 'three/tsl';
+import { NOISE, planarNoise } from './houseNoise.js';
+
+/** Diamond quarries of the leading, in metres along the diagonal. */
+const QUARRY = 0.22;
+const PANE = vec3(0.1, 0.105, 0.09), PANE_GREEN = vec3(0.07, 0.1, 0.075), LEAD = vec3(0.03, 0.03, 0.03);
+const PANE_DAY_GLOW = color('#ffe0a8').mul(0.014);
+/** Firelight behind the glass, held under white so that the leading still reads. */
+const WINDOW_GLOW = color('#ff9a3d').mul(1.5);
+const SKY = color('#9fb6cc');
+/** How far each quarry leans in its lead, and how much it mirrors face on. */
+const PANE_TILT = 0.13, PANE_MIRROR = 0.16;
+/** Still water in a well or fountain is a level recess face. */
+const WATER = vec3(0.035, 0.06, 0.062);
+
+/** Metres along the face, whichever way it looks. A recess has no texture coordinates. */
+const across = () => positionGeometry.x.mul(normalGeometry.z.negate()).add(positionGeometry.z.mul(normalGeometry.x));
+
+function quarries() {
+  const u = across().add(positionGeometry.y).div(QUARRY), v = across().sub(positionGeometry.y).div(QUARRY);
+  const a = fract(u), b = fract(v);
+  const edge = min(min(a, a.oneMinus()), min(b, b.oneMinus()));
+  const lead = smoothstep(0.02, 0.045, edge).oneMinus().mul(smoothstep(0.4, 0.6, abs(normalGeometry.y)).oneMinus());
+  return { lead, piece: fract(sin(floor(u).mul(12.9898).add(floor(v).mul(78.233))).mul(43758.5453)) };
+}
+
+/** Every quarry gives back its own bit of sky: one flat sheet reads as board. */
+function skyInPanes(piece, night) {
+  const lean = vec3(fract(piece.mul(57.31)).sub(0.5), piece.sub(0.42), fract(piece.mul(91.7)).sub(0.5)).mul(PANE_TILT);
+  const normal = normalize(normalWorld.add(lean));
+  const sight = normalize(positionWorld.sub(cameraPosition));
+  const grazing = float(1).sub(max(dot(sight.negate(), normal), 0));
+  const mirror = mix(float(PANE_MIRROR), float(1), grazing.mul(grazing).mul(grazing));
+  return SKY.mul(smoothstep(-0.12, 0.5, reflect(sight, normal).y)).mul(mirror).mul(night.oneMinus());
+}
+
+/** Brighter where a flame stands, dim toward the corners. */
+function roomBehind() {
+  return mix(float(0.22), float(1.7), smoothstep(0.25, 0.75, planarNoise(NOISE.patch, vec2(across().mul(1.4), positionGeometry.y.mul(1.1)))));
+}
+
+/** Leaded glass on a `recess` material: a dark room by day, firelight as `dusk` rises to 1. */
+export function glazeWindowRecess(recess, { dusk }) {
+  const { lead, piece } = quarries();
+  const water = step(0.95, normalGeometry.y);
+  const pane = mix(PANE, PANE_GREEN, piece.mul(piece)).mul(piece.mul(0.5).add(0.75));
+  recess.colorNode = mix(mix(pane, LEAD, lead), WATER, water);
+  recess.roughnessNode = mix(mix(piece.mul(0.12).add(0.06), float(0.7), lead), float(0.08), water);
+  recess.metalnessNode = mix(float(0.12), float(0.3), lead);
+  const glass = lead.oneMinus().mul(piece.mul(0.6).add(0.7)).mul(water.oneMinus());
+  recess.emissiveNode = mix(PANE_DAY_GLOW.add(skyInPanes(piece, dusk)), WINDOW_GLOW.mul(roomBehind()), dusk).mul(glass);
+}

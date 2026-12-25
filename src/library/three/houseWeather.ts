@@ -1,0 +1,26 @@
+import { HOUSE_WEATHER as shared, createHouseWeather as create } from '../../kernel/materials/houseWeather.js';
+
+export interface HouseWeatherValues {
+  /** 0 by day, 1 with every window lit. */
+  readonly dusk: number;
+  /** 0 bare to 1 thick. */
+  readonly snow: number;
+  /** 0 dry to 1 soaked. */
+  readonly wet: number;
+  /** Multipliers on what the recipe's weathering gives. */
+  readonly moss: number;
+  readonly grime: number;
+  readonly wear: number;
+}
+
+/** What stands around a house and marks it. Changing it is free: nothing is rebuilt. */
+export interface HouseWeather {
+  set(values: Partial<HouseWeatherValues>): void;
+}
+
+export function createHouseWeather(values: Partial<HouseWeatherValues> = {}): HouseWeather {
+  return create(values) as unknown as HouseWeather;
+}
+
+/** The weather of every house that was not given its own. */
+export const HOUSE_WEATHER = shared as unknown as HouseWeather;

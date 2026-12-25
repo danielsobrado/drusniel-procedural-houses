@@ -1,0 +1,163 @@
+import { LAB, type GroundId, type PeopleId, type TimeId } from '../config/labConfig';
+import {
+  HOUSE_RESHAPE_LIMITS, normalizeHouseRecipe, reshapeHouse,
+  type HouseLevel, type HouseRecipe, type HouseRecipeInput, type HouseReshape
+} from '../library/index';
+import { HOUSE_PRESETS, createHouseRecipe } from '../library/presets';
+import { exampleWalls, normalizeWalls, type WallsLook } from './walls';
+
+export type StageMode = 'house' | 'village' | 'walls';
+const MODES: readonly StageMode[] = ['house', 'village', 'walls'];
+
+export interface SceneLook {
+  readonly time: TimeId;
+  readonly sun: number;
+  readonly turn: number;
+  readonly power: number;
+  readonly exposure: number;
+  readonly fog: number;
+  readonly dusk: number;
+  readonly snow: number;
+  readonly wet: number;
+  readonly moss: number;
+  readonly grime: number;
+  readonly wear: number;
+  readonly ground: GroundId;
+  readonly blades: number;
+  readonly figure: boolean;
+  readonly wireframe: boolean;
+}
+
+export interface VillageLook {
+  readonly people: PeopleId;
+  readonly houses: number;
+  readonly spacing: number;
+  readonly props: number;
+  readonly seed: number;
+}
+
+/** All that a link or a file has to hold: a preset and what is different from it. */
+export interface Project {
+  readonly mode: StageMode;
+  readonly preset: string;
+  /** The whole recipe, when it came from a file and belongs to no preset. */
+  readonly custom: HouseRecipeInput | null;
+  readonly changes: HouseRecipeInput;
+  readonly reshape: HouseReshape;
+  readonly level: HouseLevel;
+  readonly scene: SceneLook;
+  readonly village: VillageLook;
+  readonly walls: WallsLook;
+}
+
+const AS_DESIGNED: HouseReshape = { roofRise: 1, roofOverhang: 1, roofSweep: 1, roofSag: 1, age: 0 };
+
+export function lookOf(time: TimeId): Pick<SceneLook, 'time' | 'sun' | 'turn' | 'power' | 'exposure' | 'fog' | 'dusk'> {
+  const { sun, turn, fog, dusk } = LAB.times[time];
+  return { time, sun, turn, power: 1, exposure: 1, fog, dusk };
+}
+
+const SCENE: SceneLook = {
+  ...lookOf('morning'), snow: 0, wet: 0, moss: 1, grime: 1, wear: 1,
+  ground: 'grass', blades: 0.7, figure: true, wireframe: false
+};
+const VILLAGE: VillageLook = { people: 'village', houses: 16, spacing: 1, props: 0.6, seed: 3 };
+
+export function startProject(preset: string = LAB.app.startPreset): Project {
+  return {
+    mode: 'house', preset, custom: null, reshape: AS_DESIGNED, level: 'near', scene: SCENE, village: VILLAGE, walls: exampleWalls(),
+    changes: preset === LAB.app.startPreset ? { seed: LAB.app.startSeed } : {}
+  };
+}
+
+/** Another design on the same stage. */
+export function withPreset(project: Project, preset: string): Project {
+  return { ...project, mode: project.mode === 'walls' && project.walls.house ? 'walls' : 'house', preset, custom: null, changes: {}, reshape: AS_DESIGNED, level: 'near' };
+}
+
+/** Where the controls go back to on a double tap. */
+export function startingPoint(project: Project): Project {
+  return { ...project, changes: {}, reshape: AS_DESIGNED, level: 'near', scene: { ...SCENE, ...lookOf(project.scene.time) }, village: { ...VILLAGE, people: project.village.people }, walls: { ...project.walls, list: [], next: LAB.walls.look } };
+}
+
+const bases = new Map<string, HouseRecipe>();
+
+export function baseRecipe({ preset, custom }: Project): HouseRecipe {
+  if (custom) return normalizeHouseRecipe(custom);
+  let base = bases.get(preset);
+  if (!base) {
+    base = createHouseRecipe(preset);
+    bases.set(preset, base);
+  }
+  return base;
+}
+
+export function recipeOf(project: Project): HouseRecipe {
+  const recipe = normalizeHouseRecipe({ ...baseRecipe(project), ...project.changes });
+  const plain = Object.entries(AS_DESIGNED).every(([name, value]) => project.reshape[name as keyof HouseReshape] === value);
+  return plain ? recipe : reshapeHouse(recipe, project.reshape);
+}
+
+export function isFreeForm(project: Project): boolean {
+  return baseRecipe(project).composition.primitives.length > 0;
+}
+
+export function presetLabel({ preset, custom }: Project): string {
+  return custom ? 'Opened recipe' : HOUSE_PRESETS.find(({ id }) => id === preset)?.label ?? preset;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Takes from `data` whatever fits the shape of `shape`: right names, right types. */
+function fitted<T extends object>(shape: T, data: unknown): T {
+  if (!isRecord(data)) return shape;
+  return Object.fromEntries(Object.entries(shape).map(([key, value]) => {
+    const given = data[key];
+    const fits = typeof given === typeof value && (typeof given !== 'number' || Number.isFinite(given));
+    return [key, fits ? given : value];
+  })) as T;
+}
+
+const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
+
+/** A project from a file, a link or storage, which may hold anything. Throws when its recipe cannot be built. */
+export function normalizeProject(data: unknown): Project {
+  if (!isRecord(data)) throw new Error('This is not a house project.');
+  const start = startProject();
+  const custom = isRecord(data.custom) ? (data.custom as HouseRecipeInput) : null;
+  const preset = typeof data.preset === 'string' && HOUSE_PRESETS.some(({ id }) => id === data.preset) ? data.preset : start.preset;
+  const scene = fitted(SCENE, data.scene);
+  const village = fitted(VILLAGE, data.village);
+  const reshape = fitted(AS_DESIGNED, data.reshape);
+  const project: Project = {
+    mode: MODES.find((mode) => mode === data.mode) ?? 'house',
+    preset,
+    custom,
+    changes: isRecord(data.changes) ? (data.changes as HouseRecipeInput) : {},
+    reshape: Object.fromEntries(Object.entries(reshape).map(([name, value]) => {
+      const [low, high] = HOUSE_RESHAPE_LIMITS[name as keyof HouseReshape];
+      return [name, clamp(value, low, high)];
+    })) as unknown as HouseReshape,
+    level: data.level === 'middle' || data.level === 'far' ? data.level : 'near',
+    scene: {
+      ...scene,
+      time: scene.time in LAB.times ? scene.time : SCENE.time,
+      ground: scene.ground in LAB.grounds ? scene.ground : SCENE.ground,
+      sun: clamp(scene.sun, 2, 88),
+      blades: clamp(scene.blades, 0, 1),
+      power: clamp(scene.power, 0, 3),
+      exposure: clamp(scene.exposure, 0.2, 3),
+      fog: clamp(scene.fog, 0, 1)
+    },
+    village: {
+      ...village,
+      people: village.people in LAB.peoples ? village.people : VILLAGE.people,
+      houses: Math.round(clamp(village.houses, 4, 40)),
+      spacing: clamp(village.spacing, 0.6, 2),
+      props: clamp(village.props, 0, 1)
+    },
+    walls: normalizeWalls(data.walls)
+  };
+  recipeOf(project);
+  return project;
+}
