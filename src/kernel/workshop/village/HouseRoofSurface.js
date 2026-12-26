@@ -88,7 +88,8 @@ export function createRoofSurface({
 
   /** Height of the roof surface above a world point, or null outside it. */
   function heightAt(x, z) {
-    const { a, c } = toLocal(x, z);
+    const dx = x - center[0], dz = z - center[1];
+    const a = dx * alongAxis[0] + dz * alongAxis[1], c = dx * acrossAxis[0] + dz * acrossAxis[1];
     if (Math.abs(a) > halfLength || Math.abs(c) > eaves) return null;
     const r = ridgeDistance(a, c);
     return r > 1 ? null : height(r, a);

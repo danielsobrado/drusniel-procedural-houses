@@ -3,6 +3,7 @@ import {
   abs, attribute, clamp, dot, float, materialAO, materialColor, materialRoughness, mix, normalGeometry, normalWorld,
   normalize, positionGeometry, pow, smoothstep, uniform, vec2, vec3, vertexColor,
 } from 'three/tsl';
+import { lightRooms, sheltered } from './houseRooms.js';
 import { NOISE, planarNoise, triplanarNoise } from './houseNoise.js';
 
 /**
@@ -109,8 +110,10 @@ function underWeather(color, roughness, { up, patch, fine, weather }) {
  * @param {number} options.weathering the recipe's weathering, 0..1
  * @param {number} options.seed shifts the pattern, so two houses are not weathered alike
  * @param {boolean} [options.bakedAo] whether the geometry carries HOUSE_AO_ATTRIBUTE
+ * @param {?object} [options.shafts] sunbeams from createSunShaftUniforms, for a house with rooms: it carries HOUSE_ROOM_ATTRIBUTE
  */
-export function gradeHouseMaterial(material, slot, { plastered, weather, weathering, seed, bakedAo = false }) {
+export function gradeHouseMaterial(material, slot, { plastered, weather: around, weathering, seed, bakedAo = false, shafts = null }) {
+  const weather = shafts ? sheltered(around) : around;
   if (slot === 'metal') {
     material.color.set(FORGED_IRON);
     material.metalness = 0.5;
@@ -144,4 +147,5 @@ export function gradeHouseMaterial(material, slot, { plastered, weather, weather
     const open = attribute(HOUSE_AO_ATTRIBUTE, 'float');
     material.aoNode = (material.aoNode ?? (material.aoMap ? materialAO : float(1))).mul(mix(float(0.35), float(1), open));
   }
+  if (shafts) lightRooms(material, { weather, shafts });
 }

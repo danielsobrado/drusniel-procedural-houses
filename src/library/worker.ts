@@ -1,7 +1,8 @@
 import { generateHouseLevels } from './generateHouse';
-import { houseTransferables } from './HouseMesh';
+import { houseTransferables, type HouseMesh } from './HouseMesh';
 import { parseHouseRecipe } from './HouseRecipe';
 import type { HouseReply, HouseRequest } from './houseMessages';
+import { houseKey, openHouseStore, type HouseStore } from './houseStore';
 
 interface WorkerScope {
   onmessage: ((event: MessageEvent<HouseRequest>) => void) | null;
@@ -9,11 +10,25 @@ interface WorkerScope {
 }
 
 const scope = self as unknown as WorkerScope;
+const stores = new Map<string, HouseStore>();
 
-scope.onmessage = ({ data }) => {
+async function build({ recipe, levels, components, interior, store: options }: HouseRequest): Promise<HouseMesh[]> {
+  const fresh = (wanted: HouseRequest['levels']): HouseMesh[] => generateHouseLevels(parseHouseRecipe(recipe), wanted, components, interior);
+  if (!options) return fresh(levels);
+  const store = stores.get(options.name) ?? openHouseStore(options);
+  stores.set(options.name, store);
+  const keyOf = (level: HouseRequest['levels'][number]): string => houseKey(recipe, level, components, interior);
+  const kept = await Promise.all(levels.map((level) => store.get(keyOf(level))));
+  const missing = levels.filter((_, index) => !kept[index]);
+  if (missing.length === 0) return kept as HouseMesh[];
+  const made = new Map(fresh(missing).map((mesh) => [mesh.level, mesh]));
+  await Promise.all([...made].map(([level, mesh]) => store.put(keyOf(level), mesh)));
+  return levels.map((level, index) => kept[index] ?? (made.get(level) as HouseMesh));
+}
+
+scope.onmessage = async ({ data }) => {
   try {
-    const recipe = parseHouseRecipe(data.recipe);
-    const meshes = generateHouseLevels(recipe, data.levels, data.components);
+    const meshes = await build(data);
     scope.postMessage({ id: data.id, meshes }, houseTransferables(meshes));
   } catch (error) {
     scope.postMessage({ id: data.id, error: error instanceof Error ? error.message : String(error) });

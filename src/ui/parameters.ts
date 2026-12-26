@@ -254,7 +254,8 @@ const stageGroups = (): ControlGroup[] => [
     id: 'sun', tab: 'light', label: 'Sun', controls: [
       look('turn', 'Direction', { min: -180, max: 180, step: 1 }),
       look('sun', 'Height', { min: 2, max: 88, step: 1 }),
-      look('power', 'Strength', { min: 0, max: 2, step: 0.05 })
+      look('power', 'Strength', { min: 0, max: 2, step: 0.05 }),
+      look('rays', 'Sunbeams indoors', SHARE, { words: 'god rays shafts dust light' })
     ]
   },
   { id: 'lamps', tab: 'light', label: 'Windows and lamps', controls: [look('dusk', 'Lit', SHARE, { words: 'glow night lantern' })] },

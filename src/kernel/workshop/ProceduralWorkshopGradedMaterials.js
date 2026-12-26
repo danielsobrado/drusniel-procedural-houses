@@ -7,7 +7,7 @@ import { isGeometryOnly } from './WorkshopGeometryMode.js';
 
 export const MATERIAL_SLOTS = Object.freeze(['stone', 'mortar', 'wood', 'roof', 'metal', 'foliage', 'recess', 'glow']);
 
-let settings = Object.freeze({ weather: HOUSE_WEATHER, bakedAo: false });
+let settings = Object.freeze({ weather: HOUSE_WEATHER, bakedAo: false, shafts: null });
 
 /** Use this weather, and baked shade or not, for the materials made inside `generate`. */
 export function withHouseMaterialSettings(next, generate) {
@@ -44,7 +44,7 @@ export function gradeWorkshopMaterials(materials, recipe) {
     done.add(material);
     gradeHouseMaterial(material, material.userData.workshopSlot ?? slot, options);
   }
-  if (materials.recess) glazeWindowRecess(materials.recess, settings.weather);
+  if (materials.recess) glazeWindowRecess(materials.recess, settings.weather, settings.shafts);
   return materials;
 }
 

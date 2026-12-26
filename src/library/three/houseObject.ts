@@ -3,15 +3,19 @@ import { createHouseMaterialSet } from '../../kernel/houseMaterialSet.js';
 import type { HouseLevel, HouseMesh, HousePart } from '../HouseMesh';
 import type { HouseRecipe } from '../HouseRecipe';
 import { createHouseGeometry } from './houseGeometry';
+import { HOUSE_SUN_SHAFTS, shaftUniforms, type SunShafts } from './sunShafts';
 import { HOUSE_WEATHER, type HouseWeather } from './houseWeather';
 
 export interface HouseObjectOptions {
   readonly weather?: HouseWeather;
+  /** The sunbeams that a house with rooms is drawn with. */
+  readonly shafts?: SunShafts;
   /** Multiplies the distances at which plainer levels take over. */
   readonly lodScale?: number;
 }
 
 export interface HouseObject {
+  readonly recipe: HouseRecipe;
   /** Stands on y = 0 with its middle near the origin. With several levels it is a THREE.LOD. */
   readonly object: Object3D;
   readonly meshes: readonly HouseMesh[];
@@ -51,9 +55,11 @@ function levelObject(mesh: HouseMesh, materials: MaterialSet): Group {
 export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMesh[], options: HouseObjectOptions = {}): HouseObject {
   const [first] = meshes;
   if (!first) throw new Error('A house needs at least one level.');
-  const { weather = HOUSE_WEATHER, lodScale = 1 } = options;
+  const { weather = HOUSE_WEATHER, shafts = HOUSE_SUN_SHAFTS, lodScale = 1 } = options;
   const wanted = meshes.flatMap(({ parts }) => parts.map(({ slot, preset }) => ({ slot, preset })));
-  const materials = createHouseMaterialSet(recipe, wanted, { weather, bakedAo: true }) as unknown as MaterialSet;
+  const materials = createHouseMaterialSet(recipe, wanted, {
+    weather, bakedAo: true, shafts: meshes.some(({ parts }) => parts.some(({ room }) => room)) ? shaftUniforms(shafts) : null
+  }) as unknown as MaterialSet;
   const levels = meshes.map((mesh) => levelObject(mesh, materials));
   let object: Object3D = levels[0] as Group;
   if (levels.length > 1) {
@@ -67,6 +73,7 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
   }
   object.name = 'house';
   return {
+    recipe,
     object,
     meshes,
     materials: materials.materials,

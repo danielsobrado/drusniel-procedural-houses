@@ -1,3 +1,4 @@
+import { noteOpening } from './OpenHouseMode.js';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { disposeModelParts } from '../assets/modelParts.js';
@@ -194,6 +195,8 @@ function buildArchFace(sets, recipe, opening, faceSign, stableOffset) {
 
 function buildOpenings(sets, recipe, openings) {
   openings.forEach((opening, index) => {
+    noteOpening({ kind: 'arch', centre: [opening.centerX, opening.bottom, 0], normal: [0, 1], width: opening.width,
+      height: opening.springHeight + opening.radius, depth: recipe.depth });
     buildArchFace(sets, recipe, opening, 1, 9_300_000 + index * 10_000);
     buildArchFace(sets, recipe, opening, -1, 9_400_000 + index * 10_000);
   });

@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu';
 import type { SceneLook } from '../app/Project';
 import type { HouseLevel, HouseMesh, HousePart, HouseRecipe } from '../library/index';
-import { createHouseWallSegments, type HouseWallSegments } from '../library/collision';
+import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
 import { createHouseObject, housePartOf, type HouseBuilder, type HouseObject } from '../library/three/index';
 import type { LabStage } from './LabStage';
-import type { Obstacle } from './Walker';
+import type { Visitable } from './OpenHouses';
 
 const GRASS_REACH = 34;
 const HIGHLIGHT_SECONDS = 0.9;
@@ -19,7 +19,7 @@ export class HouseScene {
 
   private house: HouseObject | null = null;
   private highlight: THREE.Mesh | null = null;
-  private walls: HouseWallSegments | null = null;
+  private walk: HouseWalkMap | null = null;
   private wireframe = false;
   private building: AbortController | null = null;
 
@@ -131,18 +131,22 @@ export class HouseScene {
     this.stage.tasks.add(fade);
   }
 
-  public obstacles(): Obstacle[] {
-    const { mesh } = this;
-    if (!mesh) return [];
-    this.walls ??= createHouseWallSegments(mesh);
+  /** The house for a walk, which opens it. */
+  public visitables(): Visitable[] {
+    const { mesh, house } = this;
+    if (!mesh || !house) return [];
+    this.walk ??= createHouseWalkMap(mesh);
     const { min, max } = mesh.bounds;
-    return [{ walls: this.walls, x: 0, z: 0, yaw: 0, reach: Math.hypot(Math.max(-min[0], max[0]), Math.max(-min[2], max[2])) }];
+    return [{
+      recipe: house.recipe, design: 'house', object: house.object,
+      shut: { walk: this.walk, x: 0, z: 0, yaw: 0, reach: Math.hypot(Math.max(-min[0], max[0]), Math.max(-min[2], max[2])) }
+    }];
   }
 
   private replace(next: HouseObject): void {
     this.clearFlash();
     this.house?.dispose();
-    this.walls = null;
+    this.walk = null;
     this.house = next;
     this.group.add(next.object);
     if (this.wireframe) for (const material of next.materials) (material as THREE.MeshStandardNodeMaterial).wireframe = true;

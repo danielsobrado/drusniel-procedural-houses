@@ -3,6 +3,7 @@ import { quarterTurnUv } from '../ProceduralWorkshopGeometry.js';
 import { addStone } from '../ProceduralWorkshopMasonry.js';
 import { applyUnitShading } from '../ProceduralWorkshopMaterials.js';
 import { createRandom, mixSeed } from '../ProceduralRandom.js';
+import { shiftOpenings } from '../OpenHouseMode.js';
 import { tagStructureGeometry } from '../ProceduralWorkshopSemantics.js';
 
 /** First seed lane handed out; clear of the castle and manor lanes (< 5000). */
@@ -93,6 +94,7 @@ export function centreOnFootprint(sets) {
   }
   if (bounds.isEmpty()) return;
   const centre = bounds.getCenter(new THREE.Vector3());
+  shiftOpenings(-centre.x, -centre.z);
   const shifted = new Map();
   for (const geometry of geometries) {
     geometry.translate(-centre.x, 0, -centre.z);

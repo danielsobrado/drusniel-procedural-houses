@@ -1,13 +1,15 @@
 import { beveledBox } from '../ProceduralWorkshopGeometry.js';
+import { isHouseOpen } from '../OpenHouseMode.js';
 import { facadePoint } from './HouseFacade.js';
 
 /** Metres kept clear beside and over an open doorway, so the sheet never edges into its reveal. */
 const CLEAR = 0.04;
 
-/** The one door the recipe builds standing open, if this wall holds it. */
-function openDoor(kit, openings) {
+/** What is cut through this wall: the one door the recipe builds standing open, or everything in an open house. */
+function cutOpenings(kit, openings) {
+  if (isHouseOpen()) return openings;
   const id = kit.recipe.openDoorId;
-  return id ? openings.find(opening => opening.door && opening.componentId === id) ?? null : null;
+  return id ? openings.filter(opening => opening.door && opening.componentId === id) : [];
 }
 
 /** The parts of a wall's rectangle left round a doorway: beside it on either side, over it, and any sill under it. */
@@ -18,16 +20,24 @@ export function shellPieces(start, end, y0, y1, hole) {
     .filter(([a, b, bottom, top]) => b - a > 0.02 && top - bottom > 0.02);
 }
 
+/** A wall's rectangle less all its holes, as `[u0, u1, y0, y1]`. */
+export function piercedWall(u0, u1, y0, y1, holes) {
+  return holes.reduce((left, hole) => left.flatMap(([a, b, low, high]) => (
+    hole.u1 <= a || hole.u0 >= b || hole.y1 <= low || hole.y0 >= high ? [[a, b, low, high]]
+      : shellPieces(a, b, low, high, { ...hole, y0: Math.max(low, hole.y0), y1: Math.min(high, hole.y1) }))), [[u0, u1, y0, y1]]);
+}
+
 /**
  * The continuous sheet behind a wall's planks, logs or plaster. Openings are inserts proud of it, except the
  * door standing open: that is cut through, because the room behind it is drawn.
  */
 export function wallShell(kit, facade, { start, end, depth, d, openings = [] }) {
-  const door = openDoor(kit, openings);
-  const u = door && facade.length / 2 + door.centerX;
-  const hole = door && { u0: u - door.width / 2 - CLEAR, u1: u + door.width / 2 + CLEAR,
-    y0: facade.y0 + door.bottom, y1: facade.y0 + door.bottom + door.springHeight + door.radius + CLEAR };
-  return shellPieces(start, end, facade.y0, facade.y1, hole).map(([a, b, y0, y1]) => beveledBox({
+  const holes = cutOpenings(kit, openings).map((opening) => {
+    const u = facade.length / 2 + opening.centerX, clear = opening.door ? CLEAR : 0;
+    return { u0: u - opening.width / 2 - clear, u1: u + opening.width / 2 + clear,
+      y0: facade.y0 + opening.bottom, y1: facade.y0 + opening.bottom + opening.springHeight + opening.radius + clear };
+  });
+  return piercedWall(start, end, facade.y0, facade.y1, holes).map(([a, b, y0, y1]) => beveledBox({
     width: b - a,
     height: y1 - y0,
     depth,

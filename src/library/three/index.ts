@@ -3,6 +3,7 @@ export { createHouseBuilder, type HouseBuilder, type HouseBuilderOptions, type H
 export { createHouseGeometry } from './houseGeometry';
 export { createHouseObject, housePartOf, type HouseObject, type HouseObjectOptions } from './houseObject';
 export { createHouseWeather, HOUSE_WEATHER, type HouseWeather, type HouseWeatherValues } from './houseWeather';
+export { createSunShafts, HOUSE_SUN_SHAFTS, type ShaftSource, type ShaftSun, type SunShafts } from './sunShafts';
 export { createWallBuilder, type WallBuilder, type WallBuilderOptions, type WallBuildRequest } from './WallBuilder';
 export { createWallObject, wallIdOf, wallTriangles, type WallObject, type WallObjectOptions } from './wallObject';
 export { exportHouseGlb, exportWallsGlb } from './exportHouse';

@@ -1,5 +1,7 @@
+import type { HouseInterior } from './interior/HouseInterior';
+
 /** The family of materials a part is drawn with. */
-export type HouseSlot = 'stone' | 'mortar' | 'wood' | 'roof' | 'metal' | 'foliage' | 'recess' | 'glow';
+export type HouseSlot = 'stone' | 'mortar' | 'wood' | 'roof' | 'metal' | 'foliage' | 'recess' | 'glow' | 'room';
 
 /** How much of the house is built: everything, plain blocks without ivy and tiny fittings, or its body alone. */
 export type HouseLevel = 'near' | 'middle' | 'far';
@@ -20,6 +22,8 @@ export interface HousePart {
   readonly colors: Float32Array | null;
   /** Baked cavity shade, 0 closed in to 255 open. */
   readonly occlusion: Uint8Array;
+  /** In an open house, two bytes a vertex: the sky seen through doors and windows (255 outdoors), and firelight (255 is flame). */
+  readonly room: Uint8Array | null;
   readonly indices: Uint16Array | Uint32Array;
 }
 
@@ -54,6 +58,8 @@ export interface HouseMesh {
   readonly parts: readonly HousePart[];
   readonly components: readonly HouseComponent[];
   readonly bounds: HouseBounds;
+  /** The rooms behind the doors, when the house was built with `interior`. */
+  readonly interior: HouseInterior | null;
   readonly stats: HouseStats;
 }
 
@@ -62,7 +68,7 @@ export function houseTransferables(meshes: readonly HouseMesh[]): ArrayBuffer[] 
   const buffers = new Set<ArrayBuffer>();
   for (const { parts } of meshes) {
     for (const part of parts) {
-      for (const array of [part.positions, part.normals, part.uvs, part.colors, part.occlusion, part.indices]) {
+      for (const array of [part.positions, part.normals, part.uvs, part.colors, part.occlusion, part.room, part.indices]) {
         if (array) buffers.add(array.buffer as ArrayBuffer);
       }
     }

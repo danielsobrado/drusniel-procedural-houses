@@ -4,7 +4,7 @@ import { createHouseBuilder, createWallBuilder } from '../library/three/index';
 import { HouseScene, boxOf } from '../engine/HouseScene';
 import { LabStage } from '../engine/LabStage';
 import { VillageScene } from '../engine/VillageScene';
-import { Walker, type Obstacle } from '../engine/Walker';
+import { Walk, type WalkPlan } from '../engine/Walk';
 import { WallScene } from '../engine/WallScene';
 import { LAB } from '../config/labConfig';
 import { ExportDialog } from '../ui/ExportDialog';
@@ -27,6 +27,8 @@ const TAP_REACH = 7;
 const TAP_MS = 450;
 /** A drag asks for many houses; only the last of a burst is built. */
 const BURST_MS = 60;
+/** Megabytes of finished houses kept for undo and for coming back. */
+const HOUSES_AT_HAND = 96;
 const WORKERS = Math.min(4, Math.max(2, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
 
 /** What decides the house, and so what makes a new one necessary. */
@@ -41,7 +43,9 @@ export class App {
   private readonly village: VillageScene;
   private readonly builder = createHouseBuilder({
     createWorker: () => new Worker(new URL('../library/worker.ts', import.meta.url), { type: 'module' }),
-    workers: WORKERS
+    workers: WORKERS,
+    memory: HOUSES_AT_HAND,
+    store: { name: 'drusniel-houses' }
   });
   private readonly walls: WallScene;
   private readonly wallEditor: WallEditor;
@@ -50,7 +54,7 @@ export class App {
   private readonly libraryPanel: LibraryPanel;
   private readonly paint: PaintBar;
   private readonly exports: ExportDialog;
-  private walker: Walker | null = null;
+  private walker: Walk | null = null;
   private painting = false;
   private compare: { a: Project; b: Project; side: 'a' | 'b' } | null = null;
   private shownHouse = '';
@@ -125,8 +129,8 @@ export class App {
     return this.jobs === 0 && this.pending === 0 && this.stage.settled;
   }
 
-  public get tools(): { readonly stage: LabStage; readonly house: HouseScene; readonly walls: WallScene; readonly store: ProjectStore; pick(id: string): void } {
-    return { stage: this.stage, house: this.house, walls: this.walls, store: this.store, pick: (id) => this.pickPreset(id) };
+  public get tools(): { readonly stage: LabStage; readonly house: HouseScene; readonly walls: WallScene; readonly store: ProjectStore; readonly walk: Walk | null; pick(id: string): void } {
+    return { stage: this.stage, house: this.house, walls: this.walls, store: this.store, walk: this.walker, pick: (id) => this.pickPreset(id) };
   }
 
   private get shown(): ShownMode {
@@ -245,6 +249,7 @@ export class App {
   private follow(project: Project, before: Project): void {
     if (project.scene !== before.scene) {
       this.stage.setLook(project.scene);
+      this.walker?.relight();
       if (project.scene.wireframe !== before.scene.wireframe) this.house.setLook(project.scene);
     }
     if (this.walker && (project.mode !== before.mode || project.walls !== before.walls || houseKey(project) !== houseKey(before) || villageKey(project) !== villageKey(before))) this.leaveWalk();
@@ -438,22 +443,21 @@ export class App {
     }
     this.setPainting(false);
     this.shell.openPanel(null);
-    const { place, obstacles } = this.walkable();
-    this.walker = new Walker(this.stage, obstacles, place, this.shell.pad);
+    this.walker = new Walk(this.stage, this.builder, this.walkPlan(), this.shell.pad, () => this.shell.toast('This one has no rooms, but you can walk on and round it.'), (error) => this.report(error));
     this.shell.setPressed('turntable', false);
     this.draw();
   }
 
-  /** Where a walk starts and what stands in its way. */
-  private walkable(): { readonly place: { x: number; z: number; yaw: number }; readonly obstacles: readonly Obstacle[] } {
+  /** Where a walk starts, what opens to it and what only stands in its way. */
+  private walkPlan(): WalkPlan {
     const { mode } = this.store.project;
     const { mesh } = this.house;
-    if (mode === 'village') return { place: this.village.entrance(), obstacles: this.village.obstacles() };
+    if (mode === 'village') return { place: this.village.entrance(), houses: this.village.visitables(), others: [], atDoor: false };
     if (mode === 'walls') {
       const house = this.houseAmongWalls();
-      return { place: { x: 1.4, z: this.walls.box(house).max.z + 6, yaw: 0 }, obstacles: [...this.walls.obstacles(), ...(house ? this.house.obstacles() : [])] };
+      return { place: { x: 1.4, z: this.walls.box(house).max.z + 6, yaw: 0 }, houses: house ? this.house.visitables() : [], others: this.walls.obstacles(), atDoor: false };
     }
-    return { place: { x: 0.8, z: (mesh?.bounds.max[2] ?? 0) + 7, yaw: 0 }, obstacles: this.house.obstacles() };
+    return { place: { x: 0.8, z: (mesh?.bounds.max[2] ?? 0) + 7, yaw: 0 }, houses: this.house.visitables(), others: [], atDoor: true };
   }
 
   private leaveWalk(): void {

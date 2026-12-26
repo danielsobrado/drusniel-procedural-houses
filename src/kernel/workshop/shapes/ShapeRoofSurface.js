@@ -18,38 +18,40 @@ export function createShapeRoofSurface(plan) {
   const wall = createShapeWallSurface(plan);
   const field = createShapeRoofHeightField(p);
   const angle = (p.rotation * Math.PI) / 180;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
   function local(x, z) {
     if (field) return field.local(x, z);
     const dx = x - p.position[0];
     const dz = z - p.position[1];
     return [
-      dx * Math.cos(angle) + dz * Math.sin(angle),
-      -dx * Math.sin(angle) + dz * Math.cos(angle),
+      dx * cos + dz * sin,
+      -dx * sin + dz * cos,
     ];
   }
   const outline = plan.curve.samples.map((sample) => {
     const outer = wall.point(sample.distance, p.height - 1e-4, shapeRoofReach(p));
     return field?.family === 'shed' ? field.clipOutlinePoint(outer) : outer;
   });
+  // Each edge of the outline from the middle: its start, its run, and what the two make crossed.
+  const edges = new Float64Array(field ? 0 : outline.length * 5);
+  if (!field) outline.forEach((a, i) => {
+    const b = outline[(i + 1) % outline.length], ax = a[0] - p.position[0], az = a[2] - p.position[1], ex = b[0] - a[0], ez = b[2] - a[2];
+    edges.set([ax, az, ex, ez, ax * ez - az * ex], i * 5);
+  });
   function heightAt(x, z) {
     if (field) return field.heightAt(x, z);
     const dx = x - p.position[0];
     const dz = z - p.position[1];
     let radius = Infinity;
-    for (let i = 0; i < outline.length; i++) {
-      const a = outline[i];
-      const b = outline[(i + 1) % outline.length];
-      const ax = a[0] - p.position[0];
-      const az = a[2] - p.position[1];
-      const ex = b[0] - a[0];
-      const ez = b[2] - a[2];
-      const cross = dx * ez - dz * ex;
+    for (let i = 0; i < edges.length; i += 5) {
+      const ax = edges[i], az = edges[i + 1];
+      const cross = dx * edges[i + 3] - dz * edges[i + 2];
       if (Math.abs(cross) < tolerance.length * tolerance.length) continue;
-      const r = (ax * ez - az * ex) / cross;
+      const r = edges[i + 4] / cross;
+      // What lies behind, or beyond an edge that is nearer already, needs no second division.
+      if (r <= 0 || r >= radius) continue;
       const edge = (ax * dz - az * dx) / cross;
-      if (r > 0 && edge >= -tolerance.intersection && edge <= 1 + tolerance.intersection) {
-        radius = Math.min(radius, r);
-      }
+      if (edge >= -tolerance.intersection && edge <= 1 + tolerance.intersection) radius = r;
     }
     const t = Number.isFinite(radius) ? Math.min(1, 1 / radius) : 0;
     return p.elevation + p.height + 0.08 + profiles[roof.family](t, roof);

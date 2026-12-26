@@ -1,7 +1,5 @@
-import type { HouseMesh, HouseSlot } from './HouseMesh';
-
-/** What a body can walk into. */
-const SOLID: ReadonlySet<HouseSlot> = new Set(['stone', 'mortar', 'wood', 'roof', 'recess']);
+import type { HouseMesh } from './HouseMesh';
+import { SOLID } from './solidSlots';
 
 export interface HouseCollision {
   /** All solid triangles as one mesh, for a physics engine. */
@@ -89,3 +87,5 @@ export function pushOutOfWalls(segments: HouseWallSegments, x: number, z: number
   }
   return [px, pz];
 }
+
+export { createHouseWalkMap, HOUSE_STEP, type HouseWalkMap } from './walkMap';

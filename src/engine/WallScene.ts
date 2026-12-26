@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { createHouseWallSegments } from '../library/collision';
+import { createHouseWalkMap } from '../library/collision';
 import type { HouseMesh } from '../library/index';
 import { createWallObject, wallIdOf, wallTriangles, type WallBuilder, type WallObject } from '../library/three/index';
 import { pointOnWall, wallLine, wallParts, type GroundPoint, type Wall, type WallMesh } from '../library/walls/index';
 import { boxOf } from './HouseScene';
 import type { LabStage } from './LabStage';
-import type { Obstacle } from './Walker';
+import type { Obstacle } from './walkGround';
 
 const RISE_SECONDS = 0.28;
 /** Metres of one square of the map that keeps grass out of the stones. */
@@ -139,7 +139,7 @@ export class WallScene {
     return this.objects.map(({ mesh }) => {
       const { min, max } = mesh.bounds;
       return {
-        walls: createHouseWallSegments(wallParts(mesh)), x: 0, z: 0, yaw: 0,
+        walk: createHouseWalkMap({ ...wallParts(mesh), bounds: mesh.bounds }), x: 0, z: 0, yaw: 0,
         reach: Math.hypot(Math.max(-min[0], max[0]), Math.max(-min[2], max[2]))
       };
     });

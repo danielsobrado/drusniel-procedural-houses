@@ -26,6 +26,9 @@ export function clipShapePolygon(polygon, signed, positive = true, root) {
   return result;
 }
 
+/** How far a point is on the outer side of a plane, which is its normal and offset: `[x, y, z, d]`. */
+export const planeSide = (plane, point) => plane[0] * point[0] + plane[1] * point[1] + plane[2] * point[2] + plane[3];
+
 export function convexShapePlanes(outline) {
   const area = outline.reduce((sum, a, i) => {
     const b = outline[(i + 1) % outline.length];
@@ -35,7 +38,7 @@ export function convexShapePlanes(outline) {
   return outline.flatMap((a, i) => {
     const b = outline[(i + 1) % outline.length], dx = b[0] - a[0], dz = b[2] - a[2];
     const length = Math.hypot(dx, dz);
-    return length < 1e-8 ? [] : [(point) => sign * (dz * (point[0] - a[0]) - dx * (point[2] - a[2])) / length];
+    return length < 1e-8 ? [] : [[sign * dz / length, 0, -sign * dx / length, sign * (dx * a[2] - dz * a[0]) / length]];
   });
 }
 
@@ -49,7 +52,7 @@ export function convexShapeWallPlanes(bottom, top) {
     const nx = sign * (b[2] - a[2]), nz = -sign * (b[0] - a[0]);
     const ny = -(nx * (tip[0] - a[0]) + nz * (tip[2] - a[2])) / (tip[1] - a[1]);
     const length = Math.hypot(nx, ny, nz);
-    return length < 1e-8 ? [] : [(point) => (nx * (point[0] - a[0]) + ny * (point[1] - a[1]) + nz * (point[2] - a[2])) / length];
+    return length < 1e-8 ? [] : [[nx / length, ny / length, nz / length, -(nx * a[0] + ny * a[1] + nz * a[2]) / length]];
   });
 }
 
@@ -63,8 +66,8 @@ export function splitShapeFootprint(polygon, planes) {
   const cutting = [];
   for (const plane of planes) {
     let above = 0, below = 0;
-    for (const vertex of polygon) {
-      const value = plane(vertex.position);
+    for (let i = 0; i < polygon.length; i += 1) {
+      const value = planeSide(plane, polygon[i].position);
       if (value < 0) below += 1;
       if (value > 1e-8) above += 1;
     }
@@ -74,12 +77,18 @@ export function splitShapeFootprint(polygon, planes) {
   const outside = [];
   let inside = polygon;
   for (const plane of cutting) {
-    const values = inside.map((v) => plane(v.position));
-    if (values.every((v) => v <= 1e-8)) continue;
-    if (values.every((v) => v >= 0)) return { outside: [polygon], inside: [] };
-    const piece = clipShapePolygon(inside, plane);
+    let low = Infinity, high = -Infinity;
+    for (let i = 0; i < inside.length; i += 1) {
+      const value = planeSide(plane, inside[i].position);
+      if (value < low) low = value;
+      if (value > high) high = value;
+    }
+    if (high <= 1e-8) continue;
+    if (low >= 0) return { outside: [polygon], inside: [] };
+    const side = (point) => planeSide(plane, point);
+    const piece = clipShapePolygon(inside, side);
     if (piece.length >= 3) outside.push(piece);
-    inside = clipShapePolygon(inside, plane, false);
+    inside = clipShapePolygon(inside, side, false);
     if (inside.length < 3) return { outside: [polygon], inside: [] };
   }
   return { outside, inside };

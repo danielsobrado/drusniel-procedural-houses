@@ -49,6 +49,8 @@ export class LabStage {
   private reach = 0;
   private shownLook: SceneLook | null = null;
   private reachAt = new THREE.Vector3();
+  private exposure = 1;
+  private adapted = 1;
   private onStats: ((stats: StageStats) => void) | null = null;
 
   private constructor(private readonly host: HTMLElement, public readonly renderer: THREE.WebGPURenderer) {
@@ -121,12 +123,25 @@ export class LabStage {
     this.sun.intensity = time.sunPower * look.power;
     this.shownLook = look;
     this.sky.set(look.time, this.sunFrom, look.fog, this.reach || 16);
-    this.renderer.toneMappingExposure = time.exposure * look.exposure;
+    this.exposure = time.exposure * look.exposure;
+    this.renderer.toneMappingExposure = this.exposure * this.adapted;
     this.ground.setLook(look.ground, look.snow, look.wet);
     this.grass.setLook(LAB.grounds[look.ground].blades ? look.blades : 0, look.snow);
     HOUSE_WEATHER.set({ dusk: look.dusk, snow: look.snow, wet: look.wet, moss: look.moss, grime: look.grime, wear: look.wear });
     this.figure.visible = look.figure;
     this.aimShadow();
+  }
+
+  /** Where the sun stands, for what it does indoors. */
+  public get sunlight(): { readonly from: THREE.Vector3; readonly color: THREE.Color; readonly power: number; readonly rays: number } {
+    return { from: this.sunFrom, color: this.sun.color, power: this.sun.intensity, rays: this.shownLook?.rays ?? 0 };
+  }
+
+  /** Eyes open wider in the dark: 1 is outdoors. */
+  public adapt(share: number): void {
+    this.adapted = share;
+    this.renderer.toneMappingExposure = this.exposure * share;
+    this.look();
   }
 
   /** Shadows are sharpest when they cover no more than the scene. */

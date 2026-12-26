@@ -1,7 +1,7 @@
 import type { HouseBounds, HousePart } from './HouseMesh';
 
 /** A part before its shade is baked. */
-export type OpenPart = Omit<HousePart, 'occlusion'>;
+export type OpenPart = Omit<HousePart, 'occlusion' | 'room'>;
 
 /** Corners this close, in metres, are one place. */
 const GRID = 0.002;

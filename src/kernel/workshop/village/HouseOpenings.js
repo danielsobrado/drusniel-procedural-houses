@@ -3,6 +3,7 @@ import { noise } from '../../craft/finish.js';
 import { craft } from '../../craft/settings.generated.js';
 import * as THREE from 'three/webgpu';
 import { archedPanel, beveledBox, leaf, quarterTurnUv } from '../ProceduralWorkshopGeometry.js';
+import { isHouseOpen, noteOpening } from '../OpenHouseMode.js';
 import { FOLIAGE_BASE_COLOR } from '../ProceduralWorkshopMaterials.js';
 import { tagOpeningGeometry } from '../ProceduralWorkshopSemantics.js';
 import { facadeBeam, facadeMatrix, facadePeg, facadePoint } from './HouseFacade.js';
@@ -336,7 +337,7 @@ export function buildDoor(kit, facade, opening, { wall = 'plaster', thickness = 
   const frame = frameOf(facade, opening);
   const d = wall === 'stone' ? -thickness * 0.55 : 0.03;
   const pieces = [];
-  const open = Boolean(opening.componentId) && opening.componentId === kit.recipe.openDoorId;
+  const open = isHouseOpen() || Boolean(opening.componentId) && opening.componentId === kit.recipe.openDoorId;
   if (open) {
     // No leaf, no hinges: the doorway is left clear.
   } else if (frame.arched) {
@@ -433,9 +434,16 @@ export function buildDoor(kit, facade, opening, { wall = 'plaster', thickness = 
   }
 }
 
+function noteFacadeOpening(facade, opening, thickness = 0.22) {
+  const centre = facadePoint(facade, facade.length / 2 + opening.centerX, facade.y0 + opening.bottom, -thickness / 2);
+  noteOpening({ kind: opening.door ? 'door' : 'window', centre: [...centre], normal: [...facade.normal], width: opening.width,
+    height: opening.springHeight + opening.radius, depth: thickness });
+}
+
 /** Build every opening on a facade, dispatching doors and windows. */
 export function buildOpenings(kit, facade, openings, options = {}) {
   for (const opening of openings) {
+    if (isHouseOpen()) noteFacadeOpening(facade, opening, options.thickness);
     if (opening.door) buildDoor(kit, facade, opening, options);
     else buildWindow(kit, facade, opening, options);
   }

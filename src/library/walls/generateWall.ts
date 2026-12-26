@@ -106,7 +106,8 @@ function partOf({ attributes, index, userData }: EncodedMesh, [x, z]: readonly [
     preset: null,
     region: null,
     component: null,
-    occlusion: new Uint8Array(welded.positions.length / 3).fill(255)
+    occlusion: new Uint8Array(welded.positions.length / 3).fill(255),
+    room: null
   };
 }
 

@@ -3,12 +3,12 @@ import type { VillageLook } from '../app/Project';
 import { matchPresets } from '../app/peoples';
 import { distanceToLine, outlinesMeet, cornersOf, planVillage, seededRandom, type Footprint, type Placement, type VillagePlan } from '../app/villageLayout';
 import { LAB } from '../config/labConfig';
-import { createHouseWallSegments, type HouseWallSegments } from '../library/collision';
+import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
 import type { HouseLevel } from '../library/index';
 import { createHouseRecipe } from '../library/presets';
 import { createHouseObject, type HouseBuilder, type HouseObject } from '../library/three/index';
 import type { LabStage } from './LabStage';
-import type { Obstacle } from './Walker';
+import type { Visitable } from './OpenHouses';
 
 const LEVELS: readonly HouseLevel[] = ['near', 'middle', 'far'];
 /** More designs look livelier and take longer. */
@@ -16,11 +16,11 @@ const MOST_DESIGNS = 7;
 const MOST_PROPS = 4;
 
 interface Design {
-  readonly id: string;
+  readonly name: string;
   readonly house: HouseObject;
   readonly footprint: Footprint;
   readonly height: number;
-  walls: HouseWallSegments | null;
+  walk: HouseWalkMap | null;
 }
 
 /** A village of one people: some designs, each built once and set down several times. */
@@ -28,7 +28,7 @@ export class VillageScene {
   public readonly group = new THREE.Group();
 
   private readonly designs = new Map<string, Design>();
-  private readonly placed: { readonly design: Design; readonly placement: Placement }[] = [];
+  private readonly placed: { readonly design: Design; readonly placement: Placement; readonly object: THREE.Object3D }[] = [];
   private plan: VillagePlan | null = null;
   private building: AbortController | null = null;
 
@@ -144,11 +144,15 @@ export class VillageScene {
     return new THREE.Box3(new THREE.Vector3(-reach, 0, -reach), new THREE.Vector3(reach, 9, reach));
   }
 
-  public obstacles(): Obstacle[] {
-    return this.placed.map(({ design, placement }) => {
-      design.walls ??= createHouseWallSegments(design.house.meshes[1] ?? (design.house.meshes[0] as HouseObject['meshes'][number]));
+  /** Every house, stall and cart for a walk, which opens those that have an inside. */
+  public visitables(): Visitable[] {
+    return this.placed.map(({ design, placement, object }) => {
+      design.walk ??= createHouseWalkMap(design.house.meshes[1] ?? (design.house.meshes[0] as HouseObject['meshes'][number]));
       const { min, max } = design.footprint;
-      return { walls: design.walls, x: placement.x, z: placement.z, yaw: placement.yaw, reach: Math.hypot(Math.max(-min[0], max[0]), Math.max(-min[1], max[1])) };
+      return {
+        recipe: design.house.recipe, design: design.name, object,
+        shut: { walk: design.walk, x: placement.x, z: placement.z, yaw: placement.yaw, reach: Math.hypot(Math.max(-min[0], max[0]), Math.max(-min[1], max[1])) }
+      };
     });
   }
 
@@ -163,7 +167,7 @@ export class VillageScene {
     const recipe = createHouseRecipe(id, { seed: Number(seed) });
     const meshes = await this.builder.build(recipe, { levels: LEVELS, signal });
     const { min, max } = (meshes[0] as (typeof meshes)[number]).bounds;
-    return { id, house: createHouseObject(recipe, meshes), footprint: { min: [min[0], min[2]], max: [max[0], max[2]] }, height: max[1], walls: null };
+    return { name, house: createHouseObject(recipe, meshes), footprint: { min: [min[0], min[2]], max: [max[0], max[2]] }, height: max[1], walk: null };
   }
 
   private layOut(look: VillageLook, houses: Design[], centre: Design | undefined, props: Design[]): void {
@@ -187,7 +191,7 @@ export class VillageScene {
     copy.position.set(placement.x, 0, placement.z);
     copy.rotation.y = placement.yaw;
     this.group.add(copy);
-    this.placed.push({ design, placement });
+    this.placed.push({ design, placement, object: copy });
   }
 
   private clear(): void {

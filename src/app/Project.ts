@@ -17,6 +17,8 @@ export interface SceneLook {
   readonly exposure: number;
   readonly fog: number;
   readonly dusk: number;
+  /** How dusty the air indoors is, where sunbeams fall in. */
+  readonly rays: number;
   readonly snow: number;
   readonly wet: number;
   readonly moss: number;
@@ -58,7 +60,7 @@ export function lookOf(time: TimeId): Pick<SceneLook, 'time' | 'sun' | 'turn' | 
 }
 
 const SCENE: SceneLook = {
-  ...lookOf('morning'), snow: 0, wet: 0, moss: 1, grime: 1, wear: 1,
+  ...lookOf('morning'), rays: 0.5, snow: 0, wet: 0, moss: 1, grime: 1, wear: 1,
   ground: 'grass', blades: 0.7, figure: true, wireframe: false
 };
 const VILLAGE: VillageLook = { people: 'village', houses: 16, spacing: 1, props: 0.6, seed: 3 };
@@ -147,7 +149,8 @@ export function normalizeProject(data: unknown): Project {
       blades: clamp(scene.blades, 0, 1),
       power: clamp(scene.power, 0, 3),
       exposure: clamp(scene.exposure, 0.2, 3),
-      fog: clamp(scene.fog, 0, 1)
+      fog: clamp(scene.fog, 0, 1),
+      rays: clamp(scene.rays, 0, 1)
     },
     village: {
       ...village,

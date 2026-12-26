@@ -3,6 +3,8 @@ import { shapeRandom } from './ShapeMesh.js';
 import { buildShapeOpeningCraft } from './ShapeOpeningCraft.js';
 import { shapeOpeningRise } from './ShapeOpenings.js';
 import { shapeStoneTint, shapeStoneTone } from './ShapeMasonryCourses.js';
+import { isHouseOpen } from '../OpenHouseMode.js';
+import { buildShapeOpenDoor, noteShapeOpening } from './ShapeOpenDoor.js';
 import { isMonumentalGate, buildMonumentalGateArch, buildMonumentalGateDoors } from './ShapeGateArch.js';
 
 function buildArchVoussoirs(plan, meshes, recipe, surface, o, dress) {
@@ -107,10 +109,13 @@ export function buildShapeOpenings(plan, meshes, recipe, surface) {
     const center = o.at * surface.length;
     const half = o.width / 2;
     const ceil = surface.ceiling ? surface.ceiling(center) : p.height;
+    const standsOpen = isHouseOpen() && o.role === 'door';
+    if (isHouseOpen()) noteShapeOpening(plan, surface, o);
+    if (standsOpen) buildShapeOpenDoor(plan, meshes, recipe, surface, o);
     if (isMonumentalGate(o)) {
       buildMonumentalGateArch(plan, meshes, recipe, surface, o);
-      if (o.role === 'door') buildMonumentalGateDoors(plan, meshes, recipe, surface, o);
-      buildOpeningMullions(meshes, surface, o, p, ceil, dress);
+      if (o.role === 'door' && !standsOpen) buildMonumentalGateDoors(plan, meshes, recipe, surface, o);
+      if (!standsOpen) buildOpeningMullions(meshes, surface, o, p, ceil, dress);
     } else {
       const radius = shapeOpeningRise(o);
       const jambTop = Math.min(ceil, o.bottom + o.height - radius);
@@ -141,7 +146,7 @@ export function buildShapeOpenings(plan, meshes, recipe, surface) {
         }
         if (o.role === 'slit') {
           addWallPatch(meshes.walls, surface, u0, u1, o.bottom, top, -p.thickness / 2 + 0.06, 0.02, [0.06, 0.06, 0.07]);
-        } else if (o.role !== 'arch') {
+        } else if (o.role !== 'arch' && !standsOpen) {
           const mesh = o.role === 'door' ? meshes.inserts : meshes.glazing;
           const tint = o.role === 'door'
             ? 0.72 + shapeRandom(recipe.seed, plan.id, 'door-planks', `${o.id}:${i}`) * 0.2
@@ -164,8 +169,8 @@ export function buildShapeOpenings(plan, meshes, recipe, surface) {
         trim(center - half - 0.13, center + half + 0.13, hoodY - 0.04, hoodY + 0.04, p.thickness / 2 + 0.135, 0.16, dress.map((c) => c * 1.04));
       }
       buildArchVoussoirs(plan, meshes, recipe, surface, o, dress);
-      buildOpeningMullions(meshes, surface, o, p, ceil, dress);
-      buildShapeOpeningCraft(o, meshes, surface, recipe);
+      if (!standsOpen) buildOpeningMullions(meshes, surface, o, p, ceil, dress);
+      if (!standsOpen) buildShapeOpeningCraft(o, meshes, surface, recipe);
     }
     if (o.role === 'door' || (o.role === 'arch' && o.bottom < 0.08 && p.elevation < 0.2)) {
       const count = o.role === 'door' ? 12 : 6;

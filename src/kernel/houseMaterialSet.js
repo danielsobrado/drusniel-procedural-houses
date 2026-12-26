@@ -1,4 +1,5 @@
 import { disposeUnusedModelMaterials } from './assets/modelParts.js';
+import { createRoomMaterial } from './materials/houseRooms.js';
 import { applyPreset } from './workshop/ProceduralWorkshopComponentParts.js';
 import { planWorkshopComposition } from './workshop/ProceduralWorkshopComposition.js';
 import { createGradedWorkshopMaterials, withHouseMaterialSettings } from './workshop/ProceduralWorkshopGradedMaterials.js';
@@ -20,15 +21,19 @@ function slotMaterials(recipe, slots) {
  *
  * @param {object} recipe normalized
  * @param {{ slot: string, preset: ?string }[]} wanted
- * @param {{ weather: object, bakedAo: boolean }} settings
+ * @param {{ weather: object, bakedAo: boolean, shafts?: ?object }} settings `shafts` for a house with rooms
  */
 export function createHouseMaterialSet(recipe, wanted, settings) {
-  const slots = [...new Set(wanted.map(({ slot }) => slot))];
+  const slots = [...new Set(wanted.map(({ slot }) => slot).filter((slot) => slot !== 'room'))];
   const base = withHouseMaterialSettings(settings, () => slotMaterials(recipe, slots));
   const byKey = new Map();
   for (const { slot, preset } of wanted) {
     const key = `${slot}|${preset ?? ''}`;
     if (byKey.has(key)) continue;
+    if (slot === 'room') {
+      byKey.set(key, createRoomMaterial(settings));
+      continue;
+    }
     if (!base[slot]) throw new Error(`This house has no ${slot} material.`);
     byKey.set(key, applyPreset(base[slot], preset ? getWorkshopMaterialPreset(recipe, preset) : null, recipe));
   }

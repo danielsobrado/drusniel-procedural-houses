@@ -1,16 +1,15 @@
 import * as THREE from 'three/webgpu';
 import { LAB } from '../config/labConfig';
-import { pushOutOfWalls, type HouseWallSegments } from '../library/collision';
+import { HOUSE_STEP } from '../library/collision';
 import type { LabStage } from './LabStage';
 import type { CameraView } from './view';
+import { ceilingOver, floorUnder, keepOut, type Obstacle } from './walkGround';
 
-export interface Obstacle {
-  readonly walls: HouseWallSegments;
-  readonly x: number;
-  readonly z: number;
-  readonly yaw: number;
-  /** How far its walls lie from its origin. */
-  readonly reach: number;
+/** What a walk goes through. It may change on the way, as houses open. */
+export interface WalkGround {
+  readonly obstacles: readonly Obstacle[];
+  /** Told where the walker is after every step. */
+  visit(x: number, z: number, foot: number): void;
 }
 
 const LOOK_RATE = 0.0042;
@@ -20,26 +19,16 @@ const BOB = { height: 0.028, stride: 1.55 };
 const EDGE = 130;
 /** Pushed this far, the stick means running. */
 const RUN_AT = 0.92;
+/** How fast the eye follows the feet up a step or down from a deck, per second. */
+const CLIMB = 9;
+/** Kept over the eye under a low lintel. */
+const HEADROOM = 0.14;
+const LOWEST_EYE = 0.85;
 
 const KEYS: Readonly<Record<string, readonly [number, number]>> = {
   KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1],
   KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0]
 };
-
-/** Moves a circle out of every wall near it. */
-export function keepOut(obstacles: readonly Obstacle[], x: number, z: number, radius: number): [number, number] {
-  let [px, pz] = [x, z];
-  for (const { walls, x: ox, z: oz, yaw, reach } of obstacles) {
-    const dx = px - ox;
-    const dz = pz - oz;
-    if (Math.hypot(dx, dz) > reach + radius) continue;
-    const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
-    const [lx, lz] = pushOutOfWalls(walls, dx * cos - dz * sin, dx * sin + dz * cos, radius);
-    px = ox + lx * cos + lz * sin;
-    pz = oz - lx * sin + lz * cos;
-  }
-  return [px, pz];
-}
 
 /** Walking among the houses at eye height, with keys or a thumb. */
 export class Walker {
@@ -51,11 +40,15 @@ export class Walker {
   private looking: { readonly id: number; x: number; y: number } | null = null;
   private pitch = 0;
   private walked = 0;
+  private foot = 0;
+  /** The height the eye is carried at, which follows the feet softly. */
+  private carried = 0;
+  private eye: number = LAB.walk.eye;
   private readonly task = (seconds: number): boolean => this.step(seconds);
 
   public constructor(
     private readonly stage: LabStage,
-    private readonly obstacles: readonly Obstacle[],
+    private readonly ground: WalkGround,
     private readonly place: { x: number; z: number; yaw: number },
     pad: HTMLElement
   ) {
@@ -89,6 +82,18 @@ export class Walker {
     }
     this.listenTo(pad, signal);
     stage.tasks.add(this.task);
+    this.aim();
+  }
+
+  /** Whether the walker still stands where the walk began. */
+  public get fresh(): boolean {
+    return this.walked === 0;
+  }
+
+  public moveTo(place: { x: number; z: number; yaw: number }): void {
+    Object.assign(this.place, place);
+    this.foot = this.carried = 0;
+    this.ground.visit(place.x, place.z, 0);
     this.aim();
   }
 
@@ -152,7 +157,7 @@ export class Walker {
     const ease = 1 - Math.exp(-EASE * seconds);
     this.pace.x += (side * wanted - this.pace.x) * ease;
     this.pace.y += (ahead * wanted - this.pace.y) * ease;
-    if (this.pace.length() < 0.02) return false;
+    if (this.pace.length() < 0.02) return this.settle(seconds);
     const { yaw } = this.place;
     // Small steps, so that nobody runs through a thin wall.
     const steps = Math.max(1, Math.ceil((this.pace.length() * seconds) / (LAB.walk.radius * 0.6)));
@@ -160,12 +165,27 @@ export class Walker {
       const share = seconds / steps;
       const x = this.place.x + (this.pace.x * Math.cos(yaw) - this.pace.y * Math.sin(yaw)) * share;
       const z = this.place.z + (-this.pace.x * Math.sin(yaw) - this.pace.y * Math.cos(yaw)) * share;
-      const [kx, kz] = keepOut(this.obstacles, x, z, LAB.walk.radius);
+      const [kx, kz] = keepOut(this.ground.obstacles, x, z, this.foot, LAB.walk.radius);
       const away = Math.max(1, Math.hypot(kx, kz) / EDGE);
       this.walked += Math.hypot(kx - this.place.x, kz - this.place.z);
       this.place.x = kx / away;
       this.place.z = kz / away;
+      this.foot = floorUnder(this.ground.obstacles, this.place.x, this.place.z, this.foot + HOUSE_STEP);
     }
+    this.ground.visit(this.place.x, this.place.z, this.foot);
+    this.settle(seconds);
+    this.aim();
+    return true;
+  }
+
+  /** Brings the eye to its height over the feet. False once it is there. */
+  private settle(seconds: number): boolean {
+    const over = ceilingOver(this.ground.obstacles, this.place.x, this.place.z, this.foot + 1) - this.foot - HEADROOM;
+    const eye = Math.max(LOWEST_EYE, Math.min(LAB.walk.eye, over));
+    if (Math.abs(this.foot - this.carried) < 0.002 && Math.abs(eye - this.eye) < 0.002) return false;
+    const ease = 1 - Math.exp(-CLIMB * seconds);
+    this.carried += (this.foot - this.carried) * ease;
+    this.eye += (eye - this.eye) * ease;
     this.aim();
     return true;
   }
@@ -173,7 +193,7 @@ export class Walker {
   private aim(): void {
     const { camera } = this.stage;
     const { x, z, yaw } = this.place;
-    camera.position.set(x, LAB.walk.eye + Math.sin((this.walked / BOB.stride) * Math.PI * 2) * BOB.height, z);
+    camera.position.set(x, this.carried + this.eye + Math.sin((this.walked / BOB.stride) * Math.PI * 2) * BOB.height, z);
     camera.rotation.set(this.pitch, yaw, 0, 'YXZ');
     this.stage.look();
   }

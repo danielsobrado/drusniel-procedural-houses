@@ -26,6 +26,8 @@ import { archTrimThickness, ringLength, unrolledOpenings } from './ProceduralWor
 import { createStoneAgeing, shadedCore } from './ProceduralWorkshopStoneAgeing.js';
 import { hasStoneCore } from './ProceduralWorkshopMaterials.js';
 import { createRandom, mixSeed } from './ProceduralRandom.js';
+import { hollowBox, hollowDrum } from './ProceduralWorkshopHollowCore.js';
+import { isHouseOpen, noteOpening } from './OpenHouseMode.js';
 import { wornMerlon } from './ProceduralWorkshopMerlonWear.js';
 import { tagOpeningGeometry, tagStructureGeometry } from './ProceduralWorkshopSemantics.js';
 import { buildArchetypeSets, hasArchetypeGenerator } from './ProceduralWorkshopArchetypes.js';
@@ -119,6 +121,10 @@ function addOpeningInsert(sets, recipe, opening, {
   rectangular = false,
 }) {
   const height = opening.springHeight + opening.radius;
+  if (door && isHouseOpen()) {
+    if (recipe.archetype === 'gatehouse') addRaisedPortcullis(sets, opening, frontZ, height);
+    return;
+  }
   if (door && opening.componentId && opening.componentId === recipe.openDoorId) {
     addRaisedPortcullis(sets, opening, frontZ, height);
     return;
@@ -271,6 +277,10 @@ function addOpeningDetails(sets, recipe, opening, {
   seedOffset,
   door = false,
 }) {
+  if (isHouseOpen() && opening.angle === undefined) {
+    noteOpening({ kind: door ? 'door' : 'window', centre: [opening.centerX, opening.bottom, frontZ - 0.25], normal: [0, 1],
+      width: opening.width, height: opening.springHeight + opening.radius, depth: 0.4 });
+  }
   if (opening.assemblyId) {
     addPlanarOpeningAssemblyDetails(sets, recipe, opening, {
       frontZ,
@@ -634,6 +644,11 @@ function addTowerOpeningDetails(sets, recipe, openings, {
 }) {
   const frontZ = centerZ + radius + depth * 0.55;
   openings.forEach((opening, index) => {
+    if (isHouseOpen()) {
+      const [sin, cos] = [Math.sin(opening.angle ?? 0), Math.cos(opening.angle ?? 0)];
+      noteOpening({ kind: opening.door ? 'door' : 'window', centre: [centerX + sin * radius, opening.bottom, centerZ + cos * radius], normal: [sin, cos],
+        width: opening.width, height: opening.springHeight + opening.radius, depth });
+    }
     if (opening.assemblyId) {
       addRoundOpeningAssemblyDetails(sets, recipe, opening, {
         centerX,
@@ -798,12 +813,19 @@ function buildTower(recipe) {
     openings,
     relief,
   }));
-  sets.mortar.push(tagStructureGeometry(applyWorkshopProjectedUv(cylinder({
-    radius: towerCoreRadius(recipe, { radius, depth }, openings),
-    height: recipe.height * 0.995,
-    position: [0, recipe.height / 2, 0],
-    sides: recipe.detail === 3 ? 64 : 48,
-  })), host));
+  if (isHouseOpen()) {
+    const outer = radius + depth / 2 - CORE_RECESS;
+    for (const stave of hollowDrum({ radius: outer, height: recipe.height * 0.995, openings, wall: Math.min(depth * 0.8, outer * 0.4) })) {
+      sets.mortar.push(tagStructureGeometry(applyWorkshopProjectedUv(stave), host));
+    }
+  } else {
+    sets.mortar.push(tagStructureGeometry(applyWorkshopProjectedUv(cylinder({
+      radius: towerCoreRadius(recipe, { radius, depth }, openings),
+      height: recipe.height * 0.995,
+      position: [0, recipe.height / 2, 0],
+      sides: recipe.detail === 3 ? 64 : 48,
+    })), host));
+  }
   addTowerOpeningDetails(sets, recipe, openings, {
     centerX: 0,
     centerZ: 0,
@@ -984,14 +1006,11 @@ function buildSquareTower(recipe) {
       ageing,
     }),
   );
-  sets.mortar.push(tagStructureGeometry(beveledBox({
-    width: width - wallThickness * 0.76,
-    height: recipe.height * 0.995,
-    depth: depth - wallThickness * 0.76,
-    position: [0, recipe.height / 2, 0],
-    detail: 1,
-    bevelRatio: 0.01,
-  }), host));
+  // The core reaches to just behind the facing stones.
+  const core = { width: width - wallThickness * 0.76, height: recipe.height * 0.995, depth: depth - wallThickness * 0.76 };
+  const cores = isHouseOpen() ? hollowBox({ ...core, openings })
+    : [beveledBox({ ...core, position: [0, recipe.height / 2, 0], detail: 1, bevelRatio: 0.01 })];
+  for (const geometry of cores) sets.mortar.push(tagStructureGeometry(geometry, host));
   openings.forEach((opening, index) => {
     addOpeningDetails(sets, recipe, opening, {
       frontZ: depth / 2 + wallThickness * 0.56,
@@ -1062,7 +1081,7 @@ function buildGatehouse(recipe) {
     ageing: createStoneAgeing(recipe, { openings: mainOpenings }),
   }));
   // The core stands either side of and over an open gate, or it would plug the passage.
-  const passage = recipe.openDoorId ? mainOpenings.find(({ door }) => door) : null;
+  const passage = recipe.openDoorId || isHouseOpen() ? mainOpenings.find(({ door }) => door) : null;
   const core = (x, y, width, height) => sets.mortar.push(tagStructureGeometry(beveledBox({
     width,
     height,
@@ -1371,14 +1390,10 @@ function buildManor(recipe) {
     hosts,
   );
 
-  sets.mortar.push(tagStructureGeometry(beveledBox({
-    width,
-    height,
-    depth,
-    position: [0, height / 2, 0],
-    detail: recipe.detail,
-    bevelRatio: 0.018,
-  }), hosts[0]));
+  const openings = openingsByHost.get('structure-main');
+  const body = isHouseOpen() ? hollowBox({ width, height, depth, openings })
+    : [beveledBox({ width, height, depth, position: [0, height / 2, 0], detail: recipe.detail, bevelRatio: 0.018 })];
+  for (const geometry of body) sets.mortar.push(tagStructureGeometry(geometry, hosts[0]));
   sets.mortar.push(
     gablePanel({
       width: depth,
@@ -1402,9 +1417,10 @@ function buildManor(recipe) {
     height: 0.62,
     centerZ: depth / 2 + 0.06,
     seedOffset: 710,
+    // An open door is not walled up to the knee.
+    ...(isHouseOpen() ? { openings: openings.filter(({ door }) => door) } : {}),
   }));
 
-  const openings = openingsByHost.get('structure-main');
   openings.forEach((opening, index) => {
     addOpeningDetails(sets, recipe, opening, {
       frontZ: depth / 2 + 0.2,

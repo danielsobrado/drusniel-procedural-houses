@@ -21,6 +21,8 @@ export {
   type HouseSlot,
   type HouseStats
 } from './HouseMesh';
+export type { HouseInterior, HouseOpening, HouseRoom, HouseRoomOpening, HouseWay } from './interior/HouseInterior';
+export type { HouseStoreOptions } from './houseStore';
 export { generateHouse, generateHouseLevels, type GenerateHouseOptions } from './generateHouse';
 export { withHouseMaterial } from './houseMaterial';
 export { HOUSE_RESHAPE_LIMITS, reshapeHouse, type HouseReshape } from './reshapeHouse';

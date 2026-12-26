@@ -1,4 +1,5 @@
 import type { HouseLevel, HouseMesh } from './HouseMesh';
+import type { HouseStoreOptions } from './houseStore';
 
 export interface HouseRequest {
   readonly id: number;
@@ -6,6 +7,9 @@ export interface HouseRequest {
   readonly recipe: string;
   readonly levels: readonly HouseLevel[];
   readonly components: boolean;
+  readonly interior: boolean;
+  /** Look here first, and keep here what had to be built. */
+  readonly store: HouseStoreOptions | null;
 }
 
 export type HouseReply =

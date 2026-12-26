@@ -2,6 +2,7 @@ import {
   abs, cameraPosition, color, dot, float, floor, fract, max, min, mix, normalGeometry, normalWorld, normalize,
   positionGeometry, positionWorld, reflect, sin, smoothstep, step, vec2, vec3,
 } from 'three/tsl';
+import { clearGlass } from './houseRooms.js';
 import { NOISE, planarNoise } from './houseNoise.js';
 
 /** Diamond quarries of the leading, in metres along the diagonal. */
@@ -42,8 +43,9 @@ function roomBehind() {
   return mix(float(0.22), float(1.7), smoothstep(0.25, 0.75, planarNoise(NOISE.patch, vec2(across().mul(1.4), positionGeometry.y.mul(1.1)))));
 }
 
-/** Leaded glass on a `recess` material: a dark room by day, firelight as `dusk` rises to 1. */
-export function glazeWindowRecess(recess, { dusk }) {
+/** Leaded glass on a `recess` material: a dark room by day, firelight as `dusk` rises to 1. In an open house, with `shafts`, it is clear. */
+export function glazeWindowRecess(recess, weather, shafts = null) {
+  const { dusk } = weather;
   const { lead, piece } = quarries();
   const water = step(0.95, normalGeometry.y);
   const pane = mix(PANE, PANE_GREEN, piece.mul(piece)).mul(piece.mul(0.5).add(0.75));
@@ -52,4 +54,5 @@ export function glazeWindowRecess(recess, { dusk }) {
   recess.metalnessNode = mix(float(0.12), float(0.3), lead);
   const glass = lead.oneMinus().mul(piece.mul(0.6).add(0.7)).mul(water.oneMinus());
   recess.emissiveNode = mix(PANE_DAY_GLOW.add(skyInPanes(piece, dusk)), WINDOW_GLOW.mul(roomBehind()), dusk).mul(glass);
+  if (shafts) clearGlass(recess, { weather, shafts, lead, water });
 }

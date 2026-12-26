@@ -1,34 +1,58 @@
 import { createShapeRoofSurface } from './ShapeRoofSurface.js';
 import { shapeBaseTop } from './ShapeProfile.js';
-import { clipShapePolygon, convexShapePlanes, convexShapeWallPlanes, interpolateShapeVertex, splitShapeFootprint } from './ShapePolygonClip.js';
+import { clipShapePolygon, convexShapePlanes, convexShapeWallPlanes, interpolateShapeVertex, planeSide, splitShapeFootprint } from './ShapePolygonClip.js';
 
 const triangles = (polygon) => Array.from({ length: Math.max(0, polygon.length - 2) }, (_, i) => [polygon[0], polygon[i + 1], polygon[i + 2]]);
 // Two shells own the same space only when their whole envelope matches, vertical profile and crown included.
 const positionKey = (p, roofs) => JSON.stringify([p.position, p.rotation, p.elevation, p.height, p.footprint, p.taper, p.thickness,
   p.base, p.stages, p.crown, roofs ? p.roof : null]);
 
-function clipRoofHeight(triangle, signed, depth = 0) {
-  const values = triangle.map((v) => signed(v.position));
-  const middle = triangle.map((v, i) => interpolateShapeVertex(v, triangle[(i + 1) % 3], 0.5));
-  const center = interpolateShapeVertex(interpolateShapeVertex(triangle[0], triangle[1], 0.5), triangle[2], 1 / 3);
-  const probes = [...values, ...middle.map((v) => signed(v.position)), signed(center.position)];
-  if (probes.every((v) => v >= 0)) return [triangle];
-  if (probes.every((v) => v < 0)) return [];
-  const length = Math.max(...triangle.map((v, i) => Math.hypot(...v.position.map((n, k) => n - triangle[(i + 1) % 3].position[k]))));
-  if (depth < 5 && length > 0.12) {
-    return [[triangle[0], middle[0], middle[2]], [middle[0], triangle[1], middle[1]],
-      [middle[2], middle[1], triangle[2]], [middle[0], middle[1], middle[2]]]
-      .flatMap((part) => clipRoofHeight(part, signed, depth + 1));
-  }
-  const root = (a, b, sa) => {
-    let lo = 0, hi = 1;
-    for (let i = 0; i < 18; i++) {
-      const t = (lo + hi) / 2, value = signed(a.map((n, k) => n + (b[k] - n) * t));
-      if ((value >= 0) === (sa >= 0)) lo = t;
-      else hi = t;
+const between = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const apartFrom = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+const ROOT_STEPS = 10;
+const ROOT_CLOSE = 1e-7;
+
+/**
+ * Where a surface crosses an edge no longer than some 12 cm. A chord finds it in two or three tries, as the surface is
+ * almost straight there; halving takes over an end that would otherwise stay put.
+ */
+function surfaceRoot(signed) {
+  return (a, b, sa) => {
+    let lo = 0, hi = 1, fl = sa, fh = signed(b), t = 0.5;
+    for (let i = 0, kept = 0; i < ROOT_STEPS; i += 1) {
+      t = lo + (hi - lo) * (fl / (fl - fh));
+      if (!(t > lo && t < hi)) t = (lo + hi) / 2;
+      const value = signed(between(a, b, t));
+      if (Math.abs(value) < ROOT_CLOSE) break;
+      if ((value >= 0) === (sa >= 0)) {
+        lo = t; fl = value;
+        if (kept === 1) fh /= 2;
+        kept = 1;
+      } else {
+        hi = t; fh = value;
+        if (kept === -1) fl /= 2;
+        kept = -1;
+      }
     }
-    return (lo + hi) / 2;
+    return t;
   };
+}
+
+/** The parts of a triangle above a roof. `values` are its corners' heights over it, which the caller knows already. */
+function clipRoofHeight(triangle, signed, root, values, depth = 0) {
+  const [a, b, c] = triangle, pa = a.position, pb = b.position, pc = c.position;
+  const ab = between(pa, pb, 0.5), bc = between(pb, pc, 0.5), ca = between(pc, pa, 0.5);
+  const [fa, fb, fc] = values, fab = signed(ab), fbc = signed(bc), fca = signed(ca), middle = signed(between(ab, pc, 1 / 3));
+  if (fa >= 0 && fb >= 0 && fc >= 0 && fab >= 0 && fbc >= 0 && fca >= 0 && middle >= 0) return [triangle];
+  if (fa < 0 && fb < 0 && fc < 0 && fab < 0 && fbc < 0 && fca < 0 && middle < 0) return [];
+  if (depth < 5 && Math.max(apartFrom(pa, pb), apartFrom(pb, pc), apartFrom(pc, pa)) > 0.12) {
+    const u = interpolateShapeVertex(a, b, 0.5), v = interpolateShapeVertex(b, c, 0.5), w = interpolateShapeVertex(c, a, 0.5);
+    const next = depth + 1;
+    return [
+      ...clipRoofHeight([a, u, w], signed, root, [fa, fab, fca], next), ...clipRoofHeight([u, b, v], signed, root, [fab, fb, fbc], next),
+      ...clipRoofHeight([w, v, c], signed, root, [fca, fbc, fc], next), ...clipRoofHeight([u, v, w], signed, root, [fab, fbc, fca], next),
+    ];
+  }
   return triangles(clipShapePolygon(triangle, signed, true, root));
 }
 
@@ -48,15 +72,33 @@ export function createShapeRoofOcclusion(plan, { roofMargin = 0.001, roofs = tru
       minZ: Math.min(...bounds.map((v) => v[2])), maxZ: Math.max(...bounds.map((v) => v[2])) }];
   });
   /** Whether one plane of the prism has the whole piece on its outer side. */
-  const apart = (part, planes) => planes.some((plane) => part.every((v) => plane(v.position) >= 0));
+  function apart(part, planes) {
+    for (let k = 0; k < planes.length; k += 1) {
+      let i = 0;
+      while (i < part.length && planeSide(planes[k], part[i].position) >= 0) i += 1;
+      if (i === part.length) return true;
+    }
+    return false;
+  }
+  /** Whether a piece lies past one side of a neighbour's box, or under it. Most do, so this comes first and allocates nothing. */
+  function beside(part, n) {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < part.length; i += 1) {
+      const p = part[i].position;
+      if (p[0] < minX) minX = p[0];
+      if (p[0] > maxX) maxX = p[0];
+      if (p[2] < minZ) minZ = p[2];
+      if (p[2] > maxZ) maxZ = p[2];
+      if (p[1] > maxY) maxY = p[1];
+    }
+    return maxX < n.minX || minX > n.maxX || maxZ < n.minZ || minZ > n.maxZ || maxY <= n.primitive.elevation;
+  }
   function clip(triangle) {
     let pieces = [triangle];
     for (const n of neighbors) {
+      if (pieces.length === 1 && beside(pieces[0], n)) continue;
       pieces = pieces.flatMap((part) => {
-        if (part.every((v) => v.position[0] < n.minX) || part.every((v) => v.position[0] > n.maxX) ||
-          part.every((v) => v.position[2] < n.minZ) || part.every((v) => v.position[2] > n.maxZ) ||
-          part.every((v) => v.position[1] <= n.primitive.elevation) ||
-          (apart(part, n.planes) && apart(part, n.wallPlanes))) return [part];
+        if (beside(part, n) || (apart(part, n.planes) && apart(part, n.wallPlanes))) return [part];
         const under = clipShapePolygon(part, (v) => n.primitive.elevation - v[1]);
         const aboveBase = clipShapePolygon(part, (v) => v[1] - n.primitive.elevation);
         const walls = clipShapePolygon(aboveBase, (v) => n.wallTop - v[1] - 1e-8);
@@ -71,8 +113,8 @@ export function createShapeRoofOcclusion(plan, { roofMargin = 0.001, roofs = tru
         const kept = [under, ...body.outside, ...top.outside].flatMap(triangles);
         // Duplicate roof relief belongs to one owner; exterior projections remain visible.
         if (n.coplanar) return kept;
-        return kept.concat(triangles(top.inside).flatMap((t) =>
-          clipRoofHeight(t, (v) => v[1] - n.surface.heightAt(v[0], v[2]) - roofMargin)));
+        const over = (v) => v[1] - n.surface.heightAt(v[0], v[2]) - roofMargin, root = surfaceRoot(over);
+        return kept.concat(triangles(top.inside).flatMap((t) => clipRoofHeight(t, over, root, t.map((v) => over(v.position)))));
       });
       if (!pieces.length) break;
     }
@@ -80,8 +122,8 @@ export function createShapeRoofOcclusion(plan, { roofMargin = 0.001, roofs = tru
   }
   function hidden(points) {
     return neighbors.some((n) => points.every((p) => p[1] >= n.primitive.elevation &&
-      (p[1] < n.wallTop ? !n.roofOnly && n.wallPlanes.every((plane) => plane(p) <= 0) :
-        roofs && !n.roofReplaced && n.planes.every((plane) => plane(p) <= 0) && p[1] < n.surface.heightAt(p[0], p[2]) + roofMargin)));
+      (p[1] < n.wallTop ? !n.roofOnly && n.wallPlanes.every((plane) => planeSide(plane, p) <= 0) :
+        roofs && !n.roofReplaced && n.planes.every((plane) => planeSide(plane, p) <= 0) && p[1] < n.surface.heightAt(p[0], p[2]) + roofMargin)));
   }
   return { clip, hidden, active: neighbors.length > 0 };
 }
