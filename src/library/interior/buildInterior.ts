@@ -38,12 +38,12 @@ function useOf(recipe: HouseRecipe, room: RoomPlan): Furnishing {
 export function buildInterior(recipe: HouseRecipe, parts: readonly OpenPart[], bounds: HouseBounds, openings: readonly HouseOpening[]): FurnishedHouse {
   const walk = createHouseWalkMap({ parts: parts as never, bounds });
   const random = createRandom(mixSeed(recipe.seed, SEED_LANE)) as () => number;
-  const { rooms: plans, ways } = connectRooms(findRooms(parts, bounds, walk, openings), walk, bounds, random);
+  const { rooms: plans, ways, trodden } = connectRooms(findRooms(parts, bounds, walk, openings), walk, bounds, random);
   if (plans.length === 0) return { parts, light: null, interior: { rooms: [], ways: [], openings } };
   const builder = new RoomBuilder(random);
   const lit: LitRoom[] = [];
   const rooms = plans.map((plan) => {
-    const { lights, middle } = furnishRoom(builder, plan, walk, useOf(recipe, plan), random, ways, openings);
+    const { lights, middle } = furnishRoom(builder, plan, walk, useOf(recipe, plan), random, ways, openings, trodden);
     lit.push({ plan, lights });
     return { floor: plan.floor, ceiling: plan.ceiling, area: plan.area, middle, bounds: plan.bounds, openings: plan.openings, fire: lights[0]?.at ?? null };
   });

@@ -11,6 +11,7 @@ export default defineConfig({
   build: { target: 'es2022', chunkSizeWarningLimit: 1600 },
   test: {
     include: ['tests/**/*.test.{ts,js}'],
+    exclude: ['tests/every/**'],
     testTimeout: 90_000
   }
 });

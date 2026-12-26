@@ -1,0 +1,152 @@
+import type { App } from '../app/App';
+import { lookOf, startProject, withPreset, type Project, type SceneLook, type StageMode, type VillageLook } from '../app/Project';
+import { LAB, type TimeId } from '../config/labConfig';
+import { HOUSE_PRESETS } from '../library/presets';
+
+type Triple = readonly [number, number, number];
+
+/** What to picture: everything left out is as the Lab starts. */
+export interface Shot {
+  readonly mode?: StageMode;
+  readonly design?: string;
+  /** Laid over the design's recipe, such as `{ "seed": 9 }`. */
+  readonly recipe?: Record<string, unknown>;
+  readonly reshape?: Record<string, number>;
+  readonly village?: Partial<VillageLook>;
+  readonly time?: TimeId;
+  readonly scene?: Partial<SceneLook>;
+  /** From where to where. Left out, the whole scene is seen from `bearing` and `lift`, in degrees. `street` is an eye at this height where a walk begins. */
+  readonly camera?: { readonly from?: Triple; readonly to?: Triple; readonly bearing?: number; readonly lift?: number; readonly closer?: number; readonly street?: number };
+  /** Stands in a room and looks at its brightest window, or turned from it by `turn` degrees. */
+  readonly inside?: { readonly room?: number; readonly window?: number; readonly turn?: number; readonly back?: number };
+}
+
+export interface ShotReport {
+  readonly triangles: number;
+  readonly drawCalls: number;
+  /** Rooms of the house that was entered, with what they have. */
+  readonly rooms?: readonly { readonly floor: number; readonly area: number; readonly windows: number; readonly doors: number }[];
+}
+
+const LONGEST_WAIT = 90_000;
+const DEGREE = Math.PI / 180;
+
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function until(ready: () => boolean, what: string): Promise<void> {
+  const end = performance.now() + LONGEST_WAIT;
+  while (!ready()) {
+    if (performance.now() > end) throw new Error(`Waited too long for ${what}.`);
+    await pause(40);
+  }
+}
+
+function projectOf({ mode, design, recipe, reshape, village, time, scene }: Shot): Project {
+  if (design && !HOUSE_PRESETS.some(({ id }) => id === design)) throw new Error(`There is no design called ${design}.`);
+  if (time && !(time in LAB.times)) throw new Error(`There is no time called ${time}, only ${Object.keys(LAB.times).join(', ')}.`);
+  if (village?.people && !(village.people in LAB.peoples)) throw new Error(`There is no people called ${village.people}, only ${Object.keys(LAB.peoples).join(', ')}.`);
+  const start = startProject();
+  const project = design ? withPreset(start, design) : start;
+  return {
+    ...project,
+    mode: mode ?? 'house',
+    changes: { ...project.changes, ...recipe },
+    reshape: { ...project.reshape, ...reshape },
+    village: { ...project.village, ...village },
+    scene: { ...start.scene, ...(time ? lookOf(time) : {}), figure: false, ...scene }
+  };
+}
+
+/** Leaves nothing but the picture in the window. */
+function hidePanels(): void {
+  if (document.querySelector('#director')) return;
+  const style = document.createElement('style');
+  style.id = 'director';
+  style.textContent = '.viewport{position:fixed!important;inset:0!important;z-index:9999}.viewport>*:not(canvas){display:none!important}';
+  document.head.append(style);
+}
+
+async function goInside(app: App, { room = 0, window: pick = 0, turn = 0, back = 1.2 }: NonNullable<Shot['inside']>): Promise<ShotReport['rooms']> {
+  app.show('walk');
+  app.tools.walk?.approach();
+  await until(() => (app.tools.walk?.open.length ?? 0) > 0, 'a house to open. It may have no room to go into');
+  const { walk, stage } = app.tools;
+  const source = walk?.open[0]?.source;
+  if (!walk || !source) throw new Error('The house closed again.');
+  const { rooms } = source.interior;
+  const chosen = rooms[room];
+  if (!chosen) throw new Error(`This house has ${rooms.length} rooms.`);
+  const { from } = stage.sunlight;
+  const sunny = ([x, z]: readonly [number, number]): number => x * from.x + z * from.z;
+  const windows = chosen.openings.filter(({ kind }) => kind === 'window').sort((a, b) => sunny(b.normal) - sunny(a.normal));
+  const target = windows[pick] ?? chosen.openings[0];
+  const [mx, mz] = chosen.middle;
+  const yaw = (target ? Math.atan2(mx - target.centre[0], mz - target.centre[2]) : 0) + turn * DEGREE;
+  // The room's own frame turns with the house.
+  const [x, z] = [mx + Math.sin(yaw) * back, mz + Math.cos(yaw) * back];
+  const [cos, sin] = [Math.cos(source.yaw), Math.sin(source.yaw)];
+  walk.body.stand({ x: source.x + x * cos + z * sin, z: source.z - x * sin + z * cos, yaw: yaw + source.yaw }, Math.max(0, chosen.floor));
+  return rooms.map(({ floor, area, openings }) => ({
+    floor, area: Math.round(area), windows: openings.filter(({ kind }) => kind === 'window').length, doors: openings.filter(({ kind }) => kind !== 'window').length
+  }));
+}
+
+/** Sets the stage for a picture, and answers when nothing changes any more. */
+export async function direct(app: App, shot: Shot): Promise<ShotReport> {
+  hidePanels();
+  await until(() => app.tools.walk !== null || app.settled, 'the Lab');
+  const project = projectOf(shot);
+  app.show(project.mode);
+  app.tools.store.update(project);
+  await pause(300);
+  await until(() => app.settled, 'the scene to be built');
+  const { stage } = app.tools;
+  const { street, bearing = 36, lift = 14, closer = 1 } = shot.camera ?? {};
+  let { from, to } = shot.camera ?? {};
+  if (street !== undefined) {
+    const { x, z, yaw } = app.walkPlan().place;
+    from ??= [x, street, z];
+    to ??= [x - Math.sin(yaw) * 12, street + 0.9, z - Math.cos(yaw) * 12];
+  }
+  const rooms = shot.inside && await goInside(app, shot.inside);
+  if (!rooms) {
+    const whole = stage.viewOf(app.sceneBox(), bearing * DEGREE, lift * DEGREE);
+    const target = to ?? whole.target;
+    const position = from ?? (whole.position.map((value, k) => target[k as 0] + (value - whole.target[k as 0]) / closer) as unknown as Triple);
+    stage.rig.set({ position: [...position], target: [...target] } as never);
+    stage.look();
+  }
+  // Light, dust and doors settle in a room; elsewhere the last sharp frame is waited for.
+  await pause(rooms ? 2500 : 200);
+  if (!rooms) await until(() => app.settled, 'the picture');
+  const { triangles, drawCalls } = stage.renderer.info.render;
+  return { triangles, drawCalls, ...(rooms ? { rooms } : {}) };
+}
+
+export interface Timing {
+  readonly drawCalls: number;
+  readonly triangles: number;
+  /** Milliseconds a frame: to give the orders, and until the graphics card is done. */
+  readonly orders: number;
+  readonly frame: number;
+}
+
+/** Times the scene as it stands, without and with its shadows drawn anew. */
+export async function measure(app: App, frames: number): Promise<{ readonly still: Timing; readonly withShadows: Timing }> {
+  const { stage } = app.tools;
+  const run = async (shadows: boolean): Promise<Timing> => {
+    let orders = 0;
+    const start = performance.now();
+    for (let i = 0; i < frames; i += 1) {
+      const before = performance.now();
+      stage.drawNow(shadows);
+      orders += performance.now() - before;
+    }
+    await stage.finished();
+    const { drawCalls, triangles } = stage.renderer.info.render;
+    const each = (ms: number): number => Math.round((ms / frames) * 100) / 100;
+    return { drawCalls, triangles, orders: each(orders), frame: each(performance.now() - start) };
+  };
+  await run(true);
+  return { still: await run(false), withShadows: await run(true) };
+}

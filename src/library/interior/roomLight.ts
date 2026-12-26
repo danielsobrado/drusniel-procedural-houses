@@ -106,6 +106,8 @@ class RoomLightBaker {
     const [low, high] = Math.abs(ny) < 0.5 ? [Math.min(a[1], b[1], c[1]) + SEEN, Math.max(a[1], b[1], c[1]) - SEEN] : [y, y];
     return this.rooms.findIndex(({ plan }) => {
       const [x0, z0, x1, z1] = plan.bounds;
+      // The top of a footing that shows between the boards and a wall that leans out.
+      if (ny > 0.6 && Math.abs(y - plan.floor) < 0.12 && Math.min(x - x0, x1 - x, z - z0, z1 - z) > -0.42 && floorBefore(plan, x, z, 0, 0, [0.35, 0.6, 0.85])) return true;
       if (px < x0 - 0.15 || px > x1 + 0.15 || pz < z0 - 0.15 || pz > z1 + 0.15 || Math.max(y, high) < plan.floor - 0.08 || Math.min(y, low) > plan.ceiling + 0.06) return false;
       return plan.has(px, pz) || plan.has(x + nx * 0.28, z + nz * 0.28)
         // A wall behind a hearth, a barrel or in a corner has no free floor right before it.
@@ -114,7 +116,9 @@ class RoomLightBaker {
         || Math.abs(ny) > 0.6 && [-0.15, 0.15].some((d) => plan.has(px + d, pz) || plan.has(px, pz + d))
         // The last strip of floor, where a chest or the wall's own foot leaves no room to stand.
         || Math.abs(ny) > 0.6 && Math.min(px - x0, x1 - px, pz - z0, z1 - pz) > -0.22 && [0.3, 0.5, -0.3, -0.5].some((d) => plan.has(px + d, pz) || plan.has(px, pz + d))
-        || Math.min(px - x0, x1 - px, pz - z0, z1 - pz) > 0.25 && nearFloor(plan, px, pz);
+        || Math.min(px - x0, x1 - px, pz - z0, z1 - pz) > 0.25 && nearFloor(plan, px, pz)
+        // The side of a stone that sticks out into a corner.
+        || Math.min(x - x0, x1 - x, z - z0, z1 - z) > -0.2 && floorBefore(plan, x, z, nx, nz);
     });
   }
 
@@ -128,6 +132,15 @@ class RoomLightBaker {
     }
     return packed;
   }
+}
+
+/** Whether there is floor somewhere before a face, or beside it, but not behind it. */
+function floorBefore(plan: RoomPlan, x: number, z: number, nx: number, nz: number, far: readonly number[] = [0.35, 0.6]): boolean {
+  for (let turn = 0; turn < 8; turn += 1) {
+    const [dx, dz] = [Math.cos((turn * Math.PI) / 4), Math.sin((turn * Math.PI) / 4)];
+    if (dx * nx + dz * nz > -0.15 && far.some((away) => plan.has(x + dx * away, z + dz * away))) return true;
+  }
+  return false;
 }
 
 /** Furniture covers the floor it stands on, which is no longer free, but it stands in the room all the same. */

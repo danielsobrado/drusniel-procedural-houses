@@ -6,6 +6,24 @@ mouse and on a phone.
 
 **Live demo:** [danielsobrado.github.io/drusniel-procedural-houses](https://danielsobrado.github.io/drusniel-procedural-houses/)
 
+![A cathedral with the sun in its windows, an inn, a tavern by candlelight, and a street at dusk](docs/images/v0-2-showcase.jpg)
+
+The headings V0.2 and V0.1 mark stages of the Lab, newest first. Each picture was rendered from the code of that stage.
+
+## V0.2 step inside
+
+- **Every house can be walked,** outside and indoors: all 423 designs, in the village and among your own walls too. Rooms are furnished, and
+  stairs and ladders lead to those upstairs.
+- **Sunbeams indoors:** the sun falls through the windows in dusty beams and lies on the floor in the shape of the panes. At night there is
+  candlelight. *Sunbeams indoors* says how dusty the air is.
+- **Houses stand in the ground:** earth and moss climb the foot of the walls, the soil is shaded and trodden round them, and grass grows right up to the stone.
+- **Faster:** copies of a design are drawn together, so a village of 40 houses takes 79 draw calls instead of 287. Finished houses are kept between visits.
+- **Pictures on request:** an [MCP server](#improving-it-with-an-assistant) lets an assistant see what it changes.
+
+![A village street in the morning, and a tavern in its grass](docs/images/v0-2-ground.jpg)
+
+## V0.1 houses, villages and walls
+
 ![The Lab with a jettied tavern](docs/images/house.jpg)
 
 ## The Lab
@@ -23,7 +41,8 @@ npm run dev
   - *Carve* an arch, door, gate or window with a tap, or with a stroke across the wall.
   - *Raise* it by pulling: steep stretches climb in whole blocks.
   - *Edit* its points, bends and openings, or move it.
-- **Walk** through what you made.
+- **Walk** through what you made, in the street and indoors. Every house with a door can be entered, in the village and among your walls
+  too: rooms are furnished, stairs and ladders lead up, and the sun falls through the windows in beams.
 - Time of day, snow, rain, fog, moss, dirt and wear change at once, without rebuilding.
 - Projects are kept in the browser, and travel as a link or a file. Export GLB models, or recipes for the library.
 
@@ -47,7 +66,7 @@ const house = await createHouse(createHouseRecipe('house-tavern', { seed: 12 }))
 scene.add(house.object);
 ```
 
-Three levels of detail, geometry in workers, weather as uniforms, collision, and walls that rebuild only the stretch you
+Three levels of detail, geometry in workers and kept between visits, rooms to walk in, copies drawn together, weather as uniforms, collision, and walls that rebuild only the stretch you
 changed: see [using the library](docs/library.md) and [a complete example](examples/three-village/main.ts).
 
 ## Layout
@@ -57,6 +76,7 @@ changed: see [using the library](docs/library.md) and [a complete example](examp
 | `src/kernel` | The generators: masonry, roofs, timber, openings, walls, surfaces |
 | `src/library` | The typed library over them |
 | `src/app`, `src/engine`, `src/ui` | The Lab |
+| `tools/lab-mcp` | Pictures of the Lab for an assistant |
 | `config` | Presets, materials and every tunable number. `npm run generate:config` turns it into code |
 
 ## Working on it
@@ -66,8 +86,24 @@ npm run verify
 npm run pack:check
 ```
 
-`verify` runs the configuration check, all tests and both builds. `pack:check` installs the packed library in a separate project
+`verify` runs the configuration check, all tests and both builds. `npm run test:every` walks through every room of all 423 designs, which
+takes some minutes. `pack:check` installs the packed library in a separate project
 and uses it there.
+
+## Improving it with an assistant
+
+`tools/lab-mcp` is an MCP server that runs the Lab in a hidden Chrome and hands back pictures of it. `.mcp.json` registers it, so an
+assistant such as Claude Code offers it when opened in this folder. The Lab is loaded again whenever a source file has changed.
+
+| Tool | What it does |
+|---|---|
+| `lab_options` | Lists designs, times of day, peoples and grounds |
+| `lab_picture` | Pictures a house, village or wall from any side, from the street or from inside a room, and keeps it under a name |
+| `lab_sheet` | Puts kept pictures side by side for before and after, or into a collage such as the ones above |
+| `lab_measure` | Counts draw calls and triangles, and times a frame |
+
+The same from a shell: `npm run lab -- lab_picture '{"name": "tavern", "design": "house-tavern", "inside": {}}'`. Pictures go to
+`.pictures`, which git leaves out. Set `LAB_BROWSER` to `msedge` to use Edge.
 
 ## Where it comes from
 

@@ -1,0 +1,119 @@
+import { execFile } from 'node:child_process';
+import { readdir, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+/** What a picture depends on. */
+const SOURCES = ['src', 'config', 'index.html'];
+const GPU = ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])];
+const START_MS = 60_000;
+
+async function newest(path) {
+  const info = await stat(path);
+  if (!info.isDirectory()) return info.mtimeMs;
+  const times = await Promise.all((await readdir(path)).map((name) => newest(join(path, name))));
+  return Math.max(0, ...times);
+}
+
+/** The Lab in a browser without a window, on a server of its own. It is loaded again whenever a source file has changed. */
+export class Lab {
+  #server = null;
+  #browser = null;
+  #page = null;
+  #loaded = 0;
+  #errors = [];
+  #queue = Promise.resolve();
+
+  /** One at a time: there is one stage. */
+  #inTurn(work) {
+    const result = this.#queue.then(work);
+    this.#queue = result.catch(() => {});
+    return result;
+  }
+
+  async #start() {
+    // Nothing may write to stdout, which belongs to the protocol.
+    this.#server ??= await (await createServer({ root: ROOT, configFile: join(ROOT, 'vite.config.ts'), logLevel: 'silent', clearScreen: false, server: { host: '127.0.0.1', port: 0, hmr: false } })).listen();
+    if (!this.#browser?.isConnected()) {
+      this.#browser = await chromium.launch({ channel: process.env.LAB_BROWSER ?? 'chrome', headless: true, args: GPU });
+      this.#page = null;
+    }
+  }
+
+  async #open() {
+    await this.#start();
+    const changed = Math.max(...await Promise.all(SOURCES.map((name) => newest(join(ROOT, name)))));
+    if (this.#page && !this.#page.isClosed() && changed <= this.#loaded) return this.#page;
+    // Makes the configuration, and the version that finished houses are kept under.
+    await promisify(execFile)(process.execPath, [process.env.npm_execpath ?? join(process.execPath, '../node_modules/npm/bin/npm-cli.js'), 'run', '-s', 'generate:config'], { cwd: ROOT });
+    this.#loaded = Date.now();
+    await this.#page?.close();
+    this.#page = await this.#browser.newPage();
+    this.#page.on('pageerror', (error) => this.#errors.push(String(error)));
+    this.#page.on('console', (message) => message.type() === 'error' && this.#errors.push(message.text()));
+    const { port } = this.#server.httpServer.address();
+    const load = async () => {
+      await this.#page.goto(`http://127.0.0.1:${port}/`);
+      await this.#page.waitForFunction(() => window.houseLab, null, { timeout: START_MS });
+    };
+    // The first visit may be cut short while Vite prepares the dependencies.
+    await load().catch(load);
+    return this.#page;
+  }
+
+  /** @returns {Promise<{ image: Buffer, report: object, errors: string[] }>} */
+  picture(shot, { width, height }) {
+    return this.#inTurn(async () => {
+      this.#errors = [];
+      const page = await this.#open();
+      await page.setViewportSize({ width, height });
+      const report = await page.evaluate(async (wanted) => (await import('/src/dev/director.ts')).direct(window.houseLab, wanted), shot);
+      const image = await page.screenshot({ type: 'jpeg', quality: 90 });
+      return { image, report, errors: [...new Set(this.#errors)].slice(0, 5) };
+    });
+  }
+
+  measure(shot, frames) {
+    return this.#inTurn(async () => {
+      const page = await this.#open();
+      await page.setViewportSize({ width: 1600, height: 900 });
+      return page.evaluate(async ([wanted, count]) => {
+        const { direct, measure } = await import('/src/dev/director.ts');
+        await direct(window.houseLab, wanted);
+        return measure(window.houseLab, count);
+      }, [shot, frames]);
+    });
+  }
+
+  options() {
+    return this.#inTurn(async () => (await this.#open()).evaluate(async () => {
+      const [{ HOUSE_PRESETS }, { LAB }, { startProject }] = await Promise.all([import('/src/library/presets.ts'), import('/src/config/labConfig.ts'), import('/src/app/Project.ts')]);
+      const { scene, village, reshape } = startProject();
+      return {
+        designs: HOUSE_PRESETS.map(({ id }) => id), times: Object.keys(LAB.times), peoples: Object.keys(LAB.peoples), grounds: Object.keys(LAB.grounds),
+        startsAs: { scene, village, reshape }
+      };
+    }));
+  }
+
+  /** Any page, for putting pictures together. */
+  async draw(html, width) {
+    await this.#start();
+    const page = await this.#browser.newPage({ viewport: { width, height: 400 } });
+    try {
+      await page.setContent(html, { waitUntil: 'load' });
+      return await page.screenshot({ type: 'jpeg', quality: 88, fullPage: true });
+    } finally {
+      await page.close();
+    }
+  }
+
+  async close() {
+    await this.#browser?.close();
+    await this.#server?.close();
+  }
+}

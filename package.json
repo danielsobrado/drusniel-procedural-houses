@@ -1,6 +1,6 @@
 {
   "name": "@drusniel/procedural-house",
-  "version": "0.1.0-beta.1",
+  "version": "0.2.0-beta.1",
   "description": "Deterministic medieval houses, towers, gates and props, built in code for Three.js WebGPU.",
   "license": "MIT",
   "type": "module",
@@ -56,6 +56,8 @@
     "prepare": "npm run build:lib",
     "preview": "vite preview",
     "test": "npm run generate:config && vitest run",
+    "lab": "node tools/lab-mcp/try.mjs",
+    "test:every": "vitest run --config vitest.every.config.ts",
     "verify": "npm run check:config && npm run test && npm run build:app && npm run build:lib",
     "pack:check": "npm run build:lib && node scripts/verify-packed-package.mjs",
     "predeploy": "npm run build:app",
@@ -64,16 +66,18 @@
   "peerDependencies": {
     "three": ">=0.185.0 <1"
   },
-  "dependencies": {},
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@types/three": "0.185.4",
     "gh-pages": "^6.3.0",
     "js-yaml": "4.3.2",
+    "playwright-core": "^1.66.1",
     "polygon-clipping": "0.15.7",
     "straight-skeleton": "1.1.0",
     "three": "0.187.0",
     "typescript": "7.0.2",
     "vite": "8.2.1",
-    "vitest": "4.1.11"
+    "vitest": "4.1.11",
+    "zod": "^4.6.7"
   }
 }

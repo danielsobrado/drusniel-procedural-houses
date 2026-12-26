@@ -92,9 +92,14 @@ export class Walker {
   }
 
   public moveTo(place: { x: number; z: number; yaw: number }): void {
+    this.stand(place, 0);
+  }
+
+  /** The same on a floor over the ground. */
+  public stand(place: { x: number; z: number; yaw: number }, foot: number): void {
     Object.assign(this.place, place);
-    this.foot = this.carried = 0;
-    this.ground.visit(place.x, place.z, 0);
+    this.foot = this.carried = foot;
+    this.ground.visit(place.x, place.z, foot);
     this.aim();
   }
 

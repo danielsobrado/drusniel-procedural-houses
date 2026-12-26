@@ -68,7 +68,7 @@ function covers(frame: Frame, x0: number, x1: number, z0: number, z1: number, te
 }
 
 /** Lays the floor if there is none, hangs beams under the ceiling and puts in what somebody living there would have. */
-export function furnishRoom(b: RoomBuilder, room: RoomPlan, walk: HouseWalkMap, use: Furnishing, random: () => number, ways: readonly HouseWay[] = [], doors: readonly HouseOpening[] = []): FurnishedRoom {
+export function furnishRoom(b: RoomBuilder, room: RoomPlan, walk: HouseWalkMap, use: Furnishing, random: () => number, ways: readonly HouseWay[] = [], doors: readonly HouseOpening[] = [], trodden: readonly (readonly [number, number, number])[] = []): FurnishedRoom {
   const door = room.openings.find(({ kind }) => kind !== 'window');
   const yaw = door ? Math.atan2(door.normal[0], door.normal[1]) : 0;
   const middle = room.middle;
@@ -88,6 +88,8 @@ export function furnishRoom(b: RoomBuilder, room: RoomPlan, walk: HouseWalkMap, 
     const [x, z] = insideOf(opening);
     for (let t = 0; t <= 1; t += 0.05) taken.takeCircle(x + (middle[0] - x) * t, z + (middle[1] - z) * t, 0.42);
   }
+  // Where that is not straight, the way that was found.
+  for (const [x, foot, z] of trodden) if (Math.abs(foot - room.floor) < 0.4) taken.takeCircle(x, z, 0.42);
   // A door of the next room opens into this one.
   for (const door of doors) {
     if (door.kind === 'window' || Math.abs(door.centre[1] - room.floor) > 1) continue;

@@ -11,6 +11,10 @@ import { createScaleFigure } from './ScaleFigure';
 import { Sky } from './Sky';
 import type { StageStats, ViewInsets } from './view';
 
+interface GPUDeviceLike {
+  readonly queue: { onSubmittedWorkDone(): Promise<void> };
+}
+
 const FIELD_OF_VIEW = 40;
 /** Frames drawn after the last change, for textures and pipelines that arrive late. */
 /** Trodden earth: what splashes on a wall, whatever grows round it. */
@@ -194,6 +198,19 @@ export class LabStage {
         target[2] + Math.cos(bearing) * Math.cos(lift) * distance
       ]
     };
+  }
+
+  /** One frame drawn now, for measuring. */
+  public drawNow(shadows: boolean): void {
+    for (const prepare of this.beforeDrawing) prepare(this.camera);
+    this.sun.shadow.needsUpdate = shadows;
+    this.renderer.info.reset();
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Resolves when the graphics card has done everything it was told to. Without WebGPU there is no telling, and it resolves at once. */
+  public async finished(): Promise<void> {
+    await (this.renderer.backend as unknown as { device?: GPUDeviceLike }).device?.queue.onSubmittedWorkDone();
   }
 
   /** One frame drawn now, as a picture. */

@@ -133,6 +133,18 @@ export class App {
     return { stage: this.stage, house: this.house, walls: this.walls, store: this.store, walk: this.walker, pick: (id) => this.pickPreset(id) };
   }
 
+  /** Turns to a mode, as the buttons at the top do. */
+  public show(mode: ShownMode): void {
+    this.setMode(mode);
+  }
+
+  /** What stands on the stage. */
+  public sceneBox(): THREE.Box3 {
+    const { mode } = this.store.project;
+    if (mode === 'village') return this.village.box();
+    return mode === 'walls' ? this.walls.box(this.houseAmongWalls()) : boxOf(this.house.mesh as HouseMesh);
+  }
+
   private get shown(): ShownMode {
     return this.walker ? 'walk' : this.store.project.mode;
   }
@@ -449,7 +461,7 @@ export class App {
   }
 
   /** Where a walk starts, what opens to it and what only stands in its way. */
-  private walkPlan(): WalkPlan {
+  public walkPlan(): WalkPlan {
     const { mode } = this.store.project;
     const { mesh } = this.house;
     if (mode === 'village') return { place: this.village.entrance(), houses: this.village.visitables(), others: [], atDoor: false };

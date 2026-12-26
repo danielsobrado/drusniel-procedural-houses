@@ -70,6 +70,12 @@ export class OpenHouses {
     this.openNext();
   }
 
+  /** Where the nearest house stands that may have an inside. */
+  public nearest(x: number, z: number): { x: number; z: number } | null {
+    const [house] = this.houses.filter((one) => !this.plain.has(one)).sort((a, b) => Math.hypot(a.shut.x - x, a.shut.z - z) - Math.hypot(b.shut.x - x, b.shut.z - z));
+    return house ? { x: house.shut.x, z: house.shut.z } : null;
+  }
+
   public dispose(): void {
     this.stop.abort();
     for (const house of [...this.open.keys()]) this.shut(house);

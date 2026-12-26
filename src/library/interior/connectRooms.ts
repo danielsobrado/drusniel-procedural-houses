@@ -22,6 +22,8 @@ export interface ConnectedRooms {
   /** The rooms somebody can get into, all of them. */
   readonly rooms: readonly RoomPlan[];
   readonly ways: readonly HouseWay[];
+  /** Places somebody goes through to get into the rooms, as x, foot and z: nothing may be put there. */
+  readonly trodden: readonly (readonly [number, number, number])[];
 }
 
 const doorsOf = (room: RoomPlan): HouseRoomOpening[] => room.openings.filter(({ kind, height }) => kind !== 'window' && height > 1.2);
@@ -60,6 +62,17 @@ function stands(walk: HouseWalkMap, x: number, z: number, foot: number): boolean
   return Math.hypot(kx - x, kz - z) < 0.02;
 }
 
+/** How far a landing before a door goes on at the height of the floor, in metres from the door; 0 without one. */
+function landingBefore({ centre, normal, depth }: HouseRoomOpening, floor: number, walk: HouseWalkMap): number {
+  let end = 0;
+  for (let out = 0; out < FARTHEST; out += 0.12) {
+    const level = walk.floorUnder(centre[0] + normal[0] * out, centre[2] + normal[1] * out, floor + 0.3) ?? 0;
+    if (Math.abs(level - floor) > 0.12) break;
+    end = out;
+  }
+  return end > depth / 2 + 0.5 && floor > HOUSE_STEP ? end - 0.12 : 0;
+}
+
 /** A clear way through a door, down to the nearest place somebody can stand on. */
 function throughDoor(room: RoomPlan, walk: HouseWalkMap, reach: Reach, most: number): HouseWay | null {
   let best: HouseWay | null = null;
@@ -68,14 +81,17 @@ function throughDoor(room: RoomPlan, walk: HouseWalkMap, reach: Reach, most: num
     // Past whatever stands right behind the door.
     const inside = [0.7, 0.9, 1.2, 1.6, 0.5].map((by) => insideOf(door, by)).find(([x, z]) => room.has(x, z) && stands(walk, x, z, room.floor));
     if (!inside) continue;
-    const [x, z] = inside;
+    const landing = landingBefore(door, room.floor, walk);
+    const [x, z] = landing > 0 ? [door.centre[0] + door.normal[0] * landing, door.centre[2] + door.normal[1] * landing] : inside;
     // This one is open already, and what lies behind it is not the whole room.
     if (reach.at(x, z).some((foot) => Math.abs(foot - room.floor) < 0.35)) continue;
     for (const aside of ASIDE) {
-      for (let out = door.depth / 2 + 0.35; out < FARTHEST; out += 0.12) {
+      for (let out = Math.max(door.depth / 2, landing) + 0.35; out < FARTHEST; out += 0.12) {
         const px = door.centre[0] + door.normal[0] * out - door.normal[1] * aside;
         const pz = door.centre[2] + door.normal[1] * out + door.normal[0] * aside;
-        const foot = reach.at(px, pz).filter((level) => Math.abs(room.floor - level) <= Math.min(most, Math.max(0.5, (out + 0.6) * STEEPEST_STEPS))).sort((m, n) => n - m)[0];
+        const foot = reach.at(px, pz).filter((level) => Math.abs(room.floor - level) <= Math.min(most, Math.max(0.5, (landing > 0 ? out - landing : out + 0.6) * STEEPEST_STEPS))
+          // Not from under a landing or a stair.
+          && (walk.floorUnder(px, pz, room.floor + 0.3) ?? 0) < level + 0.3).sort((m, n) => n - m)[0];
         if (foot === undefined) continue;
         // Straight on is worth a detour of half a metre.
         const long = out + Math.abs(aside) * 1.5;
@@ -143,13 +159,15 @@ function withBoards(walk: HouseWalkMap, rooms: readonly RoomPlan[]): HouseWalkMa
 /** Finds which rooms cannot be entered on foot, and makes a way into each: a freed doorway, steps before it, or a ladder. */
 export function connectRooms(plans: readonly RoomPlan[], bare: HouseWalkMap, bounds: HouseBounds, random: () => number): ConnectedRooms {
   const walk = withBoards(bare, plans);
-  if (plans.every((room) => straightIn(room, walk, bounds))) return { rooms: plans, ways: [] };
+  if (plans.every((room) => straightIn(room, walk, bounds))) return { rooms: plans, ways: [], trodden: [] };
   const ways: HouseWay[] = [];
   const given = new Set<RoomPlan>();
   for (;;) {
     const reach = new Reach(withHouseWays(walk, ways), bounds, plans);
     const lost = plans.filter((room) => !reach.has(room));
     const inside = plans.filter((room) => reach.has(room));
+    const trodden = inside.flatMap((room) => reach.wayInto(room));
+    if (lost.length === 0) return { rooms: inside, ways, trodden };
     let found: HouseWay | null = null;
     for (const room of lost) {
       if (given.has(room)) continue;
@@ -168,7 +186,7 @@ export function connectRooms(plans: readonly RoomPlan[], bare: HouseWalkMap, bou
         if (found) break;
       }
     }
-    if (!found) return { rooms: inside, ways };
+    if (!found) return { rooms: inside, ways, trodden };
     ways.push(found);
   }
 }

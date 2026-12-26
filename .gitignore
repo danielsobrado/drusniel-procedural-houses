@@ -7,3 +7,6 @@ package-dist/
 
 *.log
 .history/
+
+# Pictures taken by tools/lab-mcp
+.pictures/

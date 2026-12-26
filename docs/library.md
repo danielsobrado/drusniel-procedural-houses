@@ -47,8 +47,33 @@ Without a `builder` the house is built on the calling thread, which takes from a
 seconds for a large inn. [`examples/three-village`](../examples/three-village/main.ts) is a complete scene: run
 `npm run build:lib` in the repository, then `npm install` and `npm run dev` there.
 
-A house stands on y = 0 with its front to +Z, in metres. To set a design down many times, build it once and
-`object.clone()` it: copies share geometry and materials, which stay with the first `HouseObject`.
+A house stands on y = 0 with its front to +Z, in metres. To set a design down many times, see [many copies](#many-copies).
+
+## Many copies
+
+```ts
+import { createFootprint } from '@drusniel/procedural-house';
+import { createGroundContact, createHouseCrowd, HOUSE_SHADOW_LAYER } from '@drusniel/procedural-house/three';
+
+const contact = createGroundContact(createFootprint(house.meshes[0]));
+const crowd = createHouseCrowd(house, [{ x: 0, z: 0, yaw: 0 }, { x: 18, z: 4, yaw: 1.2 }], { contact });
+scene.add(crowd.object);
+sun.shadow.camera.layers.enable(HOUSE_SHADOW_LAYER);
+
+crowd.update(camera); // before every frame
+```
+
+Each part of a design is one draw call, however many copies stand there. Every copy has its own level of detail, copies out of
+sight are left out, and shadows come from the `middle` level. In the Lab's village of 40 houses this took 79 draw calls instead of
+287, and a third of the time to give the orders for a frame. `crowd.show(index, false)` hides a copy while something else stands
+in its place, such as the same house opened up for a visitor.
+
+## On the ground
+
+`createFootprint(mesh)` finds what a house or wall really covers: not its eaves, but its porch and its stairs. `at(x, z)` says how far
+a place is from the foot, which keeps grass out of the stones and lets it grow right up to them. `createGroundContact(footprint)` is a
+flat piece with the shade and the splashed earth round the foot; add `contact.mesh` to the house, or give it to a crowd. The walls take
+on the ground's colour as well: set `HOUSE_WEATHER.soilColor.value`, and `HOUSE_WEATHER.set({ soil: 0 })` to have none of it.
 
 ## createHouse options
 
@@ -116,7 +141,7 @@ HOUSE_WEATHER.set({ dusk: 1, snow: 0.6 });
 ```
 
 `dusk` lights the windows and lamps; `snow` and `wet` lie on what faces up; `moss`, `grime` and `wear`
-multiply what the recipe's `weathering` gives. These are uniforms: nothing is rebuilt or recompiled.
+multiply what the recipe's `weathering` gives, and `soil` the earth and moss at the foot of the walls. These are uniforms: nothing is rebuilt or recompiled.
 
 ## Collision
 
@@ -129,6 +154,33 @@ const [x, z] = pushOutOfWalls(walls, wantedX, wantedZ, 0.34);    // in the house
 ```
 
 Give both the `middle` level (`house.meshes`): near detail only slows them down.
+
+## Going inside
+
+```ts
+const [mesh] = await builder.build(recipe, { interior: true });
+const house = createHouseObject(recipe, [mesh]);
+const walk = createHouseWalkMap(mesh);                       // from ./collision
+const [x, z] = walk.keepOut(wantedX, wantedZ, foot, 0.27);   // walls, at the height of the body
+```
+
+With `interior: true` the doors stand open, floors, ceilings, stairs and furniture are added, and every room of every design can be
+walked to. `mesh.interior.rooms` lists them with their doors and windows. It costs about half as many triangles again, so build
+it for the houses near a visitor and leave the others shut, as the Lab does.
+
+Daylight and firelight in the rooms are baked into the vertices. The sun's beams are worked out in the shader from the windows of one
+house, without shadow maps or extra passes: `createSunShafts()` holds them, or `HOUSE_SUN_SHAFTS` if you make none.
+`createDustMotes()` adds the dust that glints in them. [`IndoorLight.ts`](../src/engine/IndoorLight.ts) shows how the Lab aims them
+and opens the eyes of the camera in a dark room.
+
+## Keeping built houses
+
+```ts
+const builder = createHouseBuilder({ createWorker, workers: 3, memory: 200, store: { name: 'my-game-houses' } });
+```
+
+`memory` keeps that many megabytes of finished houses at hand. `store` keeps them in the browser between visits, up to 160 MB unless
+you give `megabytes`, and drops what was used longest ago. Both are off by default. A new version of the generators never shows old meshes.
 
 ## Walls
 

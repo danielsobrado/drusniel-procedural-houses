@@ -65,6 +65,12 @@ export class Walk {
     return this.houses.entries;
   }
 
+  /** Goes to the nearest house, so that it opens. */
+  public approach(): void {
+    const place = this.houses.nearest(this.last.x, this.last.z);
+    if (place) this.walker.moveTo({ ...place, yaw: 0 });
+  }
+
   public get body(): Walker {
     return this.walker;
   }

@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "house-lab": { "command": "node", "args": ["tools/lab-mcp/server.mjs"] }
+  }
+}
