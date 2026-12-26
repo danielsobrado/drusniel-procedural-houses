@@ -15,6 +15,8 @@ const WAY_IN = 0.85;
 
 /** The free floor of one room, as a grid of cells. */
 export class RoomPlan {
+  private spot: readonly [number, number] | null = null;
+
   public constructor(
     public readonly floor: number,
     public readonly ceiling: number,
@@ -31,6 +33,11 @@ export class RoomPlan {
     const column = Math.floor((x - this.x0) / ROOM_CELL);
     const row = Math.floor((z - this.z0) / ROOM_CELL);
     return column >= 0 && row >= 0 && column < this.columns && row < this.rows && this.cells[row * this.columns + column] === 1;
+  }
+
+  /** The place with the most room round it. Whoever got there got in. */
+  public get middle(): readonly [number, number] {
+    return (this.spot ??= middleOf(this));
   }
 
   public get area(): number {
@@ -64,6 +71,26 @@ export class RoomPlan {
   }
 }
 
+/** The free cell farthest from any wall, roughly. */
+function middleOf(room: RoomPlan): [number, number] {
+  const [x0, z0, x1, z1] = room.bounds;
+  let best: [number, number] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  let most = -Infinity;
+  for (let x = x0 + 0.2; x < x1; x += 0.25) {
+    for (let z = z0 + 0.2; z < z1; z += 0.25) {
+      if (!room.has(x, z)) continue;
+      let clear = 0.2;
+      while (clear < 3 && [0, 1, 2, 3, 4, 5, 6, 7].every((k) => room.has(x + Math.cos(k * 0.7854) * clear, z + Math.sin(k * 0.7854) * clear))) clear += 0.2;
+      const score = clear - Math.hypot(x - (x0 + x1) / 2, z - (z0 + z1) / 2) * 0.05;
+      if (score > most) {
+        most = score;
+        best = [x, z];
+      }
+    }
+  }
+  return best;
+}
+
 /** The spot just inside an opening. */
 export function insideOf({ centre, normal, depth }: HouseOpening, by = 0.35): [number, number] {
   const back = depth / 2 + by;
@@ -93,7 +120,7 @@ function wallsOver(parts: readonly OpenPart[], openings: readonly HouseOpening[]
   // An open door parts two rooms, or a room from the street.
   for (const { centre, normal, width, height } of openings) {
     if (centre[1] > floor + 1.45 || centre[1] + height < floor + 0.5) continue;
-    const half = width / 2 + 0.12;
+    const half = width / 2 + 0.3;
     line(centre[0] - normal[1] * half, centre[2] + normal[0] * half, centre[0] + normal[1] * half, centre[2] - normal[0] * half);
   }
   return cells;

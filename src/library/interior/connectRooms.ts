@@ -6,11 +6,15 @@ import { withHouseWays } from './houseWays';
 import { Reach } from './reach';
 import { insideOf, type RoomPlan } from './RoomPlan';
 
+/** Wider than a body, so that a way in which is only just wide enough gets looked at. */
+const ROOMY = 0.34;
 const BODY = 0.27;
 /** Up to this rise a door gets steps before it; above, a room is reached by a ladder from below if there is one. */
 const STEPS_RISE = 1.9;
 const STEEPEST_STEPS = 1.15;
 const FARTHEST = 7;
+/** Metres to the side of a door that a way may begin, where something covers half of it. */
+const ASIDE = [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1];
 const LADDER = { width: 0.62, lean: 0.3, longest: 1.25, highest: 13, clear: 0.42 };
 const TRIES = 500;
 
@@ -25,38 +29,65 @@ const doorsOf = (room: RoomPlan): HouseRoomOpening[] => room.openings.filter(({ 
 /** Whether one walks straight in from level ground, which is quickly found out and true of most houses. */
 function straightIn(room: RoomPlan, walk: HouseWalkMap, bounds: HouseBounds): boolean {
   return doorsOf(room).some((door) => {
+    if (!room.has(...insideOf(door, 0.6))) return false;
     let foot = 0;
-    for (let out = FARTHEST; out >= -0.7; out -= 0.12) {
+    const free = (x: number, z: number): boolean => {
+      foot = Math.max(0, walk.floorUnder(x, z, foot + HOUSE_STEP) ?? 0);
+      const [kx, kz] = walk.keepOut(x, z, foot, ROOMY);
+      return Math.hypot(kx - x, kz - z) < 0.02;
+    };
+    const outside = (out: number): boolean => {
+      const [x, z] = [door.centre[0] + door.normal[0] * out, door.centre[2] + door.normal[1] * out];
+      return x < bounds.min[0] - 0.5 || z < bounds.min[2] - 0.5 || x > bounds.max[0] + 0.5 || z > bounds.max[2] + 0.5;
+    };
+    // From the street, not from a yard that may be closed.
+    let start = 0;
+    while (!outside(start)) start += 0.5;
+    for (let out = start; out >= -0.7; out -= 0.12) {
       const x = door.centre[0] + door.normal[0] * out;
       const z = door.centre[2] + door.normal[1] * out;
-      if (x < bounds.min[0] - 1 || z < bounds.min[2] - 1 || x > bounds.max[0] + 1 || z > bounds.max[2] + 1) continue;
-      foot = Math.max(0, walk.floorUnder(x, z, foot + HOUSE_STEP) ?? 0);
-      const [kx, kz] = walk.keepOut(x, z, foot, BODY);
-      if (Math.hypot(kx - x, kz - z) > 0.05) return false;
+      if (!free(x, z)) return false;
     }
+    // A room may have a yard or a porch to it, so go on to its middle.
+    const [x0, z0] = insideOf(door, 0.6);
+    for (let t = 0; t < 1; t += 0.05) if (!free(x0 + (room.middle[0] - x0) * t, z0 + (room.middle[1] - z0) * t)) return false;
     return Math.abs(foot - room.floor) < 0.35;
   });
 }
 
+function stands(walk: HouseWalkMap, x: number, z: number, foot: number): boolean {
+  const [kx, kz] = walk.keepOut(x, z, foot, BODY);
+  return Math.hypot(kx - x, kz - z) < 0.02;
+}
+
 /** A clear way through a door, down to the nearest place somebody can stand on. */
-function throughDoor(room: RoomPlan, reach: Reach, most: number): HouseWay | null {
+function throughDoor(room: RoomPlan, walk: HouseWalkMap, reach: Reach, most: number): HouseWay | null {
   let best: HouseWay | null = null;
   let shortest = Infinity;
   for (const door of doorsOf(room)) {
-    const [x, z] = insideOf(door, 0.7);
-    if (!room.has(x, z)) continue;
-    for (let out = door.depth / 2 + 0.35; out < FARTHEST; out += 0.12) {
-      const [px, pz] = [door.centre[0] + door.normal[0] * out, door.centre[2] + door.normal[1] * out];
-      const foot = reach.at(px, pz).filter((level) => Math.abs(room.floor - level) <= Math.min(most, Math.max(0.5, (out + 0.6) * STEEPEST_STEPS))).sort((a, b) => b - a)[0];
-      if (foot === undefined) continue;
-      if (out < shortest) {
-        shortest = out;
-        best = {
-          kind: Math.abs(room.floor - foot) > 0.62 ? 'steps' : 'door', from: [px, foot, pz], to: [x, room.floor, z],
-          width: Math.max(0.5, Math.min(1.4, door.width - 0.35))
-        };
+    // Past whatever stands right behind the door.
+    const inside = [0.7, 0.9, 1.2, 1.6, 0.5].map((by) => insideOf(door, by)).find(([x, z]) => room.has(x, z) && stands(walk, x, z, room.floor));
+    if (!inside) continue;
+    const [x, z] = inside;
+    // This one is open already, and what lies behind it is not the whole room.
+    if (reach.at(x, z).some((foot) => Math.abs(foot - room.floor) < 0.35)) continue;
+    for (const aside of ASIDE) {
+      for (let out = door.depth / 2 + 0.35; out < FARTHEST; out += 0.12) {
+        const px = door.centre[0] + door.normal[0] * out - door.normal[1] * aside;
+        const pz = door.centre[2] + door.normal[1] * out + door.normal[0] * aside;
+        const foot = reach.at(px, pz).filter((level) => Math.abs(room.floor - level) <= Math.min(most, Math.max(0.5, (out + 0.6) * STEEPEST_STEPS))).sort((m, n) => n - m)[0];
+        if (foot === undefined) continue;
+        // Straight on is worth a detour of half a metre.
+        const long = out + Math.abs(aside) * 1.5;
+        if (long < shortest) {
+          shortest = long;
+          best = {
+            kind: Math.abs(room.floor - foot) > 0.62 ? 'steps' : 'door', from: [px, foot, pz], to: [x, room.floor, z],
+            width: Math.max(0.5, Math.min(1.4, door.width - 0.35))
+          };
+        }
+        break;
       }
-      break;
     }
   }
   return best;
@@ -97,8 +128,21 @@ function ladderTo(room: RoomPlan, others: readonly RoomPlan[], random: () => num
   return best;
 }
 
+/** The house as it will be once rooms without a floor have one. */
+function withBoards(walk: HouseWalkMap, rooms: readonly RoomPlan[]): HouseWalkMap {
+  return {
+    ...walk,
+    floorUnder(x, z, top) {
+      const built = walk.floorUnder(x, z, top);
+      const boards = Math.max(...rooms.map((room) => (room.floor <= top && room.has(x, z) ? room.floor : -Infinity)));
+      return boards > (built ?? -Infinity) ? boards : built;
+    }
+  };
+}
+
 /** Finds which rooms cannot be entered on foot, and makes a way into each: a freed doorway, steps before it, or a ladder. */
-export function connectRooms(plans: readonly RoomPlan[], walk: HouseWalkMap, bounds: HouseBounds, random: () => number): ConnectedRooms {
+export function connectRooms(plans: readonly RoomPlan[], bare: HouseWalkMap, bounds: HouseBounds, random: () => number): ConnectedRooms {
+  const walk = withBoards(bare, plans);
   if (plans.every((room) => straightIn(room, walk, bounds))) return { rooms: plans, ways: [] };
   const ways: HouseWay[] = [];
   const given = new Set<RoomPlan>();
@@ -109,7 +153,7 @@ export function connectRooms(plans: readonly RoomPlan[], walk: HouseWalkMap, bou
     let found: HouseWay | null = null;
     for (const room of lost) {
       if (given.has(room)) continue;
-      found = throughDoor(room, reach, STEPS_RISE) ?? ladderTo(room, inside, random);
+      found = throughDoor(room, walk, reach, STEPS_RISE) ?? ladderTo(room, inside, random);
       if (found) {
         given.add(room);
         break;
@@ -120,7 +164,7 @@ export function connectRooms(plans: readonly RoomPlan[], walk: HouseWalkMap, bou
       for (const room of lost) {
         if (given.has(room)) continue;
         given.add(room);
-        found = throughDoor(room, reach, FARTHEST);
+        found = throughDoor(room, walk, reach, FARTHEST);
         if (found) break;
       }
     }

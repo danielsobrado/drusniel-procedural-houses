@@ -43,7 +43,7 @@ export function buildInterior(recipe: HouseRecipe, parts: readonly OpenPart[], b
   const builder = new RoomBuilder(random);
   const lit: LitRoom[] = [];
   const rooms = plans.map((plan) => {
-    const { lights, middle } = furnishRoom(builder, plan, walk, useOf(recipe, plan), random, ways);
+    const { lights, middle } = furnishRoom(builder, plan, walk, useOf(recipe, plan), random, ways, openings);
     lit.push({ plan, lights });
     return { floor: plan.floor, ceiling: plan.ceiling, area: plan.area, middle, bounds: plan.bounds, openings: plan.openings, fire: lights[0]?.at ?? null };
   });

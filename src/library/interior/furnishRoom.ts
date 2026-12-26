@@ -1,7 +1,7 @@
 import type { HouseWalkMap } from '../walkMap';
 import { FURNISHINGS, drawRug, type Furniture, type Furnishing } from './furniture';
 import type { Frame, RoomBuilder, Tone } from './RoomBuilder';
-import type { HouseWay } from './HouseInterior';
+import type { HouseOpening, HouseWay } from './HouseInterior';
 import { ROOM_CELL, insideOf, type RoomPlan } from './RoomPlan';
 
 const TRIES = 240;
@@ -65,11 +65,11 @@ function covers(frame: Frame, x0: number, x1: number, z0: number, z1: number, te
 }
 
 /** Lays the floor if there is none, hangs beams under the ceiling and puts in what somebody living there would have. */
-export function furnishRoom(b: RoomBuilder, room: RoomPlan, walk: HouseWalkMap, use: Furnishing, random: () => number, ways: readonly HouseWay[] = []): FurnishedRoom {
+export function furnishRoom(b: RoomBuilder, room: RoomPlan, walk: HouseWalkMap, use: Furnishing, random: () => number, ways: readonly HouseWay[] = [], doors: readonly HouseOpening[] = []): FurnishedRoom {
   const door = room.openings.find(({ kind }) => kind !== 'window');
   const yaw = door ? Math.atan2(door.normal[0], door.normal[1]) : 0;
-  const middle = middleOf(room);
-  if ((walk.floorUnder(middle[0], middle[1], room.floor + 0.3) ?? -1) < room.floor - 0.05 || room.floor <= 0) layBoards(b, room, yaw, random);
+  const middle = room.middle;
+  if (room.floor <= 0 || lacksFloor(room, walk)) layBoards(b, room, yaw, random);
   if (room.ceiling - room.floor < 4.5) hangBeams(b, room, yaw);
 
   const taken = new Taken(room);
@@ -81,6 +81,15 @@ export function furnishRoom(b: RoomBuilder, room: RoomPlan, walk: HouseWalkMap, 
   for (const opening of room.openings) {
     if (opening.kind === 'window') continue;
     const [x, z] = insideOf(opening);
+    for (let t = 0; t <= 1; t += 0.05) taken.takeCircle(x + (middle[0] - x) * t, z + (middle[1] - z) * t, 0.42);
+  }
+  // A door of the next room opens into this one.
+  for (const door of doors) {
+    if (door.kind === 'window' || Math.abs(door.centre[1] - room.floor) > 1) continue;
+    const before = [0.35, 0.7, 1.05, 1.4].map((by) => insideOf(door, -door.depth - by)).find((spot) => room.has(...spot));
+    if (!before) continue;
+    const [x, z] = before;
+    taken.takeCircle(x, z, DOOR_CLEAR);
     for (let t = 0; t <= 1; t += 0.05) taken.takeCircle(x + (middle[0] - x) * t, z + (middle[1] - z) * t, 0.42);
   }
   for (const { kind, from, to } of ways) {
@@ -116,24 +125,13 @@ export function furnishRoom(b: RoomBuilder, room: RoomPlan, walk: HouseWalkMap, 
   return { lights, middle };
 }
 
-/** The free cell farthest from any wall, roughly. */
-function middleOf(room: RoomPlan): [number, number] {
+/** Whether there is a hole in the floor anywhere. */
+function lacksFloor(room: RoomPlan, walk: HouseWalkMap): boolean {
   const [x0, z0, x1, z1] = room.bounds;
-  let best: [number, number] = [(x0 + x1) / 2, (z0 + z1) / 2];
-  let most = -Infinity;
-  for (let x = x0 + 0.2; x < x1; x += 0.25) {
-    for (let z = z0 + 0.2; z < z1; z += 0.25) {
-      if (!room.has(x, z)) continue;
-      let clear = 0.2;
-      while (clear < 3 && [0, 1, 2, 3, 4, 5, 6, 7].every((k) => room.has(x + Math.cos(k * 0.7854) * clear, z + Math.sin(k * 0.7854) * clear))) clear += 0.2;
-      const score = clear - Math.hypot(x - (x0 + x1) / 2, z - (z0 + z1) / 2) * 0.05;
-      if (score > most) {
-        most = score;
-        best = [x, z];
-      }
-    }
+  for (let x = x0 + 0.2; x < x1; x += 0.45) {
+    for (let z = z0 + 0.2; z < z1; z += 0.45) if (room.has(x, z) && (walk.floorUnder(x, z, room.floor + 0.3) ?? -1) < room.floor - 0.1) return true;
   }
-  return best;
+  return false;
 }
 
 function findSpot(room: RoomPlan, taken: Taken, piece: Furniture, yaw: number, random: () => number): Frame | null {

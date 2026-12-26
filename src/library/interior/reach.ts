@@ -9,8 +9,8 @@ const MARGIN = 1.2;
 /** Heights that are remembered over one spot: a cellar, a floor, a loft and a roof. */
 const LAYERS = 4;
 const SAME = 0.2;
-/** Cells of a room that must be walked on before it counts as entered. */
-const ENTERED = 24;
+/** Metres from a room's middle within which it counts as entered. */
+const AT_MIDDLE = 0.4;
 
 /** Everywhere a body gets to on foot from the street. */
 export class Reach {
@@ -21,8 +21,8 @@ export class Reach {
   private readonly feet: Float32Array;
   private readonly entered: Set<RoomPlan> = new Set();
 
-  /** Stops as soon as every one of `rooms` was entered. */
-  public constructor(private readonly walk: HouseWalkMap, { min, max }: HouseBounds, rooms: readonly RoomPlan[], margin = MARGIN) {
+  /** Stops as soon as every one of `rooms` was entered; without them it goes everywhere. */
+  public constructor(private readonly walk: HouseWalkMap, { min, max }: HouseBounds, rooms?: readonly RoomPlan[], margin = MARGIN) {
     this.x0 = min[0] - margin;
     this.z0 = min[2] - margin;
     this.columns = Math.ceil((max[0] + margin - this.x0) / CELL);
@@ -44,9 +44,8 @@ export class Reach {
     return [...this.feet.subarray(first, first + LAYERS)].filter((foot) => foot >= 0);
   }
 
-  private spread(rooms: readonly RoomPlan[]): void {
+  private spread(rooms: readonly RoomPlan[] = []): void {
     const { columns, rows, feet, walk } = this;
-    const steps = rooms.map(() => 0);
     const queue: number[] = [];
     const enter = (cell: number, from: number): void => {
       const x = this.x0 + ((cell % columns) + 0.5) * CELL;
@@ -60,14 +59,10 @@ export class Reach {
       if (Math.hypot(kx - x, kz - z) > 0.05) return;
       feet[slot] = level;
       queue.push(slot);
-      rooms.forEach((room, index) => {
-        if (Math.abs(level - room.floor) > 0.35 || !room.has(x, z)) return;
-        steps[index] = (steps[index] as number) + 1;
-        if (steps[index] as number >= Math.min(ENTERED, (room.area / (CELL * CELL)) * 0.2)) this.entered.add(room);
-      });
+      for (const room of rooms) if (Math.abs(level - room.floor) < 0.35 && Math.hypot(x - room.middle[0], z - room.middle[1]) < AT_MIDDLE) this.entered.add(room);
     };
     enter(0, 0);
-    for (let next = 0; next < queue.length && this.entered.size < rooms.length; next += 1) {
+    for (let next = 0; next < queue.length && (rooms.length === 0 || this.entered.size < rooms.length); next += 1) {
       const slot = queue[next] as number;
       const cell = Math.floor(slot / LAYERS);
       const level = feet[slot] as number;
