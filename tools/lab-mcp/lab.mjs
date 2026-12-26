@@ -65,14 +65,26 @@ export class Lab {
     return this.#page;
   }
 
+  /** The code a picture was made with. */
+  async #commit() {
+    const git = async (...args) => (await promisify(execFile)('git', args, { cwd: ROOT })).stdout.trim();
+    try {
+      return `${await git('rev-parse', '--short', 'HEAD')}${await git('status', '--porcelain', '--', ...SOURCES) ? '+changes' : ''}`;
+    } catch {
+      return 'unknown';
+    }
+  }
+
   /** @returns {Promise<{ image: Buffer, report: object, errors: string[] }>} */
   picture(shot, { width, height }) {
     return this.#inTurn(async () => {
       this.#errors = [];
+      const known = this.#page;
       const page = await this.#open();
       await page.setViewportSize({ width, height });
       const report = await page.evaluate(async (wanted) => (await import('/src/dev/director.ts')).direct(window.houseLab, wanted), shot);
       const image = await page.screenshot({ type: 'jpeg', quality: 90 });
+      Object.assign(report.record, { commit: await this.#commit(), cache: page === known ? 'same page' : 'new page', window: [width, height] });
       return { image, report, errors: [...new Set(this.#errors)].slice(0, 5) };
     });
   }
@@ -83,8 +95,8 @@ export class Lab {
       await page.setViewportSize({ width: 1600, height: 900 });
       return page.evaluate(async ([wanted, count]) => {
         const { direct, measure } = await import('/src/dev/director.ts');
-        await direct(window.houseLab, wanted);
-        return measure(window.houseLab, count);
+        const { record } = await direct(window.houseLab, wanted);
+        return { ...await measure(window.houseLab, count), backend: record.backend, pixels: record.pixels, scale: record.scale };
       }, [shot, frames]);
     });
   }

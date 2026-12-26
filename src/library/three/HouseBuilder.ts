@@ -1,7 +1,7 @@
 import { generateHouseLevels } from '../generateHouse';
-import type { HouseLevel, HouseMesh } from '../HouseMesh';
+import { meshBytes, type HouseLevel, type HouseMesh } from '../HouseMesh';
 import type { HouseReply, HouseRequest } from '../houseMessages';
-import { houseKey, meshBytes, type HouseStoreOptions } from '../houseStore';
+import { houseKey, type HouseStoreOptions } from '../houseStore';
 import { serializeHouseRecipe, type HouseRecipe } from '../HouseRecipe';
 
 export interface HouseBuilderOptions {

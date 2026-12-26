@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
-import type { HouseRecipe } from '../library/index';
+import type { HouseMesh, HouseRecipe } from '../library/index';
 import { createHouseObject, type HouseBuilder, type HouseObject, type ShaftSource } from '../library/three/index';
 import type { LabStage } from './LabStage';
 import { floorUnder, intoFrame, type Obstacle } from './walkGround';
@@ -23,6 +23,7 @@ export interface Visitable {
 
 export interface OpenHouse {
   readonly house: Visitable;
+  readonly mesh: HouseMesh;
   readonly source: ShaftSource;
   readonly obstacle: Obstacle;
 }
@@ -134,10 +135,11 @@ export class OpenHouses {
     shown.rotation.y = shut.yaw;
     this.group.add(shown);
     house.object.visible = false;
-    const interior = design.object.meshes[0]?.interior;
-    if (!interior) return;
+    const [mesh] = design.object.meshes;
+    const interior = mesh?.interior;
+    if (!mesh || !interior) return;
     const at = { walk: design.walk, x: shut.x, z: shut.z, yaw: shut.yaw };
-    const entry: OpenHouse = { house, source: { ...at, interior }, obstacle: { ...at, reach: shut.reach } };
+    const entry: OpenHouse = { house, mesh, source: { ...at, interior }, obstacle: { ...at, reach: shut.reach } };
     this.open.set(house, { entry, shown });
     this.refresh();
     this.onChange(entry);

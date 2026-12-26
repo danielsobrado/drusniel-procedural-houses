@@ -52,7 +52,8 @@ export class Ground {
     const lying = smoothstep(float(1).sub(this.snow), float(1.25).sub(this.snow), middle.mul(0.45).add(0.4).sub(trodden.mul(0.22))).mul(smoothstep(0, 0.05, this.snow));
     const damp = mix(bare, bare.mul(0.55), this.wet);
     this.material.colorNode = mix(damp, vec3(0.8, 0.84, 0.9).mul(fine.mul(0.08).add(0.95)), lying);
-    const puddle = smoothstep(0.62, 0.7, middle.add(trodden.mul(0.12))).mul(this.wet);
+    // Water stands where feet have pressed the earth down, not on a meadow.
+    const puddle = smoothstep(0.62, 0.7, middle.sub(0.4).add(trodden.mul(0.46))).mul(this.wet);
     this.material.roughnessNode = mix(mix(float(0.97), float(0.62), this.wet), float(0.09), puddle.mul(lying.oneMinus()));
     this.material.metalnessNode = float(0);
 

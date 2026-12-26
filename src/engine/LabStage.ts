@@ -16,9 +16,9 @@ interface GPUDeviceLike {
 }
 
 const FIELD_OF_VIEW = 40;
-/** Frames drawn after the last change, for textures and pipelines that arrive late. */
 /** Trodden earth: what splashes on a wall, whatever grows round it. */
 const EARTH = new THREE.Color(0.19, 0.13, 0.075);
+/** Frames drawn after the last change, for textures and pipelines that arrive late. */
 const SETTLE_FRAMES = 24;
 /** Frames that draw the shadows again after a change: one more than needed, for what arrives a frame late. */
 const SHADOW_FRAMES = 2;
@@ -73,13 +73,14 @@ export class LabStage {
     renderer.info.autoReset = false;
     this.ground = new Ground(() => this.invalidate());
     this.sky = new Sky(this.scene);
+    this.beforeDrawing.add((camera) => this.grass.update(camera));
     this.sun.castShadow = true;
     this.sun.shadow.autoUpdate = false;
     this.sun.shadow.mapSize.setScalar(COARSE ? 1536 : 3072);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.035;
     this.sun.shadow.camera.layers.enable(HOUSE_SHADOW_LAYER);
-    this.scene.add(this.sun, this.sun.target, this.ground.mesh, this.grass.mesh, this.figure);
+    this.scene.add(this.sun, this.sun.target, this.ground.mesh, this.grass.object, this.figure);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
@@ -234,6 +235,7 @@ export class LabStage {
     this.renderer.setPixelRatio(2);
     this.renderer.setSize(pixels, pixels, false);
     await this.renderer.compileAsync(this.scene, this.camera);
+    for (const prepare of this.beforeDrawing) prepare(this.camera);
     this.sun.shadow.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
     const small = document.createElement('canvas');
@@ -325,5 +327,12 @@ export class LabStage {
 
   public get settled(): boolean {
     return this.wanted <= 0;
+  }
+
+  /** What a picture depends on besides the scene, to write down beside it. */
+  public get drawnWith(): { readonly backend: string; readonly pixels: readonly [number, number]; readonly scale: number } {
+    const { width, height } = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    const webgpu = (this.renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
+    return { backend: webgpu ? 'WebGPU' : 'WebGL 2', pixels: [width, height], scale: this.scale };
   }
 }

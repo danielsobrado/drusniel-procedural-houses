@@ -2,6 +2,7 @@ import { createRandom, mixSeed } from '../../kernel/workshop/ProceduralRandom.js
 import type { HouseBounds } from '../HouseMesh';
 import type { HouseRecipe } from '../HouseRecipe';
 import type { OpenPart } from '../meshPieces';
+import type { Lap } from '../stopwatch';
 import { createHouseWalkMap } from '../walkMap';
 import { connectRooms } from './connectRooms';
 import { drawWays } from './drawWays';
@@ -35,10 +36,11 @@ function useOf(recipe: HouseRecipe, room: RoomPlan): Furnishing {
 }
 
 /** Finds the rooms of an open house, furnishes them and bakes their light. */
-export function buildInterior(recipe: HouseRecipe, parts: readonly OpenPart[], bounds: HouseBounds, openings: readonly HouseOpening[]): FurnishedHouse {
+export function buildInterior(recipe: HouseRecipe, parts: readonly OpenPart[], bounds: HouseBounds, openings: readonly HouseOpening[], lap: Lap = () => undefined): FurnishedHouse {
   const walk = createHouseWalkMap({ parts: parts as never, bounds });
   const random = createRandom(mixSeed(recipe.seed, SEED_LANE)) as () => number;
   const { rooms: plans, ways, trodden } = connectRooms(findRooms(parts, bounds, walk, openings), walk, bounds, random);
+  lap('rooms');
   if (plans.length === 0) return { parts, light: null, interior: { rooms: [], ways: [], openings } };
   const builder = new RoomBuilder(random);
   const lit: LitRoom[] = [];
@@ -49,6 +51,8 @@ export function buildInterior(recipe: HouseRecipe, parts: readonly OpenPart[], b
   });
   drawWays(builder, ways, plans, walk);
   const all = builder.empty ? parts : [...parts, builder.part()];
+  lap('furnish');
   const { parts: cut, light } = bakeRoomLight(all, lit, builder.flames);
+  lap('light');
   return { parts: cut, light, interior: { rooms, ways, openings } };
 }

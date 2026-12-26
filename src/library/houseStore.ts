@@ -1,5 +1,5 @@
 import { GENERATOR_VERSION } from './generatorVersion.generated';
-import type { HouseLevel, HouseMesh } from './HouseMesh';
+import { meshBytes, type HouseLevel, type HouseMesh } from './HouseMesh';
 
 /** Where finished houses are kept between visits. */
 export interface HouseStoreOptions {
@@ -32,12 +32,6 @@ interface Use {
 /** One key for each level of a house. A changed generator changes every key. */
 export function houseKey(recipe: string, level: HouseLevel, components: boolean, interior: boolean): string {
   return `${GENERATOR_VERSION}|${level}|${components && level === 'near' ? 'c' : ''}${interior && level === 'near' ? 'i' : ''}|${recipe}`;
-}
-
-/** What a mesh takes in memory: its buffers. */
-export function meshBytes({ parts }: HouseMesh): number {
-  return parts.reduce((sum, part) => sum + [part.positions, part.normals, part.uvs, part.colors, part.occlusion, part.room, part.indices]
-    .reduce((bytes, array) => bytes + (array?.byteLength ?? 0), 0), 0);
 }
 
 function done<T>(request: IDBRequest<T>): Promise<T> {

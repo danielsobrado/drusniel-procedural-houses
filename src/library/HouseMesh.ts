@@ -50,6 +50,8 @@ export interface HouseStats {
   readonly bytes: number;
   readonly stones: number;
   readonly buildMs: number;
+  /** Milliseconds of each step of the build, for whoever measures it. */
+  readonly steps: Readonly<Record<string, number>>;
 }
 
 /** A finished house, free of any renderer. Metres, Y up, standing on y = 0. */
@@ -63,15 +65,21 @@ export interface HouseMesh {
   readonly stats: HouseStats;
 }
 
+/** Every array of a part. */
+export function partArrays(part: Omit<HousePart, 'occlusion'> & Partial<Pick<HousePart, 'occlusion'>>): (Float32Array | Uint8Array | Uint16Array | Uint32Array)[] {
+  return [part.positions, part.normals, part.uvs, part.colors, part.occlusion, part.room, part.indices].filter((array) => array !== null && array !== undefined);
+}
+
+/** What a mesh takes in memory: its buffers. */
+export function meshBytes({ parts }: Pick<HouseMesh, 'parts'>): number {
+  return parts.reduce((sum, part) => sum + partArrays(part).reduce((bytes, array) => bytes + array.byteLength, 0), 0);
+}
+
 /** The buffers of a mesh, to hand over to another thread without copying them. */
 export function houseTransferables(meshes: readonly HouseMesh[]): ArrayBuffer[] {
   const buffers = new Set<ArrayBuffer>();
   for (const { parts } of meshes) {
-    for (const part of parts) {
-      for (const array of [part.positions, part.normals, part.uvs, part.colors, part.occlusion, part.room, part.indices]) {
-        if (array) buffers.add(array.buffer as ArrayBuffer);
-      }
-    }
+    for (const part of parts) for (const array of partArrays(part)) buffers.add(array.buffer as ArrayBuffer);
   }
   return [...buffers];
 }

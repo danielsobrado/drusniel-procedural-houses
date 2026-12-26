@@ -23,6 +23,7 @@ const shotFields = {
   scene: z.record(z.string(), z.unknown()).optional().describe('Anything of the scene: snow, wet, moss, rays, ground, sun, turn, exposure, figure'),
   camera: z.object({ from: triple, to: triple, bearing: z.number(), lift: z.number(), closer: z.number(), street: z.number() }).partial().optional()
     .describe('Metres from/to, or degrees round the whole scene (bearing 0 is the front) with closer > 1 to go nearer, or street: the height of an eye where a walk through a village begins'),
+  panels: z.boolean().optional().describe('Leave the panels of the Lab in the picture'),
   inside: z.object({ room: z.number().int(), window: z.number().int(), turn: z.number(), back: z.number() }).partial().optional()
     .describe('Stand in a room and look at its sunniest window; turn in degrees, back in metres from the middle')
 };
@@ -54,12 +55,13 @@ server.registerTool('lab_options', {
 });
 
 server.registerTool('lab_picture', {
-  description: 'Pictures a house, a village or walls in the Lab with the code as it is now, and keeps the picture under a name. Run it again after a change, under another name, and compare with lab_sheet.',
+  description: 'Pictures a house, a village or walls in the Lab with the code as it is now, and keeps the picture under a name, with a .json beside it that says how it was made. Run it again after a change, under another name, and compare with lab_sheet.',
   inputSchema: { name, ...shotFields, width: z.number().int().min(320).max(2560).default(1280), height: z.number().int().min(240).max(1600).default(800) }
 }, async ({ name: id, width, height, ...shot }) => {
-  const { image, report, errors } = await lab.picture(shot, { width, height });
+  const { image, report: { record, ...report }, errors } = await lab.picture(shot, { width, height });
   const kept = await keep(fileOf(id), image);
-  return { content: [picture(image), text({ kept, ...report, ...(errors.length > 0 ? { errors } : {}) })] };
+  await writeFile(join(PICTURES, `${id}.json`), `${JSON.stringify({ shot, ...report, ...record, errors }, null, 2)}\n`);
+  return { content: [picture(image), text({ kept, ...report, commit: record.commit, backend: record.backend, pixels: record.pixels, ...(errors.length > 0 ? { errors } : {}) })] };
 });
 
 server.registerTool('lab_sheet', {

@@ -1,6 +1,8 @@
 import type { App } from '../app/App';
-import { lookOf, startProject, withPreset, type Project, type SceneLook, type StageMode, type VillageLook } from '../app/Project';
+import { lookOf, recipeOf, startProject, withPreset, type Project, type SceneLook, type StageMode, type VillageLook } from '../app/Project';
 import { LAB, type TimeId } from '../config/labConfig';
+import { GENERATOR_VERSION } from '../library/generatorVersion.generated';
+import { serializeHouseRecipe } from '../library/HouseRecipe';
 import { HOUSE_PRESETS } from '../library/presets';
 
 type Triple = readonly [number, number, number];
@@ -19,9 +21,29 @@ export interface Shot {
   readonly camera?: { readonly from?: Triple; readonly to?: Triple; readonly bearing?: number; readonly lift?: number; readonly closer?: number; readonly street?: number };
   /** Stands in a room and looks at its brightest window, or turned from it by `turn` degrees. */
   readonly inside?: { readonly room?: number; readonly window?: number; readonly turn?: number; readonly back?: number };
+  /** Leaves the panels of the Lab in the picture. */
+  readonly panels?: boolean;
+}
+
+/** Everything that has to be the same for two pictures to be compared. */
+export interface ShotRecord {
+  readonly generator: string;
+  readonly recipe: string;
+  readonly seed: number;
+  readonly time: TimeId;
+  readonly scene: SceneLook;
+  readonly camera: { readonly position: Triple; readonly target: Triple; readonly fieldOfView: number };
+  readonly backend: string;
+  readonly pixels: readonly [number, number];
+  readonly scale: number;
+  readonly pixelRatio: number;
+  readonly browser: string;
+  /** Of the house as it is shown: near nothing when it came from memory. */
+  readonly buildSteps: Readonly<Record<string, number>>;
 }
 
 export interface ShotReport {
+  readonly record: ShotRecord;
   readonly triangles: number;
   readonly drawCalls: number;
   /** Rooms of the house that was entered, with what they have. */
@@ -58,8 +80,9 @@ function projectOf({ mode, design, recipe, reshape, village, time, scene }: Shot
 }
 
 /** Leaves nothing but the picture in the window. */
-function hidePanels(): void {
-  if (document.querySelector('#director')) return;
+function setPanels(shown: boolean): void {
+  document.querySelector('#director')?.remove();
+  if (shown) return;
   const style = document.createElement('style');
   style.id = 'director';
   style.textContent = '.viewport{position:fixed!important;inset:0!important;z-index:9999}.viewport>*:not(canvas){display:none!important}';
@@ -91,9 +114,35 @@ async function goInside(app: App, { room = 0, window: pick = 0, turn = 0, back =
   }));
 }
 
+async function digest(text: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  return [...bytes.subarray(0, 6)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function recordOf(app: App, project: Project): Promise<ShotRecord> {
+  const { stage, house, walk } = app.tools;
+  const recipe = recipeOf(project);
+  const round = (value: number): number => Math.round(value * 1000) / 1000;
+  const { position, fov } = stage.camera;
+  const { target } = stage.controls;
+  const mesh = walk?.open[0]?.mesh ?? house.mesh;
+  return {
+    generator: GENERATOR_VERSION,
+    recipe: await digest(serializeHouseRecipe(recipe)),
+    seed: recipe.seed,
+    time: project.scene.time,
+    scene: project.scene,
+    camera: { position: [round(position.x), round(position.y), round(position.z)], target: [round(target.x), round(target.y), round(target.z)], fieldOfView: fov },
+    ...stage.drawnWith,
+    pixelRatio: window.devicePixelRatio,
+    browser: navigator.userAgent.replace(/^.*(Chrome|Edg)/u, '$1'),
+    buildSteps: Object.fromEntries(Object.entries(mesh?.stats.steps ?? {}).map(([step, ms]) => [step, Math.round(ms)]))
+  };
+}
+
 /** Sets the stage for a picture, and answers when nothing changes any more. */
 export async function direct(app: App, shot: Shot): Promise<ShotReport> {
-  hidePanels();
+  setPanels(shot.panels === true);
   await until(() => app.tools.walk !== null || app.settled, 'the Lab');
   const project = projectOf(shot);
   app.show(project.mode);
@@ -120,7 +169,7 @@ export async function direct(app: App, shot: Shot): Promise<ShotReport> {
   await pause(rooms ? 2500 : 200);
   if (!rooms) await until(() => app.settled, 'the picture');
   const { triangles, drawCalls } = stage.renderer.info.render;
-  return { triangles, drawCalls, ...(rooms ? { rooms } : {}) };
+  return { triangles, drawCalls, record: await recordOf(app, project), ...(rooms ? { rooms } : {}) };
 }
 
 export interface Timing {

@@ -4,9 +4,10 @@ import { weldGeometry } from '../kernel/weldGeometry.js';
 import { createProceduralWorkshopComponentParts } from '../kernel/workshop/ProceduralWorkshopComponentParts.js';
 import { withOpenHouse } from '../kernel/workshop/OpenHouseMode.js';
 import { withGeometryOnly } from '../kernel/workshop/WorkshopGeometryMode.js';
-import type { HouseComponent, HouseLevel, HouseMesh, HousePart, HouseSlot } from './HouseMesh';
+import { meshBytes, type HouseComponent, type HouseLevel, type HouseMesh, type HousePart, type HouseSlot } from './HouseMesh';
 import { buildInterior } from './interior/buildInterior';
 import type { HouseOpening } from './interior/HouseInterior';
+import { stopwatch } from './stopwatch';
 import { lighterHouse } from './lighterHouse';
 import { boundsOf, type OpenPart } from './meshPieces';
 import { normalizeHouseRecipe, type HouseRecipe, type HouseRecipeInput } from './HouseRecipe';
@@ -75,43 +76,35 @@ function packPart(part: KernelPart): OpenPart {
   };
 }
 
-function measure(parts: readonly OpenPart[]): { triangles: number; vertices: number; bytes: number } {
-  let triangles = 0;
-  let vertices = 0;
-  let bytes = 0;
-  for (const part of parts) {
-    triangles += part.indices.length / 3;
-    vertices += part.positions.length / 3;
-    bytes += part.positions.byteLength + part.normals.byteLength + part.indices.byteLength
-      + (part.uvs?.byteLength ?? 0) + (part.colors?.byteLength ?? 0) + part.positions.length / 3;
-  }
-  return { triangles, vertices, bytes };
-}
-
 interface OpenHouse {
   readonly parts: readonly OpenPart[];
   readonly components: readonly KernelComponent[];
   readonly openings: readonly HouseOpening[];
   readonly stones: number;
-  readonly buildMs: number;
+  readonly steps: Readonly<Record<string, number>>;
 }
 
 /** Everything but shade and levels. The middle and the far level start from the same plain house. */
 function build(recipe: HouseRecipe, plain: boolean, components: boolean, interior = false): OpenHouse {
-  const start = performance.now();
+  const watch = stopwatch();
   const { built, openings } = kernelParts(plain ? normalizeHouseRecipe({ ...recipe, detail: 1, ivy: false }) : recipe, components, interior);
+  watch.lap('shape');
   const parts = built.map(packPart).filter(({ indices }) => indices.length > 0);
+  watch.lap('weld');
   if (parts.length === 0) throw new Error('This recipe builds nothing.');
-  return { parts, components: built.components, openings, stones: built.stats.stones, buildMs: performance.now() - start };
+  return { parts, components: built.components, openings, stones: built.stats.stones, steps: watch.steps };
 }
 
 function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interior = false): HouseMesh {
-  const start = performance.now();
+  const watch = stopwatch();
   const shell = level === 'near' ? house.parts : lighterHouse(house.parts, recipe, level);
-  const furnished = interior ? buildInterior(recipe, shell, boundsOf(shell), house.openings) : null;
+  if (level !== 'near') watch.lap('lighten');
+  const furnished = interior ? buildInterior(recipe, shell, boundsOf(shell), house.openings, watch.lap) : null;
   const open = furnished?.parts ?? shell;
   const occlusion = bakeOcclusion(open);
+  watch.lap('occlusion');
   const parts = open.map((part, index): HousePart => ({ ...part, occlusion: occlusion[index] as Uint8Array, room: furnished?.light?.[index] ?? null }));
+  const steps = { ...house.steps, ...watch.steps };
   return {
     level,
     parts,
@@ -125,7 +118,14 @@ function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interi
     })),
     bounds: boundsOf(shell),
     interior: furnished?.interior ?? null,
-    stats: { ...measure(open), stones: house.stones, buildMs: house.buildMs + performance.now() - start }
+    stats: {
+      triangles: parts.reduce((sum, { indices }) => sum + indices.length / 3, 0),
+      vertices: parts.reduce((sum, { positions }) => sum + positions.length / 3, 0),
+      bytes: meshBytes({ parts }),
+      stones: house.stones,
+      buildMs: Object.values(steps).reduce((sum, ms) => sum + ms, 0),
+      steps
+    }
   };
 }
 
