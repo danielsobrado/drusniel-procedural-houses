@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { SceneLook } from '../app/Project';
 import { LAB } from '../config/labConfig';
-import { HOUSE_SHADOW_LAYER, HOUSE_WEATHER } from '../library/three/index';
+import { HOUSE_SHADOW_LAYER, HOUSE_WEATHER, houseLook } from '../library/three/index';
 import { CameraRig } from './CameraRig';
 import { FrameGovernor } from './FrameGovernor';
 import { Grass } from './Grass';
@@ -139,7 +139,7 @@ export class LabStage {
     this.renderer.toneMappingExposure = this.exposure * this.adapted;
     this.ground.setLook(look.ground, look.snow, look.wet);
     this.grass.setLook(LAB.grounds[look.ground].blades ? look.blades : 0, look.snow);
-    HOUSE_WEATHER.set({ dusk: look.dusk, snow: look.snow, wet: look.wet, moss: look.moss, grime: look.grime, wear: look.wear, soil: look.ground === 'cobble' ? 0.45 : 1 });
+    HOUSE_WEATHER.set({ ...houseLook(look.look), dusk: look.dusk, snow: look.snow, wet: look.wet, moss: look.moss, grime: look.grime, wear: look.wear, soil: look.ground === 'cobble' ? 0.45 : 1 });
     HOUSE_WEATHER.soilColor.value.set(LAB.grounds[look.ground].color).lerp(EARTH, 0.72);
     this.figure.visible = look.figure;
     this.aimShadow();

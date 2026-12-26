@@ -1,0 +1,32 @@
+{
+  "designed": {
+    "label": "As designed",
+    "calm": 0,
+    "relief": 1,
+    "fine": 1,
+    "chroma": 1,
+    "timber": 1,
+    "traces": 1,
+    "amber": 0
+  },
+  "storybook": {
+    "label": "Storybook miniature",
+    "calm": 0.5,
+    "relief": 0.6,
+    "fine": 0.5,
+    "chroma": 1.2,
+    "timber": 2,
+    "traces": 0.6,
+    "amber": 0.26
+  },
+  "street": {
+    "label": "Street view",
+    "calm": 0,
+    "relief": 1.2,
+    "fine": 1.4,
+    "chroma": 0.94,
+    "timber": 1.2,
+    "traces": 2.1,
+    "amber": 0
+  }
+}

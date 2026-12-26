@@ -59,7 +59,7 @@ export class Grass {
     this.kinds = KINDS.map((kind, index) => {
       const geometry = tuftGeometry(kind);
       const tufts = new THREE.InstancedBufferAttribute(new Float32Array(MOST * TUFT), TUFT);
-      tufts.setUsage(THREE.DynamicDrawUsage);
+      // Not marked as dynamic: three.js sends such a buffer whole in every frame, changed or not.
       geometry.setAttribute('tuft', tufts);
       const mesh = new THREE.Mesh(geometry, this.material(index));
       mesh.name = `grass-${index}`;

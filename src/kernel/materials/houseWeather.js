@@ -15,6 +15,14 @@ export const HOUSE_WEATHER_DEFAULTS = Object.freeze({
   wear: 1,
   /** How much of the ground rain has splashed on the foot of the walls, and moss grown there. */
   soil: 1,
+  /** How the surfaces are finished: config/looks.yaml says what each does. */
+  calm: 0,
+  relief: 1,
+  fine: 1,
+  chroma: 1,
+  timber: 1,
+  traces: 1,
+  amber: 0,
 });
 /** Earth, until one says what the house stands on. */
 const EARTH = [0.17, 0.118, 0.068];

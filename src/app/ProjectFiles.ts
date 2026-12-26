@@ -1,6 +1,6 @@
 import { LAB } from '../config/labConfig';
 import { normalizeHouseRecipe, parseHouseRecipe, serializeHouseRecipe, type HouseLevel } from '../library/index';
-import { createHouseObject, exportHouseGlb, exportWallsGlb, type HouseBuilder, type WallObject } from '../library/three/index';
+import { createHouseObject, exportHouseGlb, exportWallsGlb, type ExportGlbOptions, type HouseBuilder, type WallObject } from '../library/three/index';
 import { parseWalls, serializeWalls } from '../library/walls/index';
 import { downloadBlob, downloadJson, readFileAsText } from '../utils/download';
 import { normalizeProject, presetLabel, recipeOf, withPreset, type Project } from './Project';
@@ -43,11 +43,11 @@ export class ProjectFiles {
     else downloadBlob(json(serializeHouseRecipe(recipeOf(project))), `${this.name()}.house.json`);
   }
 
-  public async saveHouse(level: HouseLevel): Promise<void> {
+  public async saveHouse(level: HouseLevel, options: ExportGlbOptions = {}): Promise<void> {
     const recipe = recipeOf(this.project());
-    const house = createHouseObject(recipe, await this.builder.build(recipe, { levels: [level] }));
+    const house = createHouseObject(recipe, await this.builder.build(recipe, { levels: [level], ...(options.signal && { signal: options.signal }) }));
     try {
-      downloadBlob(await exportHouseGlb(house, recipe), `${this.name()}-${level}.glb`);
+      downloadBlob(await exportHouseGlb(house, recipe, options), `${this.name()}-${level}${options.textures ? '-textured' : ''}.glb`);
     } finally {
       house.dispose();
     }

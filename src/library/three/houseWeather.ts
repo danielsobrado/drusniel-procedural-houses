@@ -14,6 +14,14 @@ export interface HouseWeatherValues {
   readonly wear: number;
   /** How much of the ground rain has splashed on the foot of the walls, and moss grown there. */
   readonly soil: number;
+  /** A look: see `houseLook`. */
+  readonly calm: number;
+  readonly relief: number;
+  readonly fine: number;
+  readonly chroma: number;
+  readonly timber: number;
+  readonly traces: number;
+  readonly amber: number;
 }
 
 /** What stands around a house and marks it. Changing it is free: nothing is rebuilt. */

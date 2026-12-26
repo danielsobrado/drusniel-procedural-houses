@@ -10,8 +10,21 @@ const root = new URL('../', import.meta.url);
 /** Files that are only read as they are written. */
 const PLAIN = {
   'config/lab.yaml': 'src/config/lab.generated.json',
-  'config/interiors.yaml': 'src/library/interior/interiors.generated.json'
+  'config/interiors.yaml': 'src/library/interior/interiors.generated.json',
+  'config/looks.yaml': 'src/library/three/looks.generated.json'
 };
+/** What a value of a look may be. */
+const LOOK_LIMITS = { calm: [0, 1], relief: [0, 2], fine: [0, 2], chroma: [0, 2], timber: [0.5, 2], traces: [0, 3], amber: [0, 1] };
+function checkLooks(looks) {
+  for (const [id, { label, ...values }] of Object.entries(looks)) {
+    if (typeof label !== 'string') throw new Error(`Look ${id} has no label.`);
+    for (const name of new Set([...Object.keys(LOOK_LIMITS), ...Object.keys(values)])) {
+      const [low, high] = LOOK_LIMITS[name] ?? [];
+      if (!(values[name] >= low && values[name] <= high)) throw new Error(`Look ${id}: ${name} must be from ${low} to ${high}.`);
+    }
+  }
+}
+checkLooks(yaml.load(await readFile(new URL('config/looks.yaml', root), 'utf8')));
 for (const [source, output] of Object.entries(PLAIN)) {
   const text = `${JSON.stringify(yaml.load(await readFile(new URL(source, root), 'utf8')), null, 2)}\n`;
   const now = await readFile(new URL(output, root), 'utf8').catch(() => '');

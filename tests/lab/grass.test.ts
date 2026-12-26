@@ -1,5 +1,6 @@
-import { PerspectiveCamera } from 'three/webgpu';
+import { DynamicDrawUsage, type InstancedBufferAttribute, type Mesh, PerspectiveCamera } from 'three/webgpu';
 import { expect, test } from 'vitest';
+import { Grass } from '../../src/engine/Grass';
 import { GRASS_REACHES, GrassCells, TUFT } from '../../src/engine/grassCells';
 
 const SIDE = 60;
@@ -39,4 +40,20 @@ test('a thinner meadow is a part of the full one, spread over all of it', () => 
   const full = look([0, 60, 0.1]), thin = look([0, 60, 0.1], 0.5);
   const sum = (counts: readonly number[]) => counts.reduce((all, count) => all + count, 0);
   expect(sum(thin.counts) / sum(full.counts)).toBeCloseTo(0.5, 1);
+});
+
+test('the graphics card gets the tufts when the view changes, not in every frame', () => {
+  const grass = new Grass();
+  grass.plant(20, 0.2, () => false);
+  grass.setLook(1, 0);
+  const camera = new PerspectiveCamera(40, 1.6, 0.1, 500);
+  camera.position.set(0, 2, 14);
+  camera.lookAt(0, 0, 0);
+  const buffers = grass.object.children.map((child) => (child as Mesh).geometry.getAttribute('tuft') as InstancedBufferAttribute);
+  grass.update(camera);
+  const sent = buffers.map(({ version }) => version);
+  grass.update(camera);
+  expect(buffers.map(({ version }) => version)).toEqual(sent);
+  // three.js sends a dynamic buffer whole in every frame, whatever its version says.
+  expect(buffers.every(({ usage }) => usage !== DynamicDrawUsage)).toBe(true);
 });

@@ -1,4 +1,5 @@
 import type { HouseLevel, HouseMesh } from '../library/index';
+import type { ExportGlbOptions } from '../library/three/index';
 import { icon } from './icons';
 
 const LEVELS: readonly { readonly id: HouseLevel; readonly label: string; readonly note: string }[] = [
@@ -7,28 +8,42 @@ const LEVELS: readonly { readonly id: HouseLevel; readonly label: string; readon
   { id: 'far', label: 'Far', note: 'The body alone' }
 ];
 
+const SURFACES = [
+  { id: 'plain', label: 'Plain colours', note: 'Baked shade and no pictures: a small file' },
+  { id: 'textured', label: 'Textured', note: 'Colour, relief, gloss and shade as maps, in the house\'s own palette' }
+] as const;
+
 /** Asks which level of detail to export and tells how heavy each is. */
 export class ExportDialog {
   private readonly dialog = document.createElement('dialog');
   private level: HouseLevel = 'near';
+  private textures = false;
+  private going: AbortController | null = null;
 
-  public constructor(parent: HTMLElement, onExport: (level: HouseLevel) => Promise<void>) {
+  public constructor(parent: HTMLElement, onExport: (level: HouseLevel, options: ExportGlbOptions) => Promise<void>) {
     this.dialog.className = 'dialog export-dialog';
     this.dialog.setAttribute('aria-label', 'Export 3D model');
     parent.append(this.dialog);
+    // Closing it calls the export off.
+    this.dialog.addEventListener('close', () => this.going?.abort());
     this.dialog.addEventListener('click', ({ target }) => {
       const element = target as HTMLElement;
       if (element === this.dialog || element.closest('[data-close]')) this.dialog.close();
       const button = element.closest<HTMLButtonElement>('[data-export]');
       if (!button) return;
       button.disabled = true;
-      void onExport(this.level).finally(() => {
+      const going = this.going = new AbortController();
+      void onExport(this.level, { textures: this.textures, signal: going.signal }).finally(() => {
         button.disabled = false;
+        if (this.going !== going) return;
+        this.going = null;
         this.dialog.close();
       });
     });
     this.dialog.addEventListener('change', ({ target }) => {
-      this.level = (target as HTMLInputElement).value as HouseLevel;
+      const { name, value } = target as HTMLInputElement;
+      if (name === 'surface') this.textures = value === 'textured';
+      else this.level = value as HouseLevel;
     });
   }
 
@@ -54,7 +69,10 @@ export class ExportDialog {
             <span>${label}<small>${note}</small></span>
             <output>${stats ? `${stats.triangles.toLocaleString('en')} triangles<small>${(stats.bytes / 1e6).toFixed(1)} MB in memory</small>` : 'Building…'}</output></label>`;
         }).join('')}</div>
-        <p class="group-note">A GLB with plain colours and baked shade. Moss, snow and scanned textures are drawn by the library and stay behind; the recipe travels inside the file.</p>
+        <h3>Surface</h3>
+        <div class="export-levels">${SURFACES.map(({ id, label, note }) => `<label class="export-level"><input type="radio" name="surface" value="${id}" ${(id === 'textured') === this.textures ? 'checked' : ''}>
+            <span>${label}<small>${note}</small></span></label>`).join('')}</div>
+        <p class="group-note">Moss, rain, snow, sunbeams and the time of day are drawn by the library and stay behind. The recipe travels inside the file.</p>
         <button class="button is-primary" type="button" data-export ${meshes ? '' : 'disabled'}>${icon('cube')}<span>Export GLB</span></button>
       </div>`;
   }

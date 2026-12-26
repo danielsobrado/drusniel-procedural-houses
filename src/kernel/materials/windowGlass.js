@@ -43,6 +43,11 @@ function roomBehind() {
   return mix(float(0.22), float(1.7), smoothstep(0.25, 0.75, planarNoise(NOISE.patch, vec2(across().mul(1.4), positionGeometry.y.mul(1.1)))));
 }
 
+/** By day only some rooms have a fire: patches of a few metres, larger than a window. */
+function fireByDay() {
+  return smoothstep(0.5, 0.58, planarNoise(NOISE.patch, vec2(across().mul(0.12), positionGeometry.y.mul(0.17).add(0.37))));
+}
+
 /** Leaded glass on a `recess` material: a dark room by day, firelight as `dusk` rises to 1. In an open house, with `shafts`, it is clear. */
 export function glazeWindowRecess(recess, weather, shafts = null) {
   const { dusk } = weather;
@@ -53,6 +58,6 @@ export function glazeWindowRecess(recess, weather, shafts = null) {
   recess.roughnessNode = mix(mix(piece.mul(0.12).add(0.06), float(0.7), lead), float(0.08), water);
   recess.metalnessNode = mix(float(0.12), float(0.3), lead);
   const glass = lead.oneMinus().mul(piece.mul(0.6).add(0.7)).mul(water.oneMinus());
-  recess.emissiveNode = mix(PANE_DAY_GLOW.add(skyInPanes(piece, dusk)), WINDOW_GLOW.mul(roomBehind()), dusk.mul(dusk)).mul(glass);
+  recess.emissiveNode = mix(PANE_DAY_GLOW.add(skyInPanes(piece, dusk)), WINDOW_GLOW.mul(roomBehind()), max(dusk.mul(dusk), weather.amber.mul(fireByDay()))).mul(glass);
   if (shafts) clearGlass(recess, { weather, shafts, lead, water });
 }

@@ -115,6 +115,8 @@ names a wrong field. `HOUSE_LIMITS` holds the ranges. The Lab's *Export recipe f
 - `house` and `prop` have designs, chosen with `variant`. `manor`, `tower`, `square-tower`, `gatehouse` and `wall` have one each.
 - A recipe with `composition.primitives` is a free-form design, and those volumes replace the archetype. Its sizes
   belong to the design; `reshapeHouse` changes its roofs and age.
+- `context: { region, use }` says whose house it is and what for, and so how its rooms are furnished
+  ([`config/interiors.yaml`](../config/interiors.yaml)). `createHouseRecipe` fills it in from the design.
 
 ## Materials
 
@@ -143,6 +145,31 @@ HOUSE_WEATHER.set({ dusk: 1, snow: 0.6 });
 `dusk` lights the windows and lamps; `snow` and `wet` lie on what faces up; `moss`, `grime` and `wear`
 multiply what the recipe's `weathering` gives, and `soil` the earth and moss at the foot of the walls. These are uniforms: nothing is rebuilt or recompiled.
 
+### Looks
+
+```ts
+import { HOUSE_LOOKS, houseLook, HOUSE_WEATHER } from '@drusniel/procedural-house/three';
+
+HOUSE_WEATHER.set(houseLook('storybook')); // or 'street', or 'designed'
+```
+
+A look finishes the same house another way: `storybook` gathers the colours of each kind, softens relief and small wear and shows a
+fire in some windows by day; `street` brings out relief, runs of water and splashed earth. Size, rooms, collision and recipe stay as they are.
+The values are in [`config/looks.yaml`](../config/looks.yaml).
+
+## Models for other programs
+
+```ts
+import { exportHouseGlb } from '@drusniel/procedural-house/three';
+
+const file = await exportHouseGlb(house, recipe, { textures: true, signal });
+```
+
+Without `textures` a GLB has plain colours with baked shade. With them it has colour, relief, gloss and shade as maps, in the palette
+that the library draws. It waits for scanned textures and fails, naming the material, when one is missing or takes over 20 seconds.
+Moss, rain, snow, looks, stone's finest grain, leading in the glass and sunbeams are shaders and stay behind. The terms of scanned
+textures are in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md). The recipe travels in the file's extras. It needs a page, for its canvas.
+
 ## Collision
 
 ```ts
@@ -165,11 +192,12 @@ const [x, z] = walk.keepOut(wantedX, wantedZ, foot, 0.27);   // walls, at the he
 ```
 
 With `interior: true` the doors stand open, floors, ceilings, stairs and furniture are added, and every room of every design can be
-walked to. `mesh.interior.rooms` lists them with their doors and windows. It costs about half as many triangles again, so build
+walked to. `mesh.interior.rooms` lists them with their doors and windows, their `use` and the `pieces` of furniture in them. It costs about half as many triangles again, so build
 it for the houses near a visitor and leave the others shut, as the Lab does.
 
 Daylight and firelight in the rooms are baked into the vertices. The sun's beams are worked out in the shader from the windows of one
 house, without shadow maps or extra passes: `createSunShafts()` holds them, or `HOUSE_SUN_SHAFTS` if you make none.
+Each beam costs time in every pixel of the house: call its `see(camera.position)` before a frame, and only the visitor's own storey has beams.
 `createDustMotes()` adds the dust that glints in them. [`IndoorLight.ts`](../src/engine/IndoorLight.ts) shows how the Lab aims them
 and opens the eyes of the camera in a dark room.
 

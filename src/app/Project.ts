@@ -4,12 +4,15 @@ import {
   type HouseLevel, type HouseRecipe, type HouseRecipeInput, type HouseReshape
 } from '../library/index';
 import { HOUSE_PRESETS, createHouseRecipe } from '../library/presets';
+import { HOUSE_LOOKS, type HouseLookId } from '../library/three/looks';
 import { exampleWalls, normalizeWalls, type WallsLook } from './walls';
 
 export type StageMode = 'house' | 'village' | 'walls';
 const MODES: readonly StageMode[] = ['house', 'village', 'walls'];
 
 export interface SceneLook {
+  /** How the houses are finished. */
+  readonly look: HouseLookId;
   readonly time: TimeId;
   readonly sun: number;
   readonly turn: number;
@@ -60,7 +63,7 @@ export function lookOf(time: TimeId): Pick<SceneLook, 'time' | 'sun' | 'turn' | 
 }
 
 const SCENE: SceneLook = {
-  ...lookOf('morning'), rays: 0.5, snow: 0, wet: 0, moss: 1, grime: 1, wear: 1,
+  look: 'designed', ...lookOf('morning'), rays: 0.5, snow: 0, wet: 0, moss: 1, grime: 1, wear: 1,
   ground: 'grass', blades: 0.7, figure: true, wireframe: false
 };
 const VILLAGE: VillageLook = { people: 'village', houses: 16, spacing: 1, props: 0.6, seed: 3 };
@@ -143,6 +146,7 @@ export function normalizeProject(data: unknown): Project {
     level: data.level === 'middle' || data.level === 'far' ? data.level : 'near',
     scene: {
       ...scene,
+      look: scene.look in HOUSE_LOOKS ? scene.look : SCENE.look,
       time: scene.time in LAB.times ? scene.time : SCENE.time,
       ground: scene.ground in LAB.grounds ? scene.ground : SCENE.ground,
       sun: clamp(scene.sun, 2, 88),

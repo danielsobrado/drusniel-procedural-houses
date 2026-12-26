@@ -100,7 +100,7 @@ export class App {
       this.store.update({ ...this.store.project, changes: { ...this.store.project.changes, materialAreaOverrides: overrides } });
       this.paint.show(region, recipeOf(this.store.project));
     }, () => this.setPainting(false));
-    this.exports = new ExportDialog(shell.root, (level) => this.attempt(() => this.files.saveHouse(level)));
+    this.exports = new ExportDialog(shell.root, (level, options) => this.attempt(() => this.files.saveHouse(level, options)));
     this.bind();
   }
 
@@ -517,7 +517,8 @@ export class App {
     try {
       await work();
     } catch (error) {
-      this.report(error);
+      // Called off by the person.
+      if ((error as Error | null)?.name !== 'AbortError') this.report(error);
     }
   }
 

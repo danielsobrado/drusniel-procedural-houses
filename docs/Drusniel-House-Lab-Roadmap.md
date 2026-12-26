@@ -152,6 +152,44 @@ Treat the numbers as work package IDs. Begin with 01, then prototype the art dir
 
 **First milestone** delivers the Zuraldi exterior and matching interior, from lane to tabletop, with before/after evidence and an export. **Second milestone** proves the rules transfer to Frostgard and Grukmar without bespoke fixes, and makes a wing, roof and pathway editable in `house-cottage` and `zuraldi-house-cottage`. **Third milestone** extends to all regional kits, validates village scale and closes the release checks. Keep each improvement independently switchable during review. No new catalogue entries are needed to prove the first two milestones.
 
+### Progress
+
+*Done* is code in `main`; *verified* names what was run. Pictures are kept on the machine that made them, in `.pictures/` (not in git), and are
+made again with `npm run lab`. All pictures and timings are from one Windows desktop with WebGPU. WebGL 2, phones and other cards have not been measured.
+
+| ID | Done | Verified | Still open |
+|---|---|---|---|
+| 01 | Every picture and timing records recipe, seed, camera, scene, backend and commit (`5d8bf3a`) | Baseline of `zuraldi-inn-tavern`, seed 7, four cameras | GPU timestamps; traces for edit, village and wall cases; seeds 23 and 71 |
+| 02 | Grass in cells: only what is in sight, plainer with distance (`5d8bf3a`), and sent to the graphics card only when the view changes | Grass tests; before and after pictures | Far shells for towers and free-form designs, levels by projected size, shadow casters |
+| 03 | Nothing | | All of it |
+| 04 | Nothing | | All of it |
+| 05 | Two looks as uniforms from `config/looks.yaml`; textured GLB from the Lab and the library | Looks at noon, in rain and clearing; tests; GLB of cottage, cider house and a scanned cottage opened in Blender 5.3 from the Lab's cameras | Shared sag, texture coordinate audit with a checker, repair cohorts, eave and sill masks, byte-aware texture cache; painted region and wall in a textured GLB |
+| 06 | The *Finish* control only | | All of it |
+| 07 | Rooms furnished by use and region from `config/interiors.yaml` (`07879e0`); cider house front, yard and passage (`923c6b2`) | Furnishing tests; every room of all 423 designs is reached on foot | Frostgard and Grukmar scenes, streets, blind comparisons, 40-house walk |
+| 08 | Nothing | | All of it |
+
+**Milestone 1, the Zuraldi cider house, is in place** except for these: no single wet stone under the eave end; the closed house shows an
+unfurnished floor through its open portal until somebody walks up; short stray leads in the glass at close range; stepped tops on door leaves
+under arches. Package 03 was to come before 05 was integrated; the looks touch no recipe or mesh, so nothing of it waits for edit identities.
+
+Two more found on the way: a few dark blue spikes at the ceiling left of the arch, whose triangles are whole and lit as indoors, so the cause is
+not known; and the room itself, which is slower to draw than the one it replaced:
+
+| 1600×900, overcast, milliseconds a frame | Before (`f521683`) | Now |
+|---|---:|---:|
+| `house-cottage` from outside | 7.9 | 6.8 |
+| `house-cottage`, first room | 14.9 | 13.6 |
+| `zuraldi-inn-tavern`, first room | 13.9 | 18.5 |
+
+Beams of light were 8 ms of the last one. Now only those of the visitor's own storey are drawn, and fewer under clouds; in full sun there are more
+than the three measured here. What is left is a larger room with walls drawn over one another. The Lab lowers its resolution when a frame takes too long.
+
+**To go back:** the finish *As designed* is the picture from before the looks, and *Plain colours* is the old GLB.
+
+**Next change:** package 03, stable edit identities, in `src/library/HouseRecipe.ts` and `src/app/Project.ts`, starting from a failing replay test of
+100 drag samples on `house-cottage`. Then `frostgard-inn-tavern`, whose timber is too dark and its grain too wavy
+(`src/kernel/materials/houseGrade.js`).
+
 ## 3. Establish an honest baseline · 01
 
 - Extend `src/dev/director.ts`, `tools/lab-mcp/lab.mjs` and the existing picture sheets. Record commit, recipe hash, seed, camera, time, backend, device, viewport, actual drawing-buffer size, quality scale, cache state and missing texture warnings beside every capture. Add a normal UI capture because the current director hides panels.

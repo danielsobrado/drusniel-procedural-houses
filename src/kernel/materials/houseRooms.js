@@ -176,7 +176,7 @@ export function createRoomMaterial({ weather, shafts }) {
   // Coloured glass is pale where one looks straight through it and deep at its rim.
   const through = dot(normalWorld, normalize(cameraPosition.sub(positionWorld))).clamp(0, 1);
   const glass = is(PATTERN.smooth).mul(step(kind.x, 0.12));
-  const base = tint.mul(change.max(0.25)).mul(mix(float(1), mix(float(0.45), float(1.7), through), glass));
+  const base = tint.mul(mix(change, vec3(1), weather.calm).max(0.25)).mul(mix(float(1), mix(float(0.45), float(1.7), through), glass));
   const used = mix(base, base.mul(1.22).add(0.012), rubbed.mul(is(PATTERN.grain)));
   const rust = rubbed.mul(kind.y).mul(is(PATTERN.mineral));
   const surface = mix(used, RUST.mul(change), rust.mul(0.85));

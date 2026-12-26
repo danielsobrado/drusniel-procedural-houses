@@ -1,0 +1,12 @@
+# Ways to finish the same house. Nothing is rebuilt: they are uniforms of the surface shaders. Compiled to src/library/three/looks.generated.json.
+# calm:   how far a surface's colours move toward their mean (0 as built, 1 one flat colour)
+# relief: strength of the fine relief, 1 as made        fine: strength of small weather such as grit, cracks and streaks
+# chroma: strength of colour                            timber: brightness of timber
+# amber:  how much of a fire shows in some windows by day
+# traces: what water, splashed earth and use leave behind
+designed:
+  { label: As designed, calm: 0, relief: 1, fine: 1, chroma: 1, timber: 1, traces: 1, amber: 0 }
+storybook:
+  { label: Storybook miniature, calm: 0.5, relief: 0.6, fine: 0.5, chroma: 1.2, timber: 2, traces: 0.6, amber: 0.26 }
+street:
+  { label: Street view, calm: 0, relief: 1.2, fine: 1.4, chroma: 0.94, timber: 1.2, traces: 2.1, amber: 0 }

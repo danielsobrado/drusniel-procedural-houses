@@ -43,8 +43,9 @@ npm run dev
   - *Edit* its points, bends and openings, or move it.
 - **Walk** through what you made, in the street and indoors. Every house with a door can be entered, in the village and among your walls
   too: rooms are furnished, stairs and ladders lead up, and the sun falls through the windows in beams.
+- **Finish:** the same house as designed, as a storybook miniature or as seen from the street, changed at once.
 - Time of day, snow, rain, fog, moss, dirt and wear change at once, without rebuilding.
-- Projects are kept in the browser, and travel as a link or a file. Export GLB models, or recipes for the library.
+- Projects are kept in the browser, and travel as a link or a file. Export GLB models, plain or with textures, or recipes for the library.
 
 ![A castle court, drawn as four walls](docs/images/walls.jpg)
 

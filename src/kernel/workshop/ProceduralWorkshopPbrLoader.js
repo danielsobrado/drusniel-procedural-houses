@@ -6,6 +6,8 @@ const MAX_CACHED_SETS = 24;
 const BASE_SET_CACHE = new Map();
 const PROCEDURAL_SET_CACHE = new Map();
 const MAP_SLOTS = ['map', 'normalMap', 'bumpMap', 'aoMap', 'roughnessMap', 'metalnessMap'];
+/** What a material still waits for. */
+const COMING = new WeakMap();
 let sharedLoader = null;
 
 function textureLoader() {
@@ -125,12 +127,18 @@ export function applyWorkshopPbrAssetMaps(material, preset) {
   if (base.loaded) {
     bindDecodedSet(material, base, preset, owned);
   } else {
+    COMING.set(material, base.promise);
     const initialMaps = Object.fromEntries(MAP_SLOTS.map(slot => [slot, material[slot]]));
     base.promise.then((resolved) => {
       if (!disposed) bindDecodedSet(material, resolved, preset, owned, initialMaps);
     }).catch(() => { /* Keep procedural fallback if offline or asset fails to load. */ });
   }
   return true;
+}
+
+/** Resolves when the scanned maps of a material are on it, and rejects when they could not be loaded. */
+export async function workshopMapsReady(material) {
+  await COMING.get(material);
 }
 
 function makeDataTexture(pixels, size, colorSpace, name) {

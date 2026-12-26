@@ -5,6 +5,7 @@ import {
   type HouseLevel, type HouseRecipe, type HouseReshape
 } from '../library/index';
 import type { Control, ControlGroup, Option, Range, RangeControl, ToggleControl } from './controls';
+import { HOUSE_LOOKS, type HouseLookId } from '../library/three/looks';
 import { materialOptions } from './materialOptions';
 import { wallGroups } from './wallParameters';
 
@@ -226,6 +227,14 @@ const villageGroups = (): ControlGroup[] => [
 ];
 
 const stageGroups = (): ControlGroup[] => [
+  {
+    id: 'finish', tab: 'look', label: 'Finish', controls: [{
+      type: 'chips', id: 'scene-look', label: 'Finish', words: 'style storybook miniature realistic street cosy treatment',
+      options: Object.entries(HOUSE_LOOKS).map(([id, { label }]) => ({ id, label })),
+      read: ({ scene }) => scene.look,
+      write: (project, value) => ({ ...project, scene: { ...project.scene, look: value as HouseLookId } })
+    }]
+  },
   {
     id: 'weather', tab: 'surface', label: 'Weather', controls: [look('snow', 'Snow', SHARE, { words: 'winter' }), look('wet', 'Rain wet', SHARE, { words: 'puddles' })]
   },

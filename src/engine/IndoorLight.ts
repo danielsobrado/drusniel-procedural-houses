@@ -1,3 +1,4 @@
+import type { PerspectiveCamera } from 'three/webgpu';
 import { HOUSE_SUN_SHAFTS, createDustMotes } from '../library/three/index';
 import type { LabStage } from './LabStage';
 import type { OpenHouse, OpenHouses } from './OpenHouses';
@@ -14,6 +15,7 @@ export class IndoorLight {
   private lit: OpenHouse | null = null;
   private adapted = 1;
   private wanted = 1;
+  private readonly see = (camera: PerspectiveCamera): void => HOUSE_SUN_SHAFTS.see(camera.position);
   private readonly motes = createDustMotes();
   /** Dust only drifts while somebody is indoors to see it. */
   private readonly drift = (seconds: number): boolean => {
@@ -31,6 +33,7 @@ export class IndoorLight {
 
   public constructor(private readonly stage: LabStage, private readonly houses: OpenHouses) {
     stage.scene.add(this.motes.object);
+    stage.beforeDrawing.add(this.see);
   }
 
   public visit(x: number, z: number, foot: number): void {
@@ -72,6 +75,7 @@ export class IndoorLight {
   public dispose(): void {
     this.stage.tasks.delete(this.task);
     this.stage.tasks.delete(this.drift);
+    this.stage.beforeDrawing.delete(this.see);
     this.motes.dispose();
     this.stage.adapt(1);
     HOUSE_SUN_SHAFTS.clear();

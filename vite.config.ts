@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [thumbnailWriter()],
   server: { watch: { ignored: ['**/public/thumbnails/**'] } },
   resolve: { dedupe: ['three'] },
-  optimizeDeps: { include: ['three', 'three/webgpu', 'three/tsl'] },
+  optimizeDeps: { include: ['three', 'three/webgpu', 'three/tsl', 'three/addons/exporters/GLTFExporter.js'] },
   worker: { format: 'es' },
   build: { target: 'es2022', chunkSizeWarningLimit: 1600 },
   test: {

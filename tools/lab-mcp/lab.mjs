@@ -101,6 +101,30 @@ export class Lab {
     });
   }
 
+  /** A house as a GLB, made the way the Lab's export makes it. @returns {Promise<Buffer>} */
+  model({ design, seed = 7, level = 'near', textures = true, materials = {} }) {
+    return this.#inTurn(async () => {
+      const page = await this.#open();
+      const url = await page.evaluate(async (wanted) => {
+        const [{ createHouseRecipe }, { createHouse, exportHouseGlb }] = await Promise.all([import('/src/library/presets.ts'), import('/src/library/three/index.ts')]);
+        const { withHouseMaterial } = await import('/src/library/index.ts');
+        const recipe = Object.entries(wanted.materials).reduce((made, [family, preset]) => withHouseMaterial(made, family, preset), createHouseRecipe(wanted.design, { seed: wanted.seed }));
+        const house = await createHouse(recipe, { levels: [wanted.level] });
+        try {
+          const blob = await exportHouseGlb(house, recipe, { textures: wanted.textures });
+          return await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.readAsDataURL(blob);
+          });
+        } finally {
+          house.dispose();
+        }
+      }, { design, seed, level, textures, materials });
+      return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+    });
+  }
+
   options() {
     return this.#inTurn(async () => (await this.#open()).evaluate(async () => {
       const [{ HOUSE_PRESETS }, { LAB }, { startProject }] = await Promise.all([import('/src/library/presets.ts'), import('/src/config/labConfig.ts'), import('/src/app/Project.ts')]);
