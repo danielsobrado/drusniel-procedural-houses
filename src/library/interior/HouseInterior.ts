@@ -14,7 +14,18 @@ export interface HouseRoomOpening extends HouseOpening {
   readonly reach: number;
 }
 
+/** What stands in a room, and which way it faces. */
+export interface HousePiece {
+  readonly id: string;
+  readonly x: number;
+  readonly z: number;
+  readonly yaw: number;
+}
+
 export interface HouseRoom {
+  readonly pieces: readonly HousePiece[];
+  /** What it is for, such as `tavern`, `guest` or `store`. */
+  readonly use: string;
   readonly floor: number;
   readonly ceiling: number;
   /** Square metres. */

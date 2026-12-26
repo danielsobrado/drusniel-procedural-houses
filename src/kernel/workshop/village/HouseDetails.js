@@ -1,3 +1,4 @@
+import { noteFlue } from '../OpenHouseMode.js';
 import { beveledBox, cylinder } from '../ProceduralWorkshopGeometry.js';
 import { detailedEnvelope, shadeVertices } from '../../craft/Weathering.js';
 import { craft } from '../../craft/settings.generated.js';
@@ -26,6 +27,7 @@ export function tradeChimneyPots(architecture, authoredPots) {
  * core, so the stack reads as built stone rather than a textured box.
  */
 export function buildChimney(kit, { x, z, width = 0.9, depth = 0.9, y0, y1, pots = 2 }) {
+  noteFlue(x, z);
   const shell = 0.2;
   const box = { x0: x - width / 2, x1: x + width / 2, z0: z - depth / 2, z1: z + depth / 2, y0, y1 };
   kit.add('mortar', beveledBox({

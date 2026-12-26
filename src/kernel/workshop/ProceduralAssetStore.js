@@ -246,6 +246,8 @@ export function normalizeProceduralRecipe(input = {}) {
     // settlement draws its own leaf swung back, and a room behind it). Present
     // only when set, so authored and saved recipes are unchanged.
     ...(source.openDoorId == null ? {} : { openDoorId: requireString(source.openDoorId, 'Open door') }),
+    // What the building is for and where it stands. Present only when set, as above.
+    ...(source.context == null ? {} : { context: normalizeContext(source.context) }),
     ivy: optionalBoolean(source.ivy, 'Procedural ivy', false),
     remesh: optionalBoolean(source.remesh, 'Remeshing', true),
     albedo: optionalBoolean(source.albedo, 'Procedural albedo', true),
@@ -256,6 +258,19 @@ export function normalizeProceduralRecipe(input = {}) {
     openingAttachments: normalizeOpeningAttachments(source.openingAttachments),
     openingAssemblies: normalizeOpeningAssemblies(source.openingAssemblies),
   });
+}
+
+const CONTEXT_NAME = /^[a-z][a-z-]{0,31}$/u;
+
+function normalizeContext(input) {
+  const source = requireObject(input, 'Context');
+  const context = {};
+  for (const field of ['region', 'use']) {
+    if (source[field] == null) continue;
+    if (!CONTEXT_NAME.test(requireString(source[field], `Context ${field}`))) throw new Error(`Context ${field} is not a name: ${source[field]}.`);
+    context[field] = source[field];
+  }
+  return Object.freeze(context);
 }
 
 export function createProceduralAssetRecord(input, existingKeys = new Set()) {

@@ -5,8 +5,7 @@ import { createProceduralWorkshopComponentParts } from '../kernel/workshop/Proce
 import { withOpenHouse } from '../kernel/workshop/OpenHouseMode.js';
 import { withGeometryOnly } from '../kernel/workshop/WorkshopGeometryMode.js';
 import { meshBytes, type HouseComponent, type HouseLevel, type HouseMesh, type HousePart, type HouseSlot } from './HouseMesh';
-import { buildInterior } from './interior/buildInterior';
-import type { HouseOpening } from './interior/HouseInterior';
+import { buildInterior, type NotedOpenings } from './interior/buildInterior';
 import { stopwatch } from './stopwatch';
 import { lighterHouse } from './lighterHouse';
 import { boundsOf, type OpenPart } from './meshPieces';
@@ -44,12 +43,12 @@ type KernelParts = readonly KernelPart[] & {
   readonly stats: { readonly stones: number };
 };
 
-function kernelParts(recipe: HouseRecipe, components: boolean, interior: boolean): { built: KernelParts; openings: readonly HouseOpening[] } {
+function kernelParts(recipe: HouseRecipe, components: boolean, interior: boolean): { built: KernelParts; noted: NotedOpenings } {
   const build = (): KernelParts => withGeometryOnly(() =>
     createProceduralWorkshopComponentParts(recipe, { separateRegions: components })) as unknown as KernelParts;
-  if (!interior) return { built: build(), openings: [] };
-  const { result, openings } = withOpenHouse(build);
-  return { built: result, openings: openings as unknown as readonly HouseOpening[] };
+  if (!interior) return { built: build(), noted: { openings: [], flues: [] } };
+  const { result, openings, flues } = withOpenHouse(build);
+  return { built: result, noted: { openings, flues } as unknown as NotedOpenings };
 }
 
 function array(geometry: BufferGeometry, name: string): Float32Array | null {
@@ -79,7 +78,7 @@ function packPart(part: KernelPart): OpenPart {
 interface OpenHouse {
   readonly parts: readonly OpenPart[];
   readonly components: readonly KernelComponent[];
-  readonly openings: readonly HouseOpening[];
+  readonly noted: NotedOpenings;
   readonly stones: number;
   readonly steps: Readonly<Record<string, number>>;
 }
@@ -87,19 +86,19 @@ interface OpenHouse {
 /** Everything but shade and levels. The middle and the far level start from the same plain house. */
 function build(recipe: HouseRecipe, plain: boolean, components: boolean, interior = false): OpenHouse {
   const watch = stopwatch();
-  const { built, openings } = kernelParts(plain ? normalizeHouseRecipe({ ...recipe, detail: 1, ivy: false }) : recipe, components, interior);
+  const { built, noted } = kernelParts(plain ? normalizeHouseRecipe({ ...recipe, detail: 1, ivy: false }) : recipe, components, interior);
   watch.lap('shape');
   const parts = built.map(packPart).filter(({ indices }) => indices.length > 0);
   watch.lap('weld');
   if (parts.length === 0) throw new Error('This recipe builds nothing.');
-  return { parts, components: built.components, openings, stones: built.stats.stones, steps: watch.steps };
+  return { parts, components: built.components, noted, stones: built.stats.stones, steps: watch.steps };
 }
 
 function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interior = false): HouseMesh {
   const watch = stopwatch();
   const shell = level === 'near' ? house.parts : lighterHouse(house.parts, recipe, level);
   if (level !== 'near') watch.lap('lighten');
-  const furnished = interior ? buildInterior(recipe, shell, boundsOf(shell), house.openings, watch.lap) : null;
+  const furnished = interior ? buildInterior(recipe, shell, boundsOf(shell), house.noted, watch.lap) : null;
   const open = furnished?.parts ?? shell;
   const occlusion = bakeOcclusion(open);
   watch.lap('occlusion');

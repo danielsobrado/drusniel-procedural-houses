@@ -95,6 +95,12 @@ export class Walker {
     this.stand(place, 0);
   }
 
+  /** Looks up or down, in radians. */
+  public tilt(angle: number): void {
+    this.pitch = THREE.MathUtils.clamp(angle, -STEEPEST, STEEPEST);
+    this.aim();
+  }
+
   /** The same on a floor over the ground. */
   public stand(place: { x: number; z: number; yaw: number }, foot: number): void {
     Object.assign(this.place, place);

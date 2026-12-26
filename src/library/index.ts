@@ -21,7 +21,7 @@ export {
   type HouseSlot,
   type HouseStats
 } from './HouseMesh';
-export type { HouseInterior, HouseOpening, HouseRoom, HouseRoomOpening, HouseWay } from './interior/HouseInterior';
+export type { HouseInterior, HouseOpening, HousePiece, HouseRoom, HouseRoomOpening, HouseWay } from './interior/HouseInterior';
 export type { HouseStoreOptions } from './houseStore';
 export { generateHouse, generateHouseLevels, type GenerateHouseOptions } from './generateHouse';
 export { createFootprint, type Footprint, type FootprintOptions } from './footprint';

@@ -1,12 +1,14 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, cameraProjectionMatrix, cameraViewMatrix, frontFacing, hash, instanceIndex, positionGeometry, sin, smoothstep, vec4, abs, attribute, cameraPosition, dot, exp, float, int, length, materialColor, materialEmissive, materialReference, max, min, mix, normalWorld, normalize,
+  Fn, If, Loop, cameraProjectionMatrix, cameraViewMatrix, frontFacing, fwidth, hash, instanceIndex, positionGeometry, sin, smoothstep, vec4, abs, attribute, cameraPosition, dot, exp, float, int, length, materialColor, materialEmissive, materialReference, max, min, mix, normalWorld, normalize,
   positionWorld, step, uniform, uniformArray, uv, vec2, vec3, vertexColor,
 } from 'three/tsl';
 import { NOISE, planarNoise } from './houseNoise.js';
 
 /** The vertex attribute of an open house: the sky a point sees through doors and windows (1 outdoors), and firelight. */
 export const HOUSE_ROOM_ATTRIBUTE = 'houseRoom';
+/** The vertex attribute of what stands in a room: roughness, metalness, pattern and wear, 0..1. See `stuff.ts`. */
+export const HOUSE_SURFACE_ATTRIBUTE = 'houseSurface';
 /** Openings that throw a beam at once. A beam costs a few multiplications in each pixel of the house, and no pass of its own. */
 export const MAX_SUN_SHAFTS = 8;
 const VECTORS = 4;
@@ -129,21 +131,65 @@ export function lightRooms(material, { weather, shafts }) {
   material.emissiveNode = glow.add(warm).add(albedo.rgb.mul(shafts.room).mul(own).mul(inside)).add(shaftLight(shafts));
 }
 
+/** Patterns that a surface's byte counts, a fifth of the way each. */
+const PATTERN = Object.freeze({ grain: 0, weave: 1, mineral: 2, smooth: 3, end: 4 });
+const RUST = vec3(0.19, 0.075, 0.028);
+
+/**
+ * What a smooth thing gives back of a room. A room's light is baked, so no lamp makes a highlight: windows stand round the
+ * eye's height, and a mirrored look that leaves about level meets one, or the fire.
+ */
+function roomShine(gloss, metal, tint, { weather, shafts }) {
+  const sight = normalize(cameraPosition.sub(positionWorld));
+  const back = normalWorld.mul(dot(normalWorld, sight).mul(2)).sub(sight);
+  const rim = dot(normalWorld, sight).clamp(0, 1).oneMinus().pow(4).mul(0.88).add(0.1);
+  const level = exp(back.y.sub(0.12).mul(mix(float(2.2), float(6), gloss)).pow(2).negate());
+  const window = shafts.room.mul(sky()).mul(3.4);
+  const ember = FIRELIGHT.mul(fire()).mul(mix(float(1.1), float(1.6), weather.dusk));
+  return window.add(ember).mul(level).mul(mix(rim, float(0.85), metal)).mul(gloss.mul(gloss)).mul(mix(vec3(1), tint.mul(2.2), metal));
+}
+
 /** Everything inside a house in one material: its vertices say what it is, and the grain follows its length. */
 export function createRoomMaterial({ weather, shafts }) {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.82, metalness: 0 });
   material.userData.workshopSlot = 'room';
   material.shadowSide = THREE.DoubleSide;
   const tint = vertexColor().rgb;
+  const kind = attribute(HOUSE_SURFACE_ATTRIBUTE, 'vec4');
+  const pattern = kind.z.mul(5), wear = kind.w;
+  const is = (wanted) => step(abs(pattern.sub(wanted)), 0.5);
   const grain = planarNoise(NOISE.fbm, vec2(uv().x.mul(21), uv().y.mul(3.4)));
   const worn = planarNoise(NOISE.patch, uv().mul(3.1));
-  const surface = tint.mul(grain.sub(0.5).mul(0.6).add(worn.sub(0.5).mul(0.4)).add(1).max(0.25));
+  const grit = planarNoise(NOISE.grit, uv().mul(26));
+  const cloud = planarNoise(NOISE.fbm, uv().mul(7));
+  // Threads over and under, gone before they would shimmer.
+  const threads = uv().mul(520);
+  const weave = sin(threads.x).mul(sin(threads.y)).mul(smoothstep(1.6, 0.5, max(fwidth(threads.x), fwidth(threads.y))));
+  const wood = grain.sub(0.5).mul(0.55).add(worn.sub(0.5).mul(0.4)).add(grit.sub(0.5).mul(0.12)).add(1);
+  const change = is(PATTERN.grain).mul(wood)
+    .add(is(PATTERN.weave).mul(weave.mul(0.2).add(worn.sub(0.5).mul(0.45)).add(cloud.sub(0.5).mul(0.2)).add(1)))
+    .add(is(PATTERN.mineral).mul(cloud.sub(0.5).mul(0.42).add(worn.sub(0.5).mul(0.4)).add(grit.sub(0.5).mul(0.42)).add(1)))
+    .add(is(PATTERN.smooth).mul(worn.sub(0.5).mul(0.18).add(1)))
+    .add(is(PATTERN.end).mul(sin(cloud.mul(34)).mul(0.16).add(grit.sub(0.5).mul(0.3)).add(0.95)));
+  // Use has rubbed wood pale in places, and what was left damp has rusted.
+  const rubbed = smoothstep(0.42, 0.72, worn.mul(0.6).add(cloud.mul(0.4))).mul(wear);
+  // Coloured glass is pale where one looks straight through it and deep at its rim.
+  const through = dot(normalWorld, normalize(cameraPosition.sub(positionWorld))).clamp(0, 1);
+  const glass = is(PATTERN.smooth).mul(step(kind.x, 0.12));
+  const base = tint.mul(change.max(0.25)).mul(mix(float(1), mix(float(0.45), float(1.7), through), glass));
+  const used = mix(base, base.mul(1.22).add(0.012), rubbed.mul(is(PATTERN.grain)));
+  const rust = rubbed.mul(kind.y).mul(is(PATTERN.mineral));
+  const surface = mix(used, RUST.mul(change), rust.mul(0.85));
+  const roughness = kind.x.add(grit.sub(0.5).mul(0.16)).add(grain.sub(0.5).mul(is(PATTERN.grain)).mul(0.2)).sub(rubbed.mul(is(PATTERN.grain)).mul(0.14)).add(rust.mul(0.4)).clamp(0.06, 1);
+  const metal = kind.y.mul(rust.oneMinus());
   const flame = step(0.998, fire());
   material.colorNode = surface;
-  material.roughnessNode = grain.mul(0.25).add(0.66);
+  material.roughnessNode = roughness;
+  material.metalnessNode = metal.mul(0.6);
   material.aoNode = sky().mul(SKY_IN_ROOM);
   const warm = surface.mul(FIRELIGHT).mul(fire()).mul(mix(float(2), float(2.8), weather.dusk));
-  material.emissiveNode = mix(warm.add(surface.mul(shafts.room).mul(sky())), tint.mul(FLAME_GAIN), flame).add(shaftLight(shafts));
+  const lit = warm.add(surface.mul(shafts.room).mul(sky())).add(roomShine(roughness.oneMinus(), metal, surface, { weather, shafts }));
+  material.emissiveNode = mix(lit, tint.mul(FLAME_GAIN), flame).add(shaftLight(shafts));
   return material;
 }
 

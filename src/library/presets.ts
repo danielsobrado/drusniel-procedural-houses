@@ -4,6 +4,7 @@ import {
 } from '../kernel/workshop/ProceduralWorkshopArchetypeCatalog.js';
 import { SHAPE_PRESETS } from '../kernel/workshop/shapes/ShapePresets.js';
 import { BUILTIN_WORKSHOP_MATERIAL_PRESETS } from '../kernel/workshop/ProceduralWorkshopMaterialConfig.js';
+import { contextOf } from './interior/interiorConfig';
 import { normalizeHouseRecipe, type HouseArchetype, type HouseRecipe, type HouseRecipeInput } from './HouseRecipe';
 
 /** A design to start from. */
@@ -86,7 +87,7 @@ export const HOUSE_PRESETS: readonly HousePreset[] = Object.freeze(
 export function createHouseRecipe(presetId: string, changes: HouseRecipeInput = {}): HouseRecipe {
   const entry = ENTRIES.get(presetId);
   if (!entry) throw new Error(`Unknown house preset: ${presetId}.`);
-  return normalizeHouseRecipe({ ...entry.recipe(), ...changes });
+  return normalizeHouseRecipe({ context: contextOf(presetId), ...entry.recipe(), ...changes });
 }
 
 /** A material that a region or a family can be given by its id. */

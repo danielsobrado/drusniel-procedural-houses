@@ -19,8 +19,11 @@ export interface Shot {
   readonly scene?: Partial<SceneLook>;
   /** From where to where. Left out, the whole scene is seen from `bearing` and `lift`, in degrees. `street` is an eye at this height where a walk begins. */
   readonly camera?: { readonly from?: Triple; readonly to?: Triple; readonly bearing?: number; readonly lift?: number; readonly closer?: number; readonly street?: number };
-  /** Stands in a room and looks at its brightest window, or turned from it by `turn` degrees. */
-  readonly inside?: { readonly room?: number; readonly window?: number; readonly turn?: number; readonly back?: number };
+  /**
+   * Stands in a room and looks at its brightest window, or turned from it by `turn` degrees. With `beside` it stands `back` metres before that
+   * piece of furniture, `turn` degrees round it. `tilt` looks down when it is negative.
+   */
+  readonly inside?: { readonly room?: number; readonly window?: number; readonly turn?: number; readonly back?: number; readonly beside?: string; readonly tilt?: number };
   /** Leaves the panels of the Lab in the picture. */
   readonly panels?: boolean;
 }
@@ -47,7 +50,7 @@ export interface ShotReport {
   readonly triangles: number;
   readonly drawCalls: number;
   /** Rooms of the house that was entered, with what they have. */
-  readonly rooms?: readonly { readonly floor: number; readonly area: number; readonly windows: number; readonly doors: number }[];
+  readonly rooms?: readonly { readonly floor: number; readonly area: number; readonly windows: number; readonly doors: number; readonly use: string; readonly pieces: string }[];
 }
 
 const LONGEST_WAIT = 90_000;
@@ -89,7 +92,7 @@ function setPanels(shown: boolean): void {
   document.head.append(style);
 }
 
-async function goInside(app: App, { room = 0, window: pick = 0, turn = 0, back = 1.2 }: NonNullable<Shot['inside']>): Promise<ShotReport['rooms']> {
+async function goInside(app: App, { room = 0, window: pick = 0, turn = 0, back = 1.2, beside, tilt = 0 }: NonNullable<Shot['inside']>): Promise<ShotReport['rooms']> {
   app.show('walk');
   app.tools.walk?.approach();
   await until(() => (app.tools.walk?.open.length ?? 0) > 0, 'a house to open. It may have no room to go into');
@@ -103,14 +106,17 @@ async function goInside(app: App, { room = 0, window: pick = 0, turn = 0, back =
   const sunny = ([x, z]: readonly [number, number]): number => x * from.x + z * from.z;
   const windows = chosen.openings.filter(({ kind }) => kind === 'window').sort((a, b) => sunny(b.normal) - sunny(a.normal));
   const target = windows[pick] ?? chosen.openings[0];
-  const [mx, mz] = chosen.middle;
-  const yaw = (target ? Math.atan2(mx - target.centre[0], mz - target.centre[2]) : 0) + turn * DEGREE;
+  const piece = beside === undefined ? undefined : chosen.pieces.find(({ id }) => id === beside);
+  if (beside !== undefined && !piece) throw new Error(`There is no ${beside} in this room, only ${chosen.pieces.map(({ id }) => id).join(', ')}.`);
+  const [mx, mz] = piece ? [piece.x, piece.z] : chosen.middle;
+  const yaw = (piece ? piece.yaw : target ? Math.atan2(mx - target.centre[0], mz - target.centre[2]) : 0) + turn * DEGREE;
   // The room's own frame turns with the house.
   const [x, z] = [mx + Math.sin(yaw) * back, mz + Math.cos(yaw) * back];
   const [cos, sin] = [Math.cos(source.yaw), Math.sin(source.yaw)];
   walk.body.stand({ x: source.x + x * cos + z * sin, z: source.z - x * sin + z * cos, yaw: yaw + source.yaw }, Math.max(0, chosen.floor));
-  return rooms.map(({ floor, area, openings }) => ({
-    floor, area: Math.round(area), windows: openings.filter(({ kind }) => kind === 'window').length, doors: openings.filter(({ kind }) => kind !== 'window').length
+  walk.body.tilt(tilt * DEGREE);
+  return rooms.map(({ floor, area, openings, use, pieces }) => ({
+    use, pieces: pieces.map(({ id }) => id).join(' '), floor, area: Math.round(area), windows: openings.filter(({ kind }) => kind === 'window').length, doors: openings.filter(({ kind }) => kind !== 'window').length
   }));
 }
 

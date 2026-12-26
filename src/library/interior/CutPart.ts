@@ -2,9 +2,9 @@ import type { OpenPart } from '../meshPieces';
 
 export type Place = readonly [number, number, number];
 type Triangle = readonly [number, number, number];
-type Channel = 'positions' | 'normals' | 'uvs' | 'colors';
+type Channel = 'positions' | 'normals' | 'uvs' | 'colors' | 'surface';
 
-const SIZES: Readonly<Record<Channel, number>> = { positions: 3, normals: 3, uvs: 2, colors: 3 };
+const SIZES: Readonly<Record<Channel, number>> = { positions: 3, normals: 3, uvs: 2, colors: 3, surface: 4 };
 
 const OPEN_AIR = 255 << 8;
 
@@ -12,7 +12,7 @@ const OPEN_AIR = 255 << 8;
 export class CutPart {
   public count: number;
 
-  private readonly added: Record<Channel, number[]> = { positions: [], normals: [], uvs: [], colors: [] };
+  private readonly added: Record<Channel, number[]> = { positions: [], normals: [], uvs: [], colors: [], surface: [] };
   private readonly channels: readonly Channel[];
   private readonly first: number;
   private readonly middles = new Map<number, number>();
@@ -81,6 +81,7 @@ export class CutPart {
         ...part,
         positions: channel('positions'), normals: channel('normals'),
         uvs: part.uvs && channel('uvs'), colors: part.colors && channel('colors'),
+        surface: part.surface ? Uint8Array.from(channel('surface')) : null,
         indices: used.length > 65535 ? new Uint32Array(next) : new Uint16Array(next)
       },
       light: lit

@@ -24,6 +24,8 @@ export interface HousePart {
   readonly occlusion: Uint8Array;
   /** In an open house, two bytes a vertex: the sky seen through doors and windows (255 outdoors), and firelight (255 is flame). */
   readonly room: Uint8Array | null;
+  /** On what stands in the rooms, four bytes a vertex: roughness, metalness, pattern and wear. */
+  readonly surface?: Uint8Array | null;
   readonly indices: Uint16Array | Uint32Array;
 }
 
@@ -67,7 +69,7 @@ export interface HouseMesh {
 
 /** Every array of a part. */
 export function partArrays(part: Omit<HousePart, 'occlusion'> & Partial<Pick<HousePart, 'occlusion'>>): (Float32Array | Uint8Array | Uint16Array | Uint32Array)[] {
-  return [part.positions, part.normals, part.uvs, part.colors, part.occlusion, part.room, part.indices].filter((array) => array !== null && array !== undefined);
+  return [part.positions, part.normals, part.uvs, part.colors, part.occlusion, part.room, part.surface, part.indices].filter((array) => array !== null && array !== undefined);
 }
 
 /** What a mesh takes in memory: its buffers. */

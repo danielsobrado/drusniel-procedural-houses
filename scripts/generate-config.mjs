@@ -6,13 +6,21 @@ import yaml from 'js-yaml';
 
 const check = process.argv.includes('--check');
 const root = new URL('../', import.meta.url);
-const output = new URL('src/config/lab.generated.json', root);
 
-const text = `${JSON.stringify(yaml.load(await readFile(new URL('config/lab.yaml', root), 'utf8')), null, 2)}\n`;
-if (!check) await writeFile(output, text);
-else if ((await readFile(output, 'utf8')).replaceAll('\r\n', '\n') !== text) {
-  console.error('src/config/lab.generated.json is stale: run npm run generate:config');
-  process.exit(1);
+/** Files that are only read as they are written. */
+const PLAIN = {
+  'config/lab.yaml': 'src/config/lab.generated.json',
+  'config/interiors.yaml': 'src/library/interior/interiors.generated.json'
+};
+for (const [source, output] of Object.entries(PLAIN)) {
+  const text = `${JSON.stringify(yaml.load(await readFile(new URL(source, root), 'utf8')), null, 2)}\n`;
+  const now = await readFile(new URL(output, root), 'utf8').catch(() => '');
+  if (now.replaceAll('\r\n', '\n') === text) continue;
+  if (check) {
+    console.error(`${output} is stale: run npm run generate:config`);
+    process.exit(1);
+  }
+  await writeFile(new URL(output, root), text);
 }
 
 const walls = ['growth', 'joint-profiles', 'ruin-config', 'stone-color', 'stone-edge-wear', 'stone-lod', 'stone-relief', 'stone-rounding', 'tops-and-shading'];

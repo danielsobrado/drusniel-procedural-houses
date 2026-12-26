@@ -1,0 +1,499 @@
+{
+  "uses": [
+    {
+      "design": "*mountain-gate",
+      "use": "guard"
+    },
+    {
+      "design": "*cathedral",
+      "use": "nave"
+    },
+    {
+      "design": "*church",
+      "use": "nave"
+    },
+    {
+      "design": "*chapel",
+      "use": "nave"
+    },
+    {
+      "design": "*ermita",
+      "use": "nave"
+    },
+    {
+      "design": "*temple",
+      "use": "nave"
+    },
+    {
+      "design": "*chapterhouse",
+      "use": "nave"
+    },
+    {
+      "design": "*-inn-*",
+      "use": "tavern"
+    },
+    {
+      "design": "*coaching-inn",
+      "use": "tavern"
+    },
+    {
+      "design": "*tavern",
+      "use": "tavern"
+    },
+    {
+      "design": "*brewhouse",
+      "use": "tavern"
+    },
+    {
+      "design": "*bak*",
+      "use": "bakery"
+    },
+    {
+      "design": "*smithy",
+      "use": "smithy"
+    },
+    {
+      "design": "*forge*",
+      "use": "smithy"
+    },
+    {
+      "design": "*smelter",
+      "use": "smithy"
+    },
+    {
+      "design": "*archive*",
+      "use": "study"
+    },
+    {
+      "design": "*observatory",
+      "use": "study"
+    },
+    {
+      "design": "*academy*",
+      "use": "study"
+    },
+    {
+      "design": "*registry",
+      "use": "study"
+    },
+    {
+      "design": "*clerks*",
+      "use": "study"
+    },
+    {
+      "design": "*council*",
+      "use": "hall"
+    },
+    {
+      "design": "*assembly*",
+      "use": "hall"
+    },
+    {
+      "design": "*longhall",
+      "use": "hall"
+    },
+    {
+      "design": "*market-hall",
+      "use": "hall"
+    },
+    {
+      "design": "*fungus-hall",
+      "use": "hall"
+    },
+    {
+      "design": "*manor*",
+      "use": "hall"
+    },
+    {
+      "design": "*warehouse",
+      "use": "store"
+    },
+    {
+      "design": "*granary",
+      "use": "store"
+    },
+    {
+      "design": "*horreo",
+      "use": "store"
+    },
+    {
+      "design": "*boathouse",
+      "use": "store"
+    },
+    {
+      "design": "*-shop-*",
+      "use": "shop"
+    },
+    {
+      "design": "*-shop",
+      "use": "shop"
+    },
+    {
+      "design": "craft-*",
+      "use": "workshop"
+    },
+    {
+      "design": "*barn*",
+      "use": "stable"
+    },
+    {
+      "design": "*tower*",
+      "use": "guard"
+    },
+    {
+      "design": "*gate*",
+      "use": "guard"
+    },
+    {
+      "design": "*garrison",
+      "use": "guard"
+    },
+    {
+      "design": "*keep",
+      "use": "guard"
+    },
+    {
+      "design": "castle-*",
+      "use": "guard"
+    },
+    {
+      "design": "*house*",
+      "use": "home"
+    },
+    {
+      "design": "*farm*",
+      "use": "home"
+    }
+  ],
+  "volumes": [
+    {
+      "volume": "*stable*",
+      "use": "stable"
+    },
+    {
+      "volume": "*barn*",
+      "use": "stable"
+    },
+    {
+      "volume": "*byre*",
+      "use": "stable"
+    },
+    {
+      "volume": "*shed*",
+      "use": "store"
+    },
+    {
+      "volume": "*granary*",
+      "use": "store"
+    },
+    {
+      "volume": "*oven*",
+      "use": "store"
+    },
+    {
+      "volume": "*workroom*",
+      "use": "workshop"
+    }
+  ],
+  "regions": [
+    {
+      "design": "lumeshire-*",
+      "region": "lumeshire"
+    },
+    {
+      "design": "stonehold-*",
+      "region": "stonehold"
+    },
+    {
+      "design": "grukmar-orc-*",
+      "region": "grukmar-orc"
+    },
+    {
+      "design": "grukmar-goblin-*",
+      "region": "grukmar-goblin"
+    },
+    {
+      "design": "frostgard-*",
+      "region": "frostgard"
+    },
+    {
+      "design": "zuraldi-*",
+      "region": "zuraldi"
+    },
+    {
+      "design": "elenoria-*",
+      "region": "elenoria"
+    },
+    {
+      "design": "umbrakor-*",
+      "region": "umbrakor"
+    },
+    {
+      "design": "contia-*",
+      "region": "contia"
+    },
+    {
+      "design": "wyrmreach-*",
+      "region": "wyrmreach"
+    }
+  ],
+  "styles": {
+    "common": {
+      "frame": "#6e5542",
+      "top": "#a98258",
+      "beam": "#5e4b3b",
+      "boards": "#7d6853",
+      "ceiling": "#8a7458",
+      "stone": "#8d877c",
+      "flags": "#97907f",
+      "metal": "#3b3a3b",
+      "pot": "#a8623a",
+      "glass": "#5f7a52",
+      "linen": "#bdb49c",
+      "cloths": [
+        "#7d5042",
+        "#4f5c70",
+        "#8f8056",
+        "#5d6a4e"
+      ],
+      "clays": [
+        "#a2714e",
+        "#b2a184",
+        "#77806a"
+      ],
+      "floor": "boards",
+      "extras": {}
+    },
+    "lumeshire": {
+      "frame": "#5f4837",
+      "top": "#9c7d5a",
+      "cloths": [
+        "#465869",
+        "#7d4a40",
+        "#c6b796"
+      ],
+      "floor": "flags",
+      "flags": "#b3a88e"
+    },
+    "stonehold": {
+      "frame": "#4a3a2e",
+      "top": "#7d6a55",
+      "beam": "#4a3324",
+      "stone": "#7f7d7a",
+      "flags": "#75736f",
+      "metal": "#a8763c",
+      "pot": "#b8823f",
+      "cloths": [
+        "#7a3f2c",
+        "#3f4650",
+        "#8c6f3a"
+      ],
+      "clays": [
+        "#6b6a6d",
+        "#8a5a3a"
+      ],
+      "floor": "flags"
+    },
+    "grukmar-orc": {
+      "frame": "#3e2c20",
+      "top": "#6b4e36",
+      "beam": "#2e2119",
+      "boards": "#5a4431",
+      "stone": "#6f655b",
+      "flags": "#6a5d4f",
+      "metal": "#5a4236",
+      "pot": "#4a3a30",
+      "linen": "#8e7a5c",
+      "cloths": [
+        "#6a4630",
+        "#7a3a28",
+        "#54483a"
+      ],
+      "clays": [
+        "#6e4630",
+        "#5a4a3a"
+      ],
+      "floor": "flags"
+    },
+    "grukmar-goblin": {
+      "frame": "#5e5036",
+      "top": "#8b815f",
+      "beam": "#55492f",
+      "boards": "#7e7558",
+      "ceiling": "#7a6c48",
+      "stone": "#7f8270",
+      "metal": "#56705a",
+      "pot": "#56705a",
+      "glass": "#7f9a3e",
+      "linen": "#a39a72",
+      "cloths": [
+        "#5a6a3a",
+        "#7a5a2c",
+        "#6a4a4a"
+      ],
+      "clays": [
+        "#7b6a4e",
+        "#6a7050"
+      ],
+      "extras": {
+        "tavern": [
+          "net",
+          "baskets"
+        ],
+        "home": [
+          "baskets"
+        ],
+        "shop": [
+          "baskets"
+        ]
+      }
+    },
+    "frostgard": {
+      "frame": "#4a3a2f",
+      "top": "#a07c55",
+      "beam": "#35281f",
+      "boards": "#6d5644",
+      "ceiling": "#5a4838",
+      "stone": "#868d95",
+      "flags": "#7e858d",
+      "cloths": [
+        "#6e2f2a",
+        "#44536a",
+        "#a59a84",
+        "#59615a"
+      ],
+      "floor": "flags",
+      "extras": {
+        "tavern": [
+          "pegs",
+          "firewood"
+        ],
+        "home": [
+          "pegs",
+          "firewood"
+        ],
+        "hall": [
+          "firewood",
+          "pegs"
+        ],
+        "guest": [
+          "pegs"
+        ]
+      }
+    },
+    "zuraldi": {
+      "frame": "#72543e",
+      "top": "#ad8b64",
+      "beam": "#644a38",
+      "stone": "#b3a58b",
+      "flags": "#a89a80",
+      "metal": "#2b2c2e",
+      "pot": "#84583f",
+      "glass": "#5f8a6a",
+      "linen": "#ded6c2",
+      "cloths": [
+        "#7a4a40",
+        "#cfc8b6",
+        "#566a5b"
+      ],
+      "clays": [
+        "#a3725a",
+        "#c4b799"
+      ],
+      "floor": "flags",
+      "extras": {
+        "tavern": [
+          "casks"
+        ]
+      }
+    },
+    "elenoria": {
+      "frame": "#6f684f",
+      "top": "#a9a183",
+      "beam": "#6a6249",
+      "boards": "#8f8866",
+      "ceiling": "#a7a88b",
+      "stone": "#8d9483",
+      "metal": "#b8a66a",
+      "pot": "#b8a66a",
+      "glass": "#7fae8c",
+      "cloths": [
+        "#5f7a4e",
+        "#b8a66a",
+        "#6f8a8a"
+      ],
+      "clays": [
+        "#d4d8bf",
+        "#8fa07a"
+      ]
+    },
+    "umbrakor": {
+      "frame": "#3a3036",
+      "top": "#5a4e56",
+      "beam": "#2b2329",
+      "boards": "#4a4852",
+      "ceiling": "#47454f",
+      "stone": "#4a4852",
+      "flags": "#504e59",
+      "metal": "#4b4f5c",
+      "pot": "#5b5f6c",
+      "glass": "#8762c4",
+      "linen": "#7c7886",
+      "cloths": [
+        "#4a2f5e",
+        "#2f3a52",
+        "#5a3a4a"
+      ],
+      "clays": [
+        "#56545c",
+        "#6a5a7a"
+      ],
+      "floor": "flags"
+    },
+    "contia": {
+      "frame": "#4a3a2c",
+      "top": "#8a7050",
+      "beam": "#4a3a2c",
+      "stone": "#cfc8b8",
+      "flags": "#c2baa8",
+      "metal": "#9c7a3c",
+      "pot": "#9c7a3c",
+      "glass": "#6f9cc4",
+      "cloths": [
+        "#33507a",
+        "#8a7a4a",
+        "#5a2f3a"
+      ],
+      "clays": [
+        "#e2dccb",
+        "#5d8b81"
+      ],
+      "floor": "flags"
+    },
+    "wyrmreach": {
+      "frame": "#4a4540",
+      "top": "#8d867c",
+      "beam": "#4a4540",
+      "boards": "#7a746a",
+      "ceiling": "#77726a",
+      "stone": "#7a7b7e",
+      "flags": "#6e6f72",
+      "metal": "#6a4c38",
+      "pot": "#5e4a3a",
+      "glass": "#5f7f86",
+      "cloths": [
+        "#8a7a3a",
+        "#3f4f5a",
+        "#6a4a3a"
+      ],
+      "extras": {
+        "tavern": [
+          "net"
+        ],
+        "home": [
+          "net"
+        ]
+      }
+    }
+  }
+}

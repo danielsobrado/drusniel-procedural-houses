@@ -50,6 +50,8 @@ export interface HouseRecipe {
   /** Material preset by region id, over the family's. */
   readonly materialAreaOverrides: Readonly<Record<string, string | null>>;
   readonly componentTransforms: Readonly<Record<string, HouseComponentTransform>>;
+  /** What the building is for and where it stands, such as `{ use: 'tavern', region: 'zuraldi' }`. It furnishes the rooms and moves no wall. */
+  readonly context?: { readonly region?: string; readonly use?: string };
 }
 
 /** What a caller has to give: any part of a recipe. The rest takes the archetype's own proportions. */
