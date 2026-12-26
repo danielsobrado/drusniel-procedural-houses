@@ -75,4 +75,15 @@ The generators grew up in the [Drusniel world builder](https://github.com/daniel
 in the [Procedural Stone Lab](https://github.com/danielsobrado/drusniel-procedural-stones). Walls are drawn in the spirit of
 Tiny Glade; no code or art of that game is used.
 
+## Other Drusniel projects
+
+| Project | What it is | Links |
+|---|---|---|
+| Lore | The world of Drusniel: its story, realms and peoples | [Site](https://www.drusniel.com/) · [Code](https://github.com/danielsobrado/drusniel) |
+| Gods' End | A third-person exploration demo in the browser, set in that world | [Play](https://gods-end.com/) · [Code](https://github.com/danielsobrado/drusniel-gods-end) |
+| Stones | Boulders, cliffs, spires and carved rocks | [Lab](https://danielsobrado.github.io/drusniel-procedural-stones/) · [Code](https://github.com/danielsobrado/drusniel-procedural-stones) |
+| Houses | This project | [Lab](https://danielsobrado.github.io/drusniel-procedural-houses/) · [Code](https://github.com/danielsobrado/drusniel-procedural-houses) |
+| Textures | Layered procedural materials, with PBR export | [Lab](https://danielsobrado.github.io/drusniel-procedural-textures/) · [Code](https://github.com/danielsobrado/drusniel-procedural-textures) |
+| Valleys | Grass, trees, undergrowth and whole planted valleys | [Lab](https://danielsobrado.github.io/drusniel-procedural-valleys/) · [Code](https://github.com/danielsobrado/drusniel-procedural-valleys) |
+
 MIT. Textures are CC0: see [which licence covers what](LICENSE-LAB.md) and the [third-party notices](THIRD_PARTY_NOTICES.md).
