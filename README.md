@@ -81,6 +81,8 @@ changed: see [using the library](docs/library.md) and [a complete example](examp
 
 ## Working on it
 
+See the [quality and performance roadmap](docs/Drusniel-House-Lab-Roadmap.md) and the [implementation prompt](docs/house-lab-implementation-prompt.md) for the next stages of the Lab.
+
 ```bash
 npm run verify
 npm run pack:check
