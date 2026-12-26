@@ -11,12 +11,16 @@ export interface LitRoom {
 /** Vertices this close, in metres, that face the same way share their light. */
 const PLACE = 0.22;
 /** What floor and walls throw back into every corner, as a share of what comes in. */
-const BOUNCE = 0.62;
-const DARKEST = 0.06;
+const BOUNCE = 0.17;
+const DARKEST = 0.018;
+/** A ceiling sees the ground through a window, not the sky. */
+const CEILING = 0.42;
 const FIRE = 0.9;
 /** How far off a face the light is looked up, to tell the room's side of a wall from the street's. */
 const OFF = 0.13;
 const SEEN = 0.03;
+const BEFORE_WALL = [0.3, 0.55, 0.8];
+const ASIDE = [0, 0.3, -0.3];
 /** The longest edge, in metres, of a piece in a room. */
 const LARGEST = 1;
 
@@ -104,8 +108,12 @@ class RoomLightBaker {
       const [x0, z0, x1, z1] = plan.bounds;
       if (px < x0 - 0.15 || px > x1 + 0.15 || pz < z0 - 0.15 || pz > z1 + 0.15 || Math.max(y, high) < plan.floor - 0.08 || Math.min(y, low) > plan.ceiling + 0.06) return false;
       return plan.has(px, pz) || plan.has(x + nx * 0.28, z + nz * 0.28)
+        // A wall behind a hearth, a barrel or in a corner has no free floor right before it.
+        || Math.abs(ny) < 0.5 && BEFORE_WALL.some((far) => ASIDE.some((side) => plan.has(x + nx * far - nz * side, z + nz * far + nx * side)))
         // Floors, ceilings and what stands on them: anything beside free floor.
         || Math.abs(ny) > 0.6 && [-0.15, 0.15].some((d) => plan.has(px + d, pz) || plan.has(px, pz + d))
+        // The last strip of floor, where a chest or the wall's own foot leaves no room to stand.
+        || Math.abs(ny) > 0.6 && Math.min(px - x0, x1 - px, pz - z0, z1 - pz) > -0.22 && [0.3, 0.5, -0.3, -0.5].some((d) => plan.has(px + d, pz) || plan.has(px, pz + d))
         || Math.min(px - x0, x1 - px, pz - z0, z1 - pz) > 0.25 && nearFloor(plan, px, pz);
     });
   }
@@ -136,14 +144,15 @@ function lightAt({ plan, lights }: LitRoom, spread: number, x: number, y: number
     const leaving = Math.max(0, (dx * normal[0] + dz * normal[1]) / distance);
     const facing = Math.max(0, (dx * nx + dy * ny + dz * nz) / distance * 0.8 + 0.2);
     const area = width * height;
-    sky += (area * leaving * facing) / (Math.PI * square + area) * 1.5;
+    sky += (area * leaving * facing) / (Math.PI * square + area) * 0.95;
   }
+  if (ny < -0.5) sky *= CEILING;
   let fire = 0;
   for (const { at, strength } of lights) {
     const [dx, dy, dz] = [at[0] - x, at[1] - y, at[2] - z];
     const square = dx * dx + dy * dy + dz * dz;
     const facing = Math.max(0.12, ((dx * nx + dy * ny + dz * nz) / Math.sqrt(square + 1e-4)) * 0.75 + 0.25);
-    fire += (strength * FIRE * facing) / (0.7 + square * 0.55);
+    fire += (strength * FIRE * facing) / (0.5 + square * 1.25);
   }
   // 255 is the open air.
   return (Math.round(Math.min(1, sky) * 250) << 8) | Math.round(Math.min(1, fire) * 254);

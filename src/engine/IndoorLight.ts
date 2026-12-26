@@ -1,10 +1,10 @@
-import { HOUSE_SUN_SHAFTS } from '../library/three/index';
+import { HOUSE_SUN_SHAFTS, createDustMotes } from '../library/three/index';
 import type { LabStage } from './LabStage';
 import type { OpenHouse, OpenHouses } from './OpenHouses';
 import { intoFrame } from './walkGround';
 
 /** An eye that comes in from the street sees more after a moment. */
-const INDOOR_EXPOSURE = 1.75;
+const INDOOR_EXPOSURE = 1.95;
 const ADAPT_PER_SECOND = 1.6;
 /** Neighbours farther away than this do not shade a window. */
 const SHADES_WITHIN = 26;
@@ -14,6 +14,12 @@ export class IndoorLight {
   private lit: OpenHouse | null = null;
   private adapted = 1;
   private wanted = 1;
+  private readonly motes = createDustMotes();
+  /** Dust only drifts while somebody is indoors to see it. */
+  private readonly drift = (seconds: number): boolean => {
+    this.motes.drift(seconds);
+    return true;
+  };
   private readonly task = (seconds: number): boolean => {
     this.adapted += (this.wanted - this.adapted) * (1 - Math.exp(-ADAPT_PER_SECOND * seconds));
     const there = Math.abs(this.wanted - this.adapted) < 0.004;
@@ -23,11 +29,15 @@ export class IndoorLight {
     return !there;
   };
 
-  public constructor(private readonly stage: LabStage, private readonly houses: OpenHouses) {}
+  public constructor(private readonly stage: LabStage, private readonly houses: OpenHouses) {
+    stage.scene.add(this.motes.object);
+  }
 
   public visit(x: number, z: number, foot: number): void {
     const inside = this.houses.roomAt(x, z, foot);
     const wanted = inside ? INDOOR_EXPOSURE : 1;
+    if (inside) this.stage.tasks.add(this.drift);
+    else this.stage.tasks.delete(this.drift);
     if (wanted !== this.wanted) {
       this.wanted = wanted;
       this.stage.tasks.add(this.task);
@@ -49,7 +59,7 @@ export class IndoorLight {
       return;
     }
     const { from, color, power, daylight, rays } = this.stage.sunlight;
-    HOUSE_SUN_SHAFTS.density = 0.16 * rays;
+    HOUSE_SUN_SHAFTS.density = 0.062 * rays;
     const around = this.houses.obstacles.filter((obstacle) => obstacle !== lit.obstacle && Math.hypot(obstacle.x - lit.obstacle.x, obstacle.z - lit.obstacle.z) < SHADES_WITHIN + obstacle.reach);
     HOUSE_SUN_SHAFTS.aim(lit.source, { from, color, power, daylight }, (x, y, z) => around.some((obstacle) => {
       const [lx, lz] = intoFrame(obstacle, x, z);
@@ -61,6 +71,8 @@ export class IndoorLight {
 
   public dispose(): void {
     this.stage.tasks.delete(this.task);
+    this.stage.tasks.delete(this.drift);
+    this.motes.dispose();
     this.stage.adapt(1);
     HOUSE_SUN_SHAFTS.clear();
   }

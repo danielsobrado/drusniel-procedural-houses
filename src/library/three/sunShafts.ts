@@ -6,8 +6,8 @@ import type { HouseWalkMap } from '../walkMap';
 const VECTORS = 4;
 /** Below this share of sun through a hole there is no beam worth drawing. */
 const LEAST = 0.04;
-/** Light that has been from wall to wall is warmer. */
-const WALLS = new Color(1.08, 1, 0.86);
+/** Shade is cool beside the sun. */
+const WALLS = new Color(0.94, 1, 1.07);
 /** Points across a hole that are tried for shade: eaves, a wing, a neighbour's roof. */
 const PROBES = [[-0.3, 0.25], [0.3, 0.3], [0, 0.55], [-0.3, 0.8], [0.3, 0.75]] as const;
 

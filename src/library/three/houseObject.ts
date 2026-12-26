@@ -2,6 +2,7 @@ import { Group, LOD, Mesh, type Material, type Object3D } from 'three/webgpu';
 import { createHouseMaterialSet } from '../../kernel/houseMaterialSet.js';
 import type { HouseLevel, HouseMesh, HousePart } from '../HouseMesh';
 import type { HouseRecipe } from '../HouseRecipe';
+import { createDoorAir } from './doorAir';
 import { createHouseGeometry } from './houseGeometry';
 import { HOUSE_SUN_SHAFTS, shaftUniforms, type SunShafts } from './sunShafts';
 import { HOUSE_WEATHER, type HouseWeather } from './houseWeather';
@@ -61,6 +62,11 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
     weather, bakedAo: true, shafts: meshes.some(({ parts }) => parts.some(({ room }) => room)) ? shaftUniforms(shafts) : null
   }) as unknown as MaterialSet;
   const levels = meshes.map((mesh) => levelObject(mesh, materials));
+  const airs = meshes.flatMap(({ interior }, index) => {
+    const air = interior && createDoorAir(interior, shaftUniforms(shafts) as object);
+    if (air) levels[index]?.add(air);
+    return air ? [air.material as Material] : [];
+  });
   let object: Object3D = levels[0] as Group;
   if (levels.length > 1) {
     const { min, max } = first.bounds;
@@ -80,6 +86,7 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
     dispose() {
       object.removeFromParent();
       for (const level of levels) for (const child of level.children) (child as Mesh).geometry.dispose();
+      for (const air of airs) air.dispose();
       materials.dispose();
     }
   };

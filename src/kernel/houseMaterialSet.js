@@ -20,6 +20,9 @@ function slotMaterials(recipe, slots) {
 /** Whether the body of a wall is masonry, and not boards or a render that was painted already. */
 const isStonework = (recipe, preset) => (preset ? /mortar|masonry|stone|rubble/u.test(preset) && !/plaster|plank/u.test(preset) : !hasPlasterWalls(recipe));
 
+/** Paint for the street is worn off or washed over inside. */
+const isRender = (recipe, preset) => (preset ? /plaster/u.test(preset) : hasPlasterWalls(recipe));
+
 /**
  * The materials for geometry that was built elsewhere. Textures are made here, on the page's own thread.
  *
@@ -40,7 +43,7 @@ export function createHouseMaterialSet(recipe, wanted, settings) {
     }
     if (!base[slot]) throw new Error(`This house has no ${slot} material.`);
     const material = applyPreset(base[slot], preset ? getWorkshopMaterialPreset(recipe, preset) : null, recipe);
-    if (settings.shafts) material[LIMEWASH] = slot === 'mortar' && isStonework(recipe, preset) ? 1 : 0;
+    if (settings.shafts) material[LIMEWASH] = slot === 'mortar' && (isStonework(recipe, preset) ? 1 : isRender(recipe, preset) ? 0.55 : 0);
     byKey.set(key, material);
   }
   const used = new Set(byKey.values());
