@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { SceneLook } from '../app/Project';
 import { LAB } from '../config/labConfig';
-import { HOUSE_WEATHER } from '../library/three/index';
+import { HOUSE_SHADOW_LAYER, HOUSE_WEATHER } from '../library/three/index';
 import { CameraRig } from './CameraRig';
 import { FrameGovernor } from './FrameGovernor';
 import { Grass } from './Grass';
@@ -16,6 +16,8 @@ const FIELD_OF_VIEW = 40;
 /** Trodden earth: what splashes on a wall, whatever grows round it. */
 const EARTH = new THREE.Color(0.19, 0.13, 0.075);
 const SETTLE_FRAMES = 24;
+/** Frames that draw the shadows again after a change: one more than needed, for what arrives a frame late. */
+const SHADOW_FRAMES = 2;
 const STATS_EVERY_MS = 500;
 const TURN_SPEED = 0.9;
 const COARSE = window.matchMedia('(pointer: coarse)').matches;
@@ -33,6 +35,8 @@ export class LabStage {
   public readonly grass = new Grass();
   public readonly figure = createScaleFigure();
   public readonly tasks = new Set<FrameTask>();
+  /** Called before each frame is drawn. */
+  public readonly beforeDrawing = new Set<(camera: THREE.PerspectiveCamera) => void>();
 
   private readonly sky: Sky;
   private readonly sun = new THREE.DirectionalLight('#ffffff', 3);
@@ -70,6 +74,7 @@ export class LabStage {
     this.sun.shadow.mapSize.setScalar(COARSE ? 1536 : 3072);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.035;
+    this.sun.shadow.camera.layers.enable(HOUSE_SHADOW_LAYER);
     this.scene.add(this.sun, this.sun.target, this.ground.mesh, this.grass.mesh, this.figure);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -104,7 +109,7 @@ export class LabStage {
   /** Ask for new frames after anything visible changed. */
   public invalidate(): void {
     this.wanted = SETTLE_FRAMES;
-    this.shadowFrames = SETTLE_FRAMES;
+    this.shadowFrames = SHADOW_FRAMES;
   }
 
   /** Ask for new frames after only the camera moved: the shadows stay as they are. */
@@ -283,6 +288,7 @@ export class LabStage {
       this.shadowFrames -= 1;
       this.sun.shadow.needsUpdate = true;
     }
+    for (const prepare of this.beforeDrawing) prepare(this.camera);
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
     this.drawn += 1;

@@ -20,12 +20,19 @@ export interface HouseObject {
   /** Stands on y = 0 with its middle near the origin. With several levels it is a THREE.LOD. */
   readonly object: Object3D;
   readonly meshes: readonly HouseMesh[];
+  /** What is drawn of each mesh, in the same order. */
+  readonly levels: readonly Group[];
   readonly materials: readonly Material[];
   dispose(): void;
 }
 
 /** Distance, in house sizes, from which each level is drawn. */
 const LEVEL_FROM: Readonly<Record<HouseLevel, number>> = { near: 0, middle: 3.5, far: 9 };
+
+/** Metres from which a level is drawn, for a house whose finest mesh is `first`. */
+export function levelDistance({ level }: HouseMesh, { bounds: { min, max } }: HouseMesh): number {
+  return LEVEL_FROM[level] * Math.max(...[0, 1, 2].map((k) => (max[k] as number) - (min[k] as number)));
+}
 
 interface MaterialSet {
   readonly materials: Material[];
@@ -69,11 +76,9 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
   });
   let object: Object3D = levels[0] as Group;
   if (levels.length > 1) {
-    const { min, max } = first.bounds;
-    const size = Math.max(...[0, 1, 2].map((k) => (max[k] as number) - (min[k] as number)));
     const lod = new LOD();
     levels.forEach((level, index) => {
-      lod.addLevel(level, LEVEL_FROM[(meshes[index] as HouseMesh).level] * size * lodScale, 0.08);
+      lod.addLevel(level, levelDistance(meshes[index] as HouseMesh, first) * lodScale, 0.08);
     });
     object = lod;
   }
@@ -82,6 +87,7 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
     recipe,
     object,
     meshes,
+    levels,
     materials: materials.materials,
     dispose() {
       object.removeFromParent();

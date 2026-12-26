@@ -6,7 +6,7 @@ import { LAB } from '../config/labConfig';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
 import { createFootprint, type Footprint as Foot, type HouseLevel, type HouseMesh } from '../library/index';
 import { createHouseRecipe } from '../library/presets';
-import { createGroundContact, createHouseObject, type GroundContact, type HouseBuilder, type HouseObject } from '../library/three/index';
+import { createGroundContact, createHouseCrowd, createHouseObject, type GroundContact, type HouseCrowd, type HouseBuilder, type HouseObject } from '../library/three/index';
 import { distanceToFeet, placesAtFeet, wearFeet } from './feet';
 import type { LabStage } from './LabStage';
 import type { Visitable } from './OpenHouses';
@@ -31,13 +31,17 @@ export class VillageScene {
   public readonly group = new THREE.Group();
 
   private readonly designs = new Map<string, Design>();
-  private readonly placed: { readonly design: Design; readonly placement: Placement; readonly object: THREE.Object3D }[] = [];
+  private readonly placed: { readonly design: Design; readonly placement: Placement; readonly object: { visible: boolean } }[] = [];
+  private crowds: HouseCrowd[] = [];
   private plan: VillagePlan | null = null;
   private building: AbortController | null = null;
 
   public constructor(private readonly stage: LabStage, private readonly builder: HouseBuilder) {
     stage.scene.add(this.group);
     this.group.visible = false;
+    stage.beforeDrawing.add((camera) => {
+      if (this.group.visible) for (const crowd of this.crowds) crowd.update(camera);
+    });
   }
 
   public get houses(): number {
@@ -185,23 +189,28 @@ export class VillageScene {
     if (centre) this.place(centre, { design: 0, x: 0, z: 0, yaw: 0 });
     for (const placement of this.plan.houses) this.place(houses[placement.design] as Design, placement);
     for (const placement of this.plan.props) this.place(props[placement.design] as Design, placement);
+    for (const design of this.designs.values()) this.raise(design);
   }
 
   private place(design: Design, placement: Placement): void {
-    // Copies share geometry and materials with the design, which owns them.
-    const copy = design.house.object.clone();
-    copy.position.set(placement.x, 0, placement.z);
-    copy.rotation.y = placement.yaw;
-    this.group.add(copy);
-    const contact = design.contact.mesh.clone();
-    contact.position.set(placement.x, contact.position.y, placement.z);
-    contact.rotation.y = placement.yaw;
-    this.group.add(contact);
-    this.placed.push({ design, placement, object: copy });
+    this.placed.push({ design, placement, object: { visible: true } });
+  }
+
+  /** Puts every copy of a design on the ground, to be drawn as one. */
+  private raise(design: Design): void {
+    const copies = this.placed.filter((placed) => placed.design === design);
+    if (copies.length === 0) return;
+    const crowd = createHouseCrowd(design.house, copies.map(({ placement }) => placement), { contact: design.contact });
+    copies.forEach(({ object }, copy) => {
+      let shown = true;
+      Object.defineProperty(object, 'visible', { get: () => shown, set: (on: boolean) => crowd.show(copy, (shown = on)) });
+    });
+    this.group.add(crowd.object);
+    this.crowds.push(crowd);
   }
 
   private clear(): void {
-    this.group.clear();
+    for (const crowd of this.crowds.splice(0)) crowd.dispose();
     this.placed.length = 0;
     this.plan = null;
     this.stage.invalidate();

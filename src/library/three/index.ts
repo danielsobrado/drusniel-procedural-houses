@@ -1,6 +1,7 @@
 export { createHouse, type CreateHouseOptions } from './createHouse';
 export { createHouseBuilder, type HouseBuilder, type HouseBuilderOptions, type HouseBuildRequest } from './HouseBuilder';
 export { createGroundContact, type GroundContact } from './groundContact';
+export { createHouseCrowd, HOUSE_SHADOW_LAYER, type HouseCopy, type HouseCrowd, type HouseCrowdOptions } from './houseCrowd';
 export { createHouseGeometry } from './houseGeometry';
 export { createHouseObject, housePartOf, type HouseObject, type HouseObjectOptions } from './houseObject';
 export { createHouseWeather, HOUSE_WEATHER, type HouseWeather, type HouseWeatherValues } from './houseWeather';

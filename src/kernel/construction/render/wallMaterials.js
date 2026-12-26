@@ -58,7 +58,8 @@ function createSet(record, weather) {
   };
   for (const [slot, material] of Object.entries(set)) {
     material.userData.workshopSlot = slot;
-    gradeHouseMaterial(material, slot, { plastered: false, weather, weathering: WEATHERING, seed: 0 });
+    // Where a capping stone is gone the filling lies open, and things take root in it.
+    gradeHouseMaterial(material, slot, { plastered: false, weather, weathering: WEATHERING, seed: 0, growth: slot === 'mortar' ? 5 : 1 });
   }
   return set;
 }

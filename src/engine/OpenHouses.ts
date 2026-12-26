@@ -17,7 +17,7 @@ export interface Visitable {
   /** Houses with the same name are copies of one design. */
   readonly design: string;
   /** What is drawn while it is shut. */
-  readonly object: THREE.Object3D;
+  readonly object: { visible: boolean };
   readonly shut: Obstacle;
 }
 

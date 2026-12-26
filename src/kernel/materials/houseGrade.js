@@ -39,9 +39,9 @@ const FORGED_IRON = '#464039';
 const MOSS = vec3(0.105, 0.135, 0.038), MOSS_LIGHT = vec3(0.23, 0.27, 0.085);
 const DAMP = vec3(0.31, 0.27, 0.21);
 const SNOW = vec3(0.84, 0.88, 0.94);
-/** Metres the damp climbs from the ground, and metres between two houses' weather. */
 /** Metres that moss, splashed earth and drifted snow climb. */
 const RIM = 0.5, SPLASH = 0.24, DRIFT = 0.36;
+/** Metres the damp climbs from the ground, and metres between two houses' weather. */
 const DAMP_FOOT = 1.15, SEED_SPREAD = 173;
 /** The recipe's own default weathering, at which every amount above holds as written. */
 const PLAIN_WEATHERING = 0.35;
@@ -55,7 +55,7 @@ function hued(albedo, { hue, keep, gain }) {
   return mix(vec3(...hue.map((channel) => channel * scale)).mul(luminance(albedo)), albedo.mul(gain), keep);
 }
 
-function weathered(albedo, family, { place, height, up, weather, amount }) {
+function weathered(albedo, family, { place, height, up, weather, amount, growth }) {
   const wall = abs(up).oneMinus().clamp(0, 1);
   const spread = pow(abs(normalize(normalGeometry)), vec3(4));
   const blend = spread.div(spread.x.add(spread.y).add(spread.z));
@@ -84,7 +84,7 @@ function weathered(albedo, family, { place, height, up, weather, amount }) {
   const pale = mix(vec3(luminance(albedo)), albedo, 0.7).mul(0.58).add(0.2);
   color = mix(color, pale, smoothstep(0.15, 0.88, up).mul(patch.mul(0.3).add(0.75)).mul(family.dust * 0.6).clamp(0, 0.45));
 
-  const settled = smoothstep(0.3, 0.8, up).mul(family.moss).mul(weather.moss).mul(amount);
+  const settled = smoothstep(0.3, 0.8, up).mul(family.moss * growth).mul(weather.moss).mul(amount);
   const edge = mix(float(0.62), float(-0.32), settled.clamp(0, 1));
   const moss = smoothstep(edge, edge.add(0.16), patch.add(fine.mul(0.35))).mul(smoothstep(0.02, 0.12, settled));
   const green = mix(MOSS, MOSS_LIGHT, grit.mul(0.7).add(fine.mul(0.5)).clamp(0, 1));
@@ -120,10 +120,11 @@ function underWeather(color, roughness, { up, patch, fine, foot = float(0), weat
  * @param {object} options.weather uniforms from createHouseWeather
  * @param {number} options.weathering the recipe's weathering, 0..1
  * @param {number} options.seed shifts the pattern, so two houses are not weathered alike
+ * @param {number} [options.growth] multiplies the moss on what faces up, for a place where earth gathers
  * @param {boolean} [options.bakedAo] whether the geometry carries HOUSE_AO_ATTRIBUTE
  * @param {?object} [options.shafts] sunbeams from createSunShaftUniforms, for a house with rooms: it carries HOUSE_ROOM_ATTRIBUTE
  */
-export function gradeHouseMaterial(material, slot, { plastered, weather: around, weathering, seed, bakedAo = false, shafts = null }) {
+export function gradeHouseMaterial(material, slot, { plastered, weather: around, weathering, seed, growth = 1, bakedAo = false, shafts = null }) {
   const weather = shafts ? sheltered(around) : around;
   if (slot === 'metal') {
     material.color.set(FORGED_IRON);
@@ -145,7 +146,7 @@ export function gradeHouseMaterial(material, slot, { plastered, weather: around,
   let surface;
   if (grade) {
     const amount = uniform(0.25 + 0.75 * weathering / PLAIN_WEATHERING);
-    surface = weathered(hued(painted.mul(vec3(...grade.tone)), grade), WEATHER[family], { place, height: positionGeometry.y, up, weather, amount });
+    surface = weathered(hued(painted.mul(vec3(...grade.tone)), grade), WEATHER[family], { place, height: positionGeometry.y, up, weather, amount, growth });
   } else {
     surface = { color: painted, patch: signed(triplanarNoise(NOISE.patch, place.mul(0.6), blend)), fine: signed(triplanarNoise(NOISE.fbm, place.mul(3.1), blend)) };
   }
