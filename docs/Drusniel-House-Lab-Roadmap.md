@@ -163,7 +163,7 @@ made again with `npm run lab`. All pictures and timings are from one Windows des
 | 02 | Grass in cells: only what is in sight, plainer with distance (`5d8bf3a`), and sent to the graphics card only when the view changes | Grass tests; before and after pictures | Far shells for towers and free-form designs, levels by projected size, shadow casters |
 | 03 | Nothing | | All of it |
 | 04 | Nothing | | All of it |
-| 05 | Two looks as uniforms from `config/looks.yaml`; textured GLB from the Lab and the library | Looks at noon, in rain and clearing; tests; GLB of cottage, cider house and a scanned cottage opened in Blender 5.3 from the Lab's cameras | Shared sag, texture coordinate audit with a checker, repair cohorts, eave and sill masks, byte-aware texture cache; painted region and wall in a textured GLB |
+| 05 | Two looks as uniforms from `config/looks.yaml`; textured GLB from the Lab and the library (`a04be22`) | Looks at noon, in rain and clearing; tests; GLB of cottage, cider house and a scanned cottage opened in Blender 5.3 from the Lab's cameras | Shared sag, texture coordinate audit with a checker, repair cohorts, eave and sill masks, byte-aware texture cache; painted region and wall in a textured GLB |
 | 06 | The *Finish* control only | | All of it |
 | 07 | Rooms furnished by use and region from `config/interiors.yaml` (`07879e0`); cider house front, yard and passage (`923c6b2`) | Furnishing tests; every room of all 423 designs is reached on foot | Frostgard and Grukmar scenes, streets, blind comparisons, 40-house walk |
 | 08 | Nothing | | All of it |
