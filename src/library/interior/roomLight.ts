@@ -11,10 +11,10 @@ export interface LitRoom {
 /** Vertices this close, in metres, that face the same way share their light. */
 const PLACE = 0.22;
 /** What floor and walls throw back into every corner, as a share of what comes in. */
-const BOUNCE = 0.17;
-const DARKEST = 0.018;
+const BOUNCE = 0.085;
+const DARKEST = 0.01;
 /** A ceiling sees the ground through a window, not the sky. */
-const CEILING = 0.42;
+const CEILING = 0.34;
 const FIRE = 0.9;
 /** How far off a face the light is looked up, to tell the room's side of a wall from the street's. */
 const OFF = 0.13;
@@ -144,7 +144,7 @@ function lightAt({ plan, lights }: LitRoom, spread: number, x: number, y: number
     const leaving = Math.max(0, (dx * normal[0] + dz * normal[1]) / distance);
     const facing = Math.max(0, (dx * nx + dy * ny + dz * nz) / distance * 0.8 + 0.2);
     const area = width * height;
-    sky += (area * leaving * facing) / (Math.PI * square + area) * 0.95;
+    sky += (area * leaving * facing) / (Math.PI * square + area) * 0.75;
   }
   if (ny < -0.5) sky *= CEILING;
   let fire = 0;
@@ -154,6 +154,7 @@ function lightAt({ plan, lights }: LitRoom, spread: number, x: number, y: number
     const facing = Math.max(0.12, ((dx * nx + dy * ny + dz * nz) / Math.sqrt(square + 1e-4)) * 0.75 + 0.25);
     fire += (strength * FIRE * facing) / (0.5 + square * 1.25);
   }
+  if (ny < -0.5) fire *= 0.55;
   // 255 is the open air.
   return (Math.round(Math.min(1, sky) * 250) << 8) | Math.round(Math.min(1, fire) * 254);
 }

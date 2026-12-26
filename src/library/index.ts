@@ -24,5 +24,6 @@ export {
 export type { HouseInterior, HouseOpening, HouseRoom, HouseRoomOpening, HouseWay } from './interior/HouseInterior';
 export type { HouseStoreOptions } from './houseStore';
 export { generateHouse, generateHouseLevels, type GenerateHouseOptions } from './generateHouse';
+export { createFootprint, type Footprint, type FootprintOptions } from './footprint';
 export { withHouseMaterial } from './houseMaterial';
 export { HOUSE_RESHAPE_LIMITS, reshapeHouse, type HouseReshape } from './reshapeHouse';

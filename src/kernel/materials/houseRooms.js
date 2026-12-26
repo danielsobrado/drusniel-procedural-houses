@@ -13,7 +13,7 @@ const VECTORS = 4;
 /** A material's own number, 0..1: how much of it is limewashed indoors. */
 export const LIMEWASH = 'limewash';
 /** Stone that no rain has darkened. */
-const STONE_INDOORS = 1.8;
+const STONE_INDOORS = 2.5;
 const LIME = vec3(0.56, 0.5, 0.4);
 const FIRELIGHT = vec3(1, 0.43, 0.13);
 const FLAME_GAIN = 1.7;
@@ -21,7 +21,7 @@ const FLAME_GAIN = 1.7;
 const SKY_IN_ROOM = 0.22;
 /** Half the width of a glazing bar, in metres, as it cuts a window's beam in four. */
 const BAR = 0.035;
-const FADE_PER_METRE = 0.24;
+const FADE_PER_METRE = 0.13;
 /** The sun is no point: how much softer a beam's edge gets with each metre, and how soft it is at the window, in metres. */
 const PENUMBRA_PER_METRE = 0.05, SOFT_AT_WINDOW = 0.04;
 /** What the back of a wall or roof gets of the sky, when it is seen from inside. */
@@ -101,7 +101,7 @@ function shaftLight({ beams, count, direction, color, density }) {
 /** Weather that stays out of the rooms. */
 export function sheltered(weather) {
   const out = outdoors();
-  return { ...weather, snow: weather.snow.mul(out), wet: weather.wet.mul(out), moss: weather.moss.mul(out), grime: weather.grime.mul(out.mul(0.7).add(0.3)) };
+  return { ...weather, soil: weather.soil.mul(out), snow: weather.snow.mul(out), wet: weather.wet.mul(out), moss: weather.moss.mul(out), grime: weather.grime.mul(out.mul(0.7).add(0.3)) };
 }
 
 /** Lights a finished house material as a room's surface where it is one. */
@@ -133,6 +133,7 @@ export function lightRooms(material, { weather, shafts }) {
 export function createRoomMaterial({ weather, shafts }) {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.82, metalness: 0 });
   material.userData.workshopSlot = 'room';
+  material.shadowSide = THREE.DoubleSide;
   const tint = vertexColor().rgb;
   const grain = planarNoise(NOISE.fbm, vec2(uv().x.mul(21), uv().y.mul(3.4)));
   const worn = planarNoise(NOISE.patch, uv().mul(3.1));

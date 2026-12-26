@@ -1,8 +1,10 @@
 import * as THREE from 'three/webgpu';
 import type { SceneLook } from '../app/Project';
-import type { HouseLevel, HouseMesh, HousePart, HouseRecipe } from '../library/index';
+import { createFootprint, type Footprint, type HouseLevel, type HouseMesh, type HousePart, type HouseRecipe } from '../library/index';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
-import { createHouseObject, housePartOf, type HouseBuilder, type HouseObject } from '../library/three/index';
+import { createGroundContact, createHouseObject, housePartOf, type GroundContact, type HouseBuilder, type HouseObject } from '../library/three/index';
+import { seededRandom } from '../app/villageLayout';
+import { distanceToFeet, placesAtFeet, wearFeet, type Standing } from './feet';
 import type { LabStage } from './LabStage';
 import type { Visitable } from './OpenHouses';
 
@@ -20,6 +22,7 @@ export class HouseScene {
   private house: HouseObject | null = null;
   private highlight: THREE.Mesh | null = null;
   private walk: HouseWalkMap | null = null;
+  private foot: { readonly footprint: Footprint; readonly contact: GroundContact } | null = null;
   private wireframe = false;
   private building: AbortController | null = null;
 
@@ -63,11 +66,11 @@ export class HouseScene {
     const { min, max } = mesh.bounds;
     const [x, z] = [(min[0] + max[0]) / 2, (min[2] + max[2]) / 2];
     const [w, d] = [max[0] - min[0], max[2] - min[2]];
+    const feet = this.standing();
+    const away = distanceToFeet(feet);
     stage.ground.paint((context) => {
       context.filter = 'blur(2.2px)';
-      context.beginPath();
-      context.roundRect(min[0] - 0.7, min[2] - 0.7, w + 1.4, d + 2.2, 1.6);
-      context.fill();
+      wearFeet(context, feet, 0.5);
       context.lineWidth = 1.7;
       context.beginPath();
       context.moveTo(x, max[2] + 0.4);
@@ -76,17 +79,21 @@ export class HouseScene {
       context.filter = 'none';
     });
     stage.grass.plant(Math.max(GRASS_REACH, Math.max(w, d) + 14), 1, (px, pz) => {
-      const outside = Math.hypot(Math.max(min[0] - px, px - max[0], 0), Math.max(min[2] - pz, pz - max[2], 0));
-      if (outside < 0.35) return true;
+      if (away(px, pz) < 0.14) return true;
       const path = pz - max[2];
       const middle = x + 3.2 * Math.min(1, Math.max(0, (path - 2) / 8));
-      return path > 0 && Math.abs(px - middle) < 0.75;
-    });
+      return path > -0.5 && Math.abs(px - middle) < 0.75;
+    }, placesAtFeet(feet, 1500, seededRandom(4)).filter(([px, pz]) => pz < max[2] - 0.3 || Math.abs(px - x) > 0.9));
     stage.figure.position.set(max[0] + 0.8, 0, max[2] + 0.4);
     stage.figure.rotation.y = 0.35;
     const reach = Math.hypot(w, d) / 2;
     stage.coverWithShadow(new THREE.Vector3(x, max[1] / 3, z), Math.max(4, reach + max[1] * 0.75));
     stage.invalidate();
+  }
+
+  /** The house on the ground, for what grows and lies round it. */
+  public standing(): Standing[] {
+    return this.foot ? [{ footprint: this.foot.footprint, x: 0, z: 0, yaw: 0 }] : [];
   }
 
   public setVisible(visible: boolean): void {
@@ -146,9 +153,13 @@ export class HouseScene {
   private replace(next: HouseObject): void {
     this.clearFlash();
     this.house?.dispose();
+    this.foot?.contact.dispose();
     this.walk = null;
     this.house = next;
     this.group.add(next.object);
+    const footprint = createFootprint(next.meshes[0] as HouseMesh);
+    this.foot = { footprint, contact: createGroundContact(footprint) };
+    this.group.add(this.foot.contact.mesh);
     if (this.wireframe) for (const material of next.materials) (material as THREE.MeshStandardNodeMaterial).wireframe = true;
     this.stage.invalidate();
   }

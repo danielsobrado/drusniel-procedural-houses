@@ -1,3 +1,4 @@
+import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 
 /** What a house's surroundings do to its surfaces. A change costs nothing: no shader is rebuilt. */
@@ -12,13 +13,19 @@ export const HOUSE_WEATHER_DEFAULTS = Object.freeze({
   moss: 1,
   grime: 1,
   wear: 1,
+  /** How much of the ground rain has splashed on the foot of the walls, and moss grown there. */
+  soil: 1,
 });
+/** Earth, until one says what the house stands on. */
+const EARTH = [0.17, 0.118, 0.068];
 
 /** A set of weather uniforms. Give one to several houses and they share their weather. */
 export function createHouseWeather(values = {}) {
   const nodes = Object.fromEntries(Object.entries({ ...HOUSE_WEATHER_DEFAULTS, ...values }).map(([name, value]) => [name, uniform(value)]));
   return Object.freeze({
     ...nodes,
+    /** The colour of the ground, linear. */
+    soilColor: uniform(new THREE.Color(...EARTH)),
     set(next) {
       for (const [name, value] of Object.entries(next)) {
         if (!(name in HOUSE_WEATHER_DEFAULTS)) throw new Error(`Unknown weather value: ${name}.`);

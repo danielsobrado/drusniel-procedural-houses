@@ -1,12 +1,13 @@
 import * as THREE from 'three/webgpu';
 import type { VillageLook } from '../app/Project';
 import { matchPresets } from '../app/peoples';
-import { distanceToLine, outlinesMeet, cornersOf, planVillage, seededRandom, type Footprint, type Placement, type VillagePlan } from '../app/villageLayout';
+import { distanceToLine, planVillage, seededRandom, type Footprint, type Placement, type VillagePlan } from '../app/villageLayout';
 import { LAB } from '../config/labConfig';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
-import type { HouseLevel } from '../library/index';
+import { createFootprint, type Footprint as Foot, type HouseLevel, type HouseMesh } from '../library/index';
 import { createHouseRecipe } from '../library/presets';
-import { createHouseObject, type HouseBuilder, type HouseObject } from '../library/three/index';
+import { createGroundContact, createHouseObject, type GroundContact, type HouseBuilder, type HouseObject } from '../library/three/index';
+import { distanceToFeet, placesAtFeet, wearFeet } from './feet';
 import type { LabStage } from './LabStage';
 import type { Visitable } from './OpenHouses';
 
@@ -21,6 +22,8 @@ interface Design {
   readonly footprint: Footprint;
   readonly height: number;
   walk: HouseWalkMap | null;
+  readonly foot: Foot;
+  readonly contact: GroundContact;
 }
 
 /** A village of one people: some designs, each built once and set down several times. */
@@ -80,6 +83,7 @@ export class VillageScene {
         const design = await this.build(name, signal);
         if (signal.aborted) {
           design.house.dispose();
+          design.contact.dispose();
           return;
         }
         this.designs.set(name, design);
@@ -95,6 +99,7 @@ export class VillageScene {
     for (const [name, design] of this.designs) {
       if (wanted.has(name)) continue;
       design.house.dispose();
+      design.contact.dispose();
       this.designs.delete(name);
     }
     const of = (list: readonly string[]): Design[] => list.map((name) => this.designs.get(name) as Design);
@@ -106,6 +111,7 @@ export class VillageScene {
   public settle(): void {
     const { plan, stage } = this;
     if (!plan) return;
+    const feet = this.placed.map(({ design, placement: { x, z, yaw } }) => ({ footprint: design.foot, x, z, yaw }));
     stage.ground.paint((context) => {
       context.filter = 'blur(1.6px)';
       context.beginPath();
@@ -117,21 +123,16 @@ export class VillageScene {
         points.forEach(([x, z], index) => (index === 0 ? context.moveTo(x, z) : context.lineTo(x, z)));
         context.stroke();
       }
-      for (const { design, placement } of this.placed) {
-        const corners = cornersOf(design.footprint, placement, 0.35);
-        context.beginPath();
-        for (const [x, z] of corners) context.lineTo(x, z);
-        context.fill();
-      }
+      wearFeet(context, feet, 0.45);
       context.filter = 'none';
     });
-    const outlines = this.placed.map(({ design, placement }) => ({ outline: cornersOf(design.footprint, placement, 0.25), placement }));
-    stage.grass.plant(plan.radius + 12, 1, (x, z) => {
+    const away = distanceToFeet(feet);
+    const trodden = (x: number, z: number): boolean => {
       if (Math.hypot(x, z) < plan.plaza - 0.6) return true;
-      if (plan.streets.some(({ points, width }) => distanceToLine(points, x, z) < width * 0.42)) return true;
-      const spot = [[x - 0.05, z - 0.05], [x + 0.05, z - 0.05], [x + 0.05, z + 0.05], [x - 0.05, z + 0.05]] as const;
-      return outlines.some(({ outline, placement }) => Math.hypot(placement.x - x, placement.z - z) < 24 && outlinesMeet(outline, spot));
-    });
+      return plan.streets.some(({ points, width }) => distanceToLine(points, x, z) < width * 0.42);
+    };
+    const rim = placesAtFeet(feet, 7000, seededRandom(4)).filter(([x, z]) => !trodden(x, z));
+    stage.grass.plant(plan.radius + 12, 1, (x, z) => trodden(x, z) || away(x, z) < 0.14, rim);
     stage.figure.position.set(plan.plaza * 0.55, 0, plan.plaza * 0.55);
     stage.figure.rotation.y = 0.6;
     stage.coverWithShadow(new THREE.Vector3(0, 3, 0), plan.radius + 8);
@@ -167,7 +168,8 @@ export class VillageScene {
     const recipe = createHouseRecipe(id, { seed: Number(seed) });
     const meshes = await this.builder.build(recipe, { levels: LEVELS, signal });
     const { min, max } = (meshes[0] as (typeof meshes)[number]).bounds;
-    return { name, house: createHouseObject(recipe, meshes), footprint: { min: [min[0], min[2]], max: [max[0], max[2]] }, height: max[1], walk: null };
+    const foot = createFootprint((meshes[1] ?? meshes[0]) as HouseMesh);
+    return { name, house: createHouseObject(recipe, meshes), footprint: { min: [min[0], min[2]], max: [max[0], max[2]] }, height: max[1], walk: null, foot, contact: createGroundContact(foot) };
   }
 
   private layOut(look: VillageLook, houses: Design[], centre: Design | undefined, props: Design[]): void {
@@ -191,6 +193,10 @@ export class VillageScene {
     copy.position.set(placement.x, 0, placement.z);
     copy.rotation.y = placement.yaw;
     this.group.add(copy);
+    const contact = design.contact.mesh.clone();
+    contact.position.set(placement.x, contact.position.y, placement.z);
+    contact.rotation.y = placement.yaw;
+    this.group.add(contact);
     this.placed.push({ design, placement, object: copy });
   }
 

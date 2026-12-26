@@ -1,3 +1,4 @@
+import type { Color } from 'three/webgpu';
 import { HOUSE_WEATHER as shared, createHouseWeather as create } from '../../kernel/materials/houseWeather.js';
 
 export interface HouseWeatherValues {
@@ -11,10 +12,14 @@ export interface HouseWeatherValues {
   readonly moss: number;
   readonly grime: number;
   readonly wear: number;
+  /** How much of the ground rain has splashed on the foot of the walls, and moss grown there. */
+  readonly soil: number;
 }
 
 /** What stands around a house and marks it. Changing it is free: nothing is rebuilt. */
 export interface HouseWeather {
+  /** The colour of the ground, linear: it climbs the foot of the walls. */
+  readonly soilColor: { readonly value: Color };
   set(values: Partial<HouseWeatherValues>): void;
 }
 

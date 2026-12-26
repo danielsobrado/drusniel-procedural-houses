@@ -4,7 +4,7 @@ import type { OpenHouse, OpenHouses } from './OpenHouses';
 import { intoFrame } from './walkGround';
 
 /** An eye that comes in from the street sees more after a moment. */
-const INDOOR_EXPOSURE = 1.95;
+const INDOOR_EXPOSURE = 2.4;
 const ADAPT_PER_SECOND = 1.6;
 /** Neighbours farther away than this do not shade a window. */
 const SHADES_WITHIN = 26;
@@ -59,7 +59,7 @@ export class IndoorLight {
       return;
     }
     const { from, color, power, daylight, rays } = this.stage.sunlight;
-    HOUSE_SUN_SHAFTS.density = 0.062 * rays;
+    HOUSE_SUN_SHAFTS.density = 0.07 * rays;
     const around = this.houses.obstacles.filter((obstacle) => obstacle !== lit.obstacle && Math.hypot(obstacle.x - lit.obstacle.x, obstacle.z - lit.obstacle.z) < SHADES_WITHIN + obstacle.reach);
     HOUSE_SUN_SHAFTS.aim(lit.source, { from, color, power, daylight }, (x, y, z) => around.some((obstacle) => {
       const [lx, lz] = intoFrame(obstacle, x, z);

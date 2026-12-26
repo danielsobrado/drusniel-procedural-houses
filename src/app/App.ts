@@ -351,7 +351,7 @@ export class App {
     // While somebody still draws, the ground can wait.
     if (mode !== 'walls' || walls !== project.walls) return;
     this.setStage('walls');
-    this.walls.settle(this.houseAmongWalls());
+    this.walls.settle(this.houseAmongWalls(), this.houseAmongWalls() ? this.house.standing() : []);
     this.describe();
     if (this.framed !== 'walls') {
       const first = this.framed === '';

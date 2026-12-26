@@ -73,13 +73,22 @@ export class Grass {
     this.mesh.visible = this.mesh.count > 0;
   }
 
-  public plant(radius: number, share: number, clear: (x: number, z: number) => boolean): void {
+  /** Fills a circle. `rim` are places that get a taller tuft first, whatever `clear` says. */
+  public plant(radius: number, share: number, clear: (x: number, z: number) => boolean, rim: readonly (readonly [number, number])[] = []): void {
     const random = seededRandom(21);
     const matrix = new THREE.Matrix4();
     const turn = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     const wanted = Math.round(MOST * share);
     this.count = 0;
+    const set = (x: number, z: number, size: number): void => {
+      matrix.compose(new THREE.Vector3(x, 0, z), turn.setFromAxisAngle(up, random() * 6.28), new THREE.Vector3(size * 1.5, size, size * 1.5));
+      this.mesh.setMatrixAt(this.count, matrix);
+      this.count += 1;
+    };
+    // Thinning takes tufts from the end, so the two kinds are mixed.
+    const every = rim.length > 0 ? Math.max(1, Math.floor(wanted / rim.length)) : Infinity;
+    let next = 0;
     for (let tries = 0; tries < wanted * 1.6 && this.count < wanted; tries += 1) {
       const angle = random() * Math.PI * 2;
       const distance = radius * Math.sqrt(random());
@@ -87,9 +96,11 @@ export class Grass {
       const z = Math.cos(angle) * distance;
       if (clear(x, z)) continue;
       const size = (0.16 + random() * 0.24) * (1 - 0.5 * (distance / radius) ** 4);
-      matrix.compose(new THREE.Vector3(x, 0, z), turn.setFromAxisAngle(up, random() * 6.28), new THREE.Vector3(size * 1.5, size, size * 1.5));
-      this.mesh.setMatrixAt(this.count, matrix);
-      this.count += 1;
+      set(x, z, size);
+      const place = this.count % every === 0 && this.count < wanted ? rim[next] : undefined;
+      if (!place) continue;
+      next += 1;
+      set(place[0], place[1], 0.14 + random() ** 2 * 0.34);
     }
     this.mesh.instanceMatrix.needsUpdate = true;
     this.thin();

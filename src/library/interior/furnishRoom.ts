@@ -13,7 +13,9 @@ const WINDOW_SILL = 0.75;
 const AREA_EACH = 3.6;
 const BOARD = 0.24;
 const FLOOR_TONE: Tone = [0.25, 0.155, 0.085];
-const CEILING_TONE: Tone = [0.3, 0.21, 0.13];
+/** Metres above a ceiling. */
+const SHADE_BOARD = 0.12;
+const CEILING_TONE: Tone = [0.27, 0.215, 0.155];
 const BEAM_TONE: Tone = [0.15, 0.09, 0.05];
 const BEAM_EVERY = 1.05;
 
@@ -176,12 +178,14 @@ function findSpot(room: RoomPlan, taken: Taken, piece: Furniture, yaw: number, r
 /** Boards from wall to wall, and a hand's breadth under it, so that no gap shows. `side` is 1 on a floor and -1 under a ceiling. */
 function layBoards(b: RoomBuilder, room: RoomPlan, yaw: number, height: number, side: 1 | -1, tone: Tone, random: () => number): void {
   const [low, high] = side === 1 ? [-0.05, 0.012] : [-0.016, 0.03];
-  acrossRoom(room, yaw, BOARD, 0.12, (frame, from, to) => {
+  acrossRoom(room, yaw, BOARD, 0.2, (frame, from, to) => {
+    // Above a ceiling, where nobody sees it, one more board keeps out the sun that a shadow map lets by.
+    if (side === -1) b.box(frame, [from, SHADE_BOARD, -BOARD / 2 - 0.01], [to, SHADE_BOARD + 0.02, BOARD / 2 + 0.01], tone, { only: 'bottom' });
     for (let start = from; start < to - 0.01;) {
       const end = to - start < 2.6 ? to : start + 1.3 + random() * 1.4;
       // They overlap by a hair and lie unevenly, so that nothing shows between them.
-      const lie = (random() - 0.5) * 0.007;
-      b.box(frame, [start - 0.003, low + lie, -BOARD / 2 - 0.004], [end + 0.003, high + lie, BOARD / 2 + 0.004], tone, { skew: 0.0025, tint: 0.4 });
+      const lie = (random() - 0.5) * 0.003;
+      b.box(frame, [start - 0.003, low + lie, -BOARD / 2 - 0.004], [end + 0.003, high + lie, BOARD / 2 + 0.004], tone, { skew: 0.001, tint: 0.4, only: side === 1 ? 'top' : 'bottom' });
       start = end;
     }
   }, height);

@@ -13,6 +13,8 @@ import type { StageStats, ViewInsets } from './view';
 
 const FIELD_OF_VIEW = 40;
 /** Frames drawn after the last change, for textures and pipelines that arrive late. */
+/** Trodden earth: what splashes on a wall, whatever grows round it. */
+const EARTH = new THREE.Color(0.19, 0.13, 0.075);
 const SETTLE_FRAMES = 24;
 const STATS_EVERY_MS = 500;
 const TURN_SPEED = 0.9;
@@ -127,7 +129,8 @@ export class LabStage {
     this.renderer.toneMappingExposure = this.exposure * this.adapted;
     this.ground.setLook(look.ground, look.snow, look.wet);
     this.grass.setLook(LAB.grounds[look.ground].blades ? look.blades : 0, look.snow);
-    HOUSE_WEATHER.set({ dusk: look.dusk, snow: look.snow, wet: look.wet, moss: look.moss, grime: look.grime, wear: look.wear });
+    HOUSE_WEATHER.set({ dusk: look.dusk, snow: look.snow, wet: look.wet, moss: look.moss, grime: look.grime, wear: look.wear, soil: look.ground === 'cobble' ? 0.45 : 1 });
+    HOUSE_WEATHER.soilColor.value.set(LAB.grounds[look.ground].color).lerp(EARTH, 0.72);
     this.figure.visible = look.figure;
     this.aimShadow();
   }

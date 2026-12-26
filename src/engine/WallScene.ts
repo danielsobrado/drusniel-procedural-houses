@@ -1,15 +1,15 @@
 import * as THREE from 'three/webgpu';
 import { createHouseWalkMap } from '../library/collision';
-import type { HouseMesh } from '../library/index';
-import { createWallObject, wallIdOf, wallTriangles, type WallBuilder, type WallObject } from '../library/three/index';
-import { pointOnWall, wallLine, wallParts, type GroundPoint, type Wall, type WallMesh } from '../library/walls/index';
+import { createFootprint, type Footprint, type HouseMesh } from '../library/index';
+import { createGroundContact, createWallObject, wallIdOf, wallTriangles, type GroundContact, type WallBuilder, type WallObject } from '../library/three/index';
+import { pointOnWall, wallParts, type GroundPoint, type Wall, type WallMesh } from '../library/walls/index';
+import { seededRandom } from '../app/villageLayout';
+import { distanceToFeet, placesAtFeet, wearFeet, type Standing } from './feet';
 import { boxOf } from './HouseScene';
 import type { LabStage } from './LabStage';
 import type { Obstacle } from './walkGround';
 
 const RISE_SECONDS = 0.28;
-/** Metres of one square of the map that keeps grass out of the stones. */
-const CELL = 0.2;
 const SMALLEST_REACH = 9;
 
 interface Entry {
@@ -23,6 +23,7 @@ export class WallScene {
   public readonly group = new THREE.Group();
 
   private readonly entries = new Map<string, Entry>();
+  private readonly feet = new Map<WallMesh, { readonly footprint: Footprint; readonly contact: GroundContact }>();
   private readonly rising = new Map<THREE.Object3D, number>();
   private readonly caster = new THREE.Raycaster();
   private waiting: (() => void)[] = [];
@@ -86,26 +87,17 @@ export class WallScene {
   }
 
   /** Lets the ground, the grass, the figure and the shadows fit. */
-  public settle(house: HouseMesh | null): void {
+  public settle(house: HouseMesh | null, houseFeet: readonly Standing[]): void {
     const { stage } = this;
     const walls = this.objects.map(({ wall }) => wall);
     const box = this.box(house);
-    const covered = new Set<string>();
-    const cover = (x: number, z: number, reach: number): void => {
-      for (let dx = -reach; dx <= reach; dx += CELL) {
-        for (let dz = -reach; dz <= reach; dz += CELL) if (Math.hypot(dx, dz) <= reach) covered.add(`${Math.round((x + dx) / CELL)},${Math.round((z + dz) / CELL)}`);
-      }
-    };
-    for (const wall of walls) for (const { x, z } of wallLine(wall)) cover(x, z, wall.dimensions.thickness / 2 + 0.06);
+    this.joinGround();
+    const feet = [...houseFeet, ...[...this.feet.values()].map(({ footprint }) => ({ footprint, x: 0, z: 0, yaw: 0 }))];
+    const away = distanceToFeet(feet);
     const gates = walls.flatMap((wall) => wall.features.filter(({ sill }) => sill < 0.3).map((opening) => ({ wall, opening })));
     stage.ground.paint((context) => {
       context.filter = 'blur(2px)';
-      if (house) {
-        const { min, max } = house.bounds;
-        context.beginPath();
-        context.roundRect(min[0] - 0.7, min[2] - 0.7, max[0] - min[0] + 1.4, max[2] - min[2] + 2.2, 1.6);
-        context.fill();
-      }
+      wearFeet(context, feet, 0.42);
       const door: GroundPoint = house ? { x: (house.bounds.min[0] + house.bounds.max[0]) / 2, z: house.bounds.max[2] + 0.6 } : { x: 0, z: 0 };
       for (const { wall, opening } of gates) {
         const { x, z, normalX: outX, normalZ: outZ } = pointOnWall(wall, opening);
@@ -122,17 +114,29 @@ export class WallScene {
     const size = box.getSize(new THREE.Vector3());
     const centre = box.getCenter(new THREE.Vector3());
     const reach = Math.max(SMALLEST_REACH, Math.hypot(size.x, size.z) / 2 + Math.max(Math.abs(centre.x), Math.abs(centre.z)));
-    stage.grass.plant(Math.max(34, reach + 14), 1, (x, z) => {
-      if (covered.has(`${Math.round(x / CELL)},${Math.round(z / CELL)}`)) return true;
-      if (!house) return false;
-      const { min, max } = house.bounds;
-      return x > min[0] - 0.35 && x < max[0] + 0.35 && z > min[2] - 0.35 && z < max[2] + 0.35;
-    });
+    stage.grass.plant(Math.max(34, reach + 14), 1, (x, z) => away(x, z) < 0.12, placesAtFeet(feet, 5000, seededRandom(4)));
     if (house) stage.figure.position.set(house.bounds.max[0] + 0.8, 0, house.bounds.max[2] + 0.4);
     else stage.figure.position.set(1.4, 0, 3.4);
     stage.figure.rotation.y = 0.35;
     stage.coverWithShadow(new THREE.Vector3(centre.x, size.y / 3, centre.z), Math.max(SMALLEST_REACH, Math.hypot(size.x, size.z) / 2 + size.y * 0.5));
     stage.invalidate();
+  }
+
+  /** Lays the shade and the earth at the foot of every wall that changed. */
+  private joinGround(): void {
+    const meshes = new Set(this.objects.map(({ mesh }) => mesh));
+    for (const [mesh, { contact }] of this.feet) {
+      if (meshes.has(mesh)) continue;
+      contact.dispose();
+      this.feet.delete(mesh);
+    }
+    for (const mesh of meshes) {
+      if (this.feet.has(mesh)) continue;
+      const footprint = createFootprint({ ...wallParts(mesh), bounds: mesh.bounds });
+      const contact = createGroundContact(footprint);
+      this.feet.set(mesh, { footprint, contact });
+      this.group.add(contact.mesh);
+    }
   }
 
   public obstacles(): Obstacle[] {

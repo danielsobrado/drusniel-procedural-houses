@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
+  max,
   abs, attribute, clamp, dot, float, materialAO, materialColor, materialRoughness, mix, normalGeometry, normalWorld,
   normalize, positionGeometry, pow, smoothstep, uniform, vec2, vec3, vertexColor,
 } from 'three/tsl';
@@ -39,6 +40,8 @@ const MOSS = vec3(0.105, 0.135, 0.038), MOSS_LIGHT = vec3(0.23, 0.27, 0.085);
 const DAMP = vec3(0.31, 0.27, 0.21);
 const SNOW = vec3(0.84, 0.88, 0.94);
 /** Metres the damp climbs from the ground, and metres between two houses' weather. */
+/** Metres that moss, splashed earth and drifted snow climb. */
+const RIM = 0.5, SPLASH = 0.24, DRIFT = 0.36;
 const DAMP_FOOT = 1.15, SEED_SPREAD = 173;
 /** The recipe's own default weathering, at which every amount above holds as written. */
 const PLAIN_WEATHERING = 0.35;
@@ -84,16 +87,24 @@ function weathered(albedo, family, { place, height, up, weather, amount }) {
   const settled = smoothstep(0.3, 0.8, up).mul(family.moss).mul(weather.moss).mul(amount);
   const edge = mix(float(0.62), float(-0.32), settled.clamp(0, 1));
   const moss = smoothstep(edge, edge.add(0.16), patch.add(fine.mul(0.35))).mul(smoothstep(0.02, 0.12, settled));
-  color = mix(color, mix(MOSS, MOSS_LIGHT, grit.mul(0.7).add(fine.mul(0.5)).clamp(0, 1)), moss.mul(0.88));
-  return { color, moss, patch, fine };
+  const green = mix(MOSS, MOSS_LIGHT, grit.mul(0.7).add(fine.mul(0.5)).clamp(0, 1));
+  color = mix(color, green, moss.mul(0.88));
+
+  // The ground climbs the wall: a green rim that ends anywhere, and under it splashed earth.
+  const climb = height.sub(patch.mul(0.34)).sub(fine.mul(0.16));
+  const rim = smoothstep(RIM, 0.02, climb).mul(smoothstep(-0.1, 0.2, patch)).mul(wall).mul(weather.moss).mul(weather.soil).mul(0.62).clamp(0, 0.8);
+  color = mix(color, green, rim);
+  const splash = smoothstep(SPLASH, -0.02, climb).mul(weather.soil).mul(0.85).clamp(0, 0.9);
+  color = mix(color, weather.soilColor.mul(grit.mul(0.5).add(0.72)), splash);
+  return { color, moss: max(moss, rim), patch, fine, foot: smoothstep(DRIFT, 0, climb).mul(wall) };
 }
 
 /** Rain darkens and glosses; snow lies on what faces up and thins toward the steep. */
-function underWeather(color, roughness, { up, patch, fine, weather }) {
+function underWeather(color, roughness, { up, patch, fine, foot = float(0), weather }) {
   const soaked = weather.wet.mul(up.mul(0.3).add(0.7)).clamp(0, 1);
   const wetColor = color.mul(mix(float(1), float(0.62), soaked));
   const wetRoughness = mix(roughness, roughness.mul(0.42), soaked);
-  const lying = up.add(patch.mul(0.22)).add(fine.mul(0.16));
+  const lying = max(up, foot.mul(1.1)).add(patch.mul(0.22)).add(fine.mul(0.16));
   const bare = mix(float(1.35), float(0.28), weather.snow);
   const snow = smoothstep(bare, bare.add(0.2), lying).mul(smoothstep(0, 0.04, weather.snow));
   return { color: mix(wetColor, SNOW.mul(fine.mul(0.08).add(1)), snow), roughness: mix(wetRoughness, float(0.92), snow) };

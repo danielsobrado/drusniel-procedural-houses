@@ -35,7 +35,7 @@ export class RoomBuilder {
   }
 
   /** A box in a frame: from `low` to `high`, a little askew and unlike its neighbour in tone, as handmade things are. */
-  public box(frame: Frame, low: Point, high: Point, tone: Tone, { skew = 0.006, taper = 0, tint = 0.16, glow = false } = {}): void {
+  public box(frame: Frame, low: Point, high: Point, tone: Tone, { skew = 0.006, taper = 0, tint = 0.16, glow = false, only }: { skew?: number; taper?: number; tint?: number; glow?: boolean; only?: 'top' | 'bottom' } = {}): void {
     const shade = 1 - tint / 2 + this.random() * tint;
     const off = (): number => (this.random() - 0.5) * 2 * skew;
     const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].flatMap(([a, b]) => [0, 1].map((c) => {
@@ -45,7 +45,8 @@ export class RoomBuilder {
       return this.place(frame, x, (c ? high[1] : low[1]) + off() * 0.5, z);
     }));
     const order = [0, 2, 4, 6, 1, 3, 5, 7].map((index) => corners[index] as Point);
-    for (const face of FACES) this.quad(face.map((index) => order[index] as Point) as [Point, Point, Point, Point], tone.map((channel) => channel * shade) as unknown as Tone, glow);
+    // Of a board in a floor nobody sees more than one side.
+    for (const face of only ? [FACES[only === 'top' ? 4 : 5]] : FACES) this.quad(face.map((index) => order[index] as Point) as [Point, Point, Point, Point], tone.map((channel) => channel * shade) as unknown as Tone, glow);
   }
 
   /** A square rail from one point to another, however it leans. */
