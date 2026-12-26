@@ -16,6 +16,7 @@ const WAY_IN = 0.85;
 /** The free floor of one room, as a grid of cells. */
 export class RoomPlan {
   private spot: readonly [number, number] | null = null;
+  private box: [number, number, number, number] | null = null;
 
   public constructor(
     public readonly floor: number,
@@ -60,6 +61,10 @@ export class RoomPlan {
   }
 
   public get bounds(): [number, number, number, number] {
+    return (this.box ??= this.measure());
+  }
+
+  private measure(): [number, number, number, number] {
     let [low, high, left, right] = [Infinity, -Infinity, Infinity, -Infinity];
     this.eachRun((row, from, to) => {
       low = Math.min(low, this.z0 + row * ROOM_CELL);

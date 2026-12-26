@@ -57,6 +57,11 @@ export class Sky {
     this.scene.environmentIntensity = look.fill * 0.62;
   }
 
+  /** What the open sky gives a white wall. */
+  public get daylight(): THREE.Color {
+    return this.low.value.clone().lerp(this.top.value, 0.5).multiplyScalar(this.scene.environmentIntensity);
+  }
+
   public dispose(): void {
     this.environment?.dispose();
   }

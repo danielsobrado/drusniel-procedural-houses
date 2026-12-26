@@ -133,8 +133,16 @@ export class LabStage {
   }
 
   /** Where the sun stands, for what it does indoors. */
-  public get sunlight(): { readonly from: THREE.Vector3; readonly color: THREE.Color; readonly power: number; readonly rays: number } {
-    return { from: this.sunFrom, color: this.sun.color, power: this.sun.intensity, rays: this.shownLook?.rays ?? 0 };
+  public get sunlight(): { readonly from: THREE.Vector3; readonly color: THREE.Color; readonly power: number; readonly daylight: THREE.Color; readonly rays: number } {
+    return {
+      daylight: this.sky.daylight, from: this.sunFrom, color: this.sun.color, power: this.sun.intensity, rays: this.shownLook?.rays ?? 0 };
+  }
+
+  /** How much is seen at once, in degrees from top to bottom: more on foot than from afar. */
+  public set fieldOfView(degrees: number | null) {
+    this.camera.fov = degrees ?? FIELD_OF_VIEW;
+    this.camera.updateProjectionMatrix();
+    this.look();
   }
 
   /** Eyes open wider in the dark: 1 is outdoors. */

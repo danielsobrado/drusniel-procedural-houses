@@ -56,6 +56,7 @@ export class Walker {
     stage.rig.land();
     this.before = stage.rig.view();
     stage.controls.enabled = false;
+    stage.fieldOfView = LAB.walk.view;
     stage.turntable = false;
     const { signal } = this.stop;
     const canvas = stage.renderer.domElement;
@@ -101,6 +102,7 @@ export class Walker {
     this.stop.abort();
     this.stage.tasks.delete(this.task);
     this.stage.controls.enabled = true;
+    this.stage.fieldOfView = null;
     this.stage.rig.set(this.before);
     this.stage.invalidate();
   }

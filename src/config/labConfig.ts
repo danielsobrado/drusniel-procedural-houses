@@ -63,7 +63,7 @@ interface LabConfig {
   readonly grounds: Readonly<Record<GroundId, GroundLook>>;
   readonly peoples: Readonly<Record<PeopleId, People>>;
   readonly walls: { readonly look: WallLook; readonly examples: readonly WallExample[] };
-  readonly walk: { readonly eye: number; readonly radius: number; readonly speed: number; readonly run: number };
+  readonly walk: { readonly eye: number; readonly radius: number; readonly view: number; readonly speed: number; readonly run: number };
   readonly help: readonly HelpSection[];
 }
 

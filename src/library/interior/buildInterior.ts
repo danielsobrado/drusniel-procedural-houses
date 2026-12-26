@@ -49,10 +49,6 @@ export function buildInterior(recipe: HouseRecipe, parts: readonly OpenPart[], b
   });
   drawWays(builder, ways, plans, walk);
   const all = builder.empty ? parts : [...parts, builder.part()];
-  const light = bakeRoomLight(all, lit);
-  if (!builder.empty) {
-    const own = light[light.length - 1] as Uint8Array;
-    builder.flames.forEach((flame, vertex) => { if (flame) own[vertex * 2 + 1] = 255; });
-  }
-  return { parts: all, light, interior: { rooms, ways, openings } };
+  const { parts: cut, light } = bakeRoomLight(all, lit, builder.flames);
+  return { parts: cut, light, interior: { rooms, ways, openings } };
 }

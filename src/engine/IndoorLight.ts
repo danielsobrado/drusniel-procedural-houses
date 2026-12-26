@@ -48,10 +48,10 @@ export class IndoorLight {
       HOUSE_SUN_SHAFTS.clear();
       return;
     }
-    const { from, color, power, rays } = this.stage.sunlight;
+    const { from, color, power, daylight, rays } = this.stage.sunlight;
     HOUSE_SUN_SHAFTS.density = 0.16 * rays;
     const around = this.houses.obstacles.filter((obstacle) => obstacle !== lit.obstacle && Math.hypot(obstacle.x - lit.obstacle.x, obstacle.z - lit.obstacle.z) < SHADES_WITHIN + obstacle.reach);
-    HOUSE_SUN_SHAFTS.aim(lit.source, { from, color, power }, (x, y, z) => around.some((obstacle) => {
+    HOUSE_SUN_SHAFTS.aim(lit.source, { from, color, power, daylight }, (x, y, z) => around.some((obstacle) => {
       const [lx, lz] = intoFrame(obstacle, x, z);
       const [tx, tz] = intoFrame({ x: 0, z: 0, yaw: obstacle.yaw }, from.x, from.z);
       return obstacle.walk.blocks(lx, y, lz, tx, from.y, tz);

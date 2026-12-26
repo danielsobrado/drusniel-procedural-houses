@@ -12,7 +12,8 @@ const WINDOW_SILL = 0.75;
 /** A room of this many square metres has a piece of furniture for each. */
 const AREA_EACH = 3.6;
 const BOARD = 0.24;
-const BOARD_TONE: Tone = [0.25, 0.155, 0.085];
+const FLOOR_TONE: Tone = [0.25, 0.155, 0.085];
+const CEILING_TONE: Tone = [0.3, 0.21, 0.13];
 const BEAM_TONE: Tone = [0.15, 0.09, 0.05];
 const BEAM_EVERY = 1.05;
 
@@ -69,7 +70,9 @@ export function furnishRoom(b: RoomBuilder, room: RoomPlan, walk: HouseWalkMap, 
   const door = room.openings.find(({ kind }) => kind !== 'window');
   const yaw = door ? Math.atan2(door.normal[0], door.normal[1]) : 0;
   const middle = room.middle;
-  if (room.floor <= 0 || lacksFloor(room, walk)) layBoards(b, room, yaw, random);
+  // What the house has for a floor and a ceiling reaches into its walls, and would be lit as they are outside.
+  layBoards(b, room, yaw, room.floor, 1, FLOOR_TONE, random);
+  if (hasLevelCeiling(room, walk)) layBoards(b, room, yaw + Math.PI / 2, room.ceiling, -1, CEILING_TONE, random);
   if (room.ceiling - room.floor < 4.5) hangBeams(b, room, yaw);
 
   const taken = new Taken(room);
@@ -125,13 +128,18 @@ export function furnishRoom(b: RoomBuilder, room: RoomPlan, walk: HouseWalkMap, 
   return { lights, middle };
 }
 
-/** Whether there is a hole in the floor anywhere. */
-function lacksFloor(room: RoomPlan, walk: HouseWalkMap): boolean {
+/** Whether the ceiling is level, not the underside of a roof. */
+function hasLevelCeiling(room: RoomPlan, walk: HouseWalkMap): boolean {
   const [x0, z0, x1, z1] = room.bounds;
+  let [level, all] = [0, 0];
   for (let x = x0 + 0.2; x < x1; x += 0.45) {
-    for (let z = z0 + 0.2; z < z1; z += 0.45) if (room.has(x, z) && (walk.floorUnder(x, z, room.floor + 0.3) ?? -1) < room.floor - 0.1) return true;
+    for (let z = z0 + 0.2; z < z1; z += 0.45) {
+      if (!room.has(x, z)) continue;
+      all += 1;
+      if (Math.abs((walk.ceilingOver(x, z, room.floor + 1.7) ?? Infinity) - room.ceiling) < 0.08) level += 1;
+    }
   }
-  return false;
+  return level > all * 0.85;
 }
 
 function findSpot(room: RoomPlan, taken: Taken, piece: Furniture, yaw: number, random: () => number): Frame | null {
@@ -165,15 +173,18 @@ function findSpot(room: RoomPlan, taken: Taken, piece: Furniture, yaw: number, r
   return null;
 }
 
-/** Boards from wall to wall, and a hand's breadth under it, so that no gap shows. */
-function layBoards(b: RoomBuilder, room: RoomPlan, yaw: number, random: () => number): void {
+/** Boards from wall to wall, and a hand's breadth under it, so that no gap shows. `side` is 1 on a floor and -1 under a ceiling. */
+function layBoards(b: RoomBuilder, room: RoomPlan, yaw: number, height: number, side: 1 | -1, tone: Tone, random: () => number): void {
+  const [low, high] = side === 1 ? [-0.05, 0.012] : [-0.016, 0.03];
   acrossRoom(room, yaw, BOARD, 0.12, (frame, from, to) => {
     for (let start = from; start < to - 0.01;) {
       const end = to - start < 2.6 ? to : start + 1.3 + random() * 1.4;
-      b.box(frame, [start + 0.002, -0.05, -BOARD / 2 + 0.003], [end - 0.002, 0.012, BOARD / 2 - 0.003], BOARD_TONE, { skew: 0.0025, tint: 0.4 });
+      // They overlap by a hair and lie unevenly, so that nothing shows between them.
+      const lie = (random() - 0.5) * 0.007;
+      b.box(frame, [start - 0.003, low + lie, -BOARD / 2 - 0.004], [end + 0.003, high + lie, BOARD / 2 + 0.004], tone, { skew: 0.0025, tint: 0.4 });
       start = end;
     }
-  }, room.floor);
+  }, height);
 }
 
 function hangBeams(b: RoomBuilder, room: RoomPlan, yaw: number): void {

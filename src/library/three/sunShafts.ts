@@ -1,4 +1,4 @@
-import type { Color, Vector3, Vector4 } from 'three/webgpu';
+import { Color, type Vector3, type Vector4 } from 'three/webgpu';
 import { MAX_SUN_SHAFTS, createSunShaftUniforms } from '../../kernel/materials/houseRooms.js';
 import type { HouseInterior, HouseRoom, HouseRoomOpening } from '../interior/HouseInterior';
 import type { HouseWalkMap } from '../walkMap';
@@ -6,6 +6,8 @@ import type { HouseWalkMap } from '../walkMap';
 const VECTORS = 4;
 /** Below this share of sun through a hole there is no beam worth drawing. */
 const LEAST = 0.04;
+/** Light that has been from wall to wall is warmer. */
+const WALLS = new Color(1.08, 1, 0.86);
 /** Points across a hole that are tried for shade: eaves, a wing, a neighbour's roof. */
 const PROBES = [[-0.3, 0.25], [0.3, 0.3], [0, 0.55], [-0.3, 0.8], [0.3, 0.75]] as const;
 
@@ -23,6 +25,8 @@ export interface ShaftSun {
   readonly from: Vector3;
   readonly color: Color;
   readonly power: number;
+  /** Daylight without the sun, as bright as a white wall in the open would be; what of it gets in is handed on by the walls. */
+  readonly daylight?: Color;
 }
 
 /** Sunbeams that fall into rooms. One set serves every open house: only the one somebody is at has beams. */
@@ -52,6 +56,8 @@ export function sunBeam(room: Pick<HouseRoom, 'floor'>, opening: HouseRoomOpenin
   return { opening, slant, deep: Math.min(opening.reach, top / -slant[1]) };
 }
 
+const grey = ({ r, g, b }: Color): Color => new Color().setScalar(r * 0.3 + g * 0.59 + b * 0.11);
+
 export function createSunShafts(): SunShafts {
   const uniforms = createSunShaftUniforms();
   const beams = uniforms.beams.array as unknown as Vector4[];
@@ -62,7 +68,8 @@ export function createSunShafts(): SunShafts {
     set density(value) {
       uniforms.density.value = value;
     },
-    aim({ interior, walk, x, z, yaw }, { from, color, power }, shaded) {
+    aim({ interior, walk, x, z, yaw }, { from, color, power, daylight }, shaded) {
+      if (daylight) (uniforms.room.value as Color).copy(daylight).lerp(grey(daylight), 0.6).multiply(WALLS);
       const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
       const sun = [from.x * cos - from.z * sin, from.y, from.x * sin + from.z * cos] as const;
       const found = interior.rooms.flatMap((room) => room.openings.flatMap((opening): Beam[] => {

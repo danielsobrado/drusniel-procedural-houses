@@ -11,7 +11,8 @@ export interface Frame {
   readonly yaw: number;
 }
 
-const FACES = [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7], [3, 2, 1, 0]] as const;
+/** Corners of each side of a box, counted so that it faces out. */
+const FACES = [[4, 5, 1, 0], [5, 6, 2, 1], [6, 7, 3, 2], [7, 4, 0, 3], [7, 6, 5, 4], [0, 1, 2, 3]] as const;
 
 /** Collects everything inside a house in one buffer. What burns is told apart, because it gives light. */
 export class RoomBuilder {

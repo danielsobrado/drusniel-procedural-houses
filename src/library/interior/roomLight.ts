@@ -1,4 +1,5 @@
 import type { OpenPart } from '../meshPieces';
+import { CutPart, type Place } from './CutPart';
 import type { RoomLight } from './furnishRoom';
 import type { RoomPlan } from './RoomPlan';
 
@@ -10,54 +11,115 @@ export interface LitRoom {
 /** Vertices this close, in metres, that face the same way share their light. */
 const PLACE = 0.22;
 /** What floor and walls throw back into every corner, as a share of what comes in. */
-const BOUNCE = 0.42;
-const DARKEST = 0.035;
+const BOUNCE = 0.62;
+const DARKEST = 0.06;
 const FIRE = 0.9;
 /** How far off a face the light is looked up, to tell the room's side of a wall from the street's. */
 const OFF = 0.13;
+const SEEN = 0.03;
+/** The longest edge, in metres, of a piece in a room. */
+const LARGEST = 1;
+
+type Triangle = readonly [number, number, number];
+
+export interface LitParts {
+  readonly parts: readonly OpenPart[];
+  /** For each part two bytes a vertex: the sky it sees through doors and windows (255 outdoors), and its firelight (255 is flame). */
+  readonly light: readonly Uint8Array[];
+}
 
 /**
- * Bakes what a room's own light does to every vertex, two bytes each: the share of the sky it sees through the doors
- * and windows (255 outdoors), and what it gets from the fire and candles. No light source is needed when it is drawn.
+ * Bakes what a room's own light does to every vertex. No light source is needed when it is drawn. A wall is often two large
+ * triangles that go on behind the next wall and up to the roof, so those are cut small first, and each piece is judged by its
+ * middle: what lies in a room shares no vertex with what lies outside.
  */
-export function bakeRoomLight(parts: readonly OpenPart[], rooms: readonly LitRoom[]): Uint8Array[] {
-  const known = new Map<string, number>();
-  const spread = rooms.map(({ plan }) => {
-    const open = plan.openings.reduce((sum, { width, height }) => sum + width * height, 0);
-    return DARKEST + (BOUNCE * open) / (open + plan.area * 0.35 + 1e-3);
-  });
-  const boxes = rooms.map(({ plan }) => plan.bounds);
-  return parts.map(({ positions, normals }) => {
-    const light = new Uint8Array((positions.length / 3) * 2);
-    for (let vertex = 0; vertex < positions.length / 3; vertex += 1) {
-      const i = vertex * 3;
-      const [x, y, z] = [positions[i] as number, positions[i + 1] as number, positions[i + 2] as number];
-      const [nx, ny, nz] = [normals[i] as number, normals[i + 1] as number, normals[i + 2] as number];
-      const [px, pz] = [x + nx * OFF, z + nz * OFF];
-      const index = rooms.findIndex(({ plan }, at) => {
-        const [x0, z0, x1, z1] = boxes[at] as [number, number, number, number];
-        if (px < x0 - 0.15 || px > x1 + 0.15 || pz < z0 - 0.15 || pz > z1 + 0.15 || y < plan.floor - 0.08 || y > plan.ceiling + 0.06) return false;
-        return plan.has(px, pz) || plan.has(x + nx * 0.28, z + nz * 0.28)
-          // Floors, ceilings and what stands on them: anything beside free floor.
-          || Math.abs(ny) > 0.6 && [-0.15, 0.15].some((d) => plan.has(px + d, pz) || plan.has(px, pz + d))
-          || Math.min(px - x0, x1 - px, pz - z0, z1 - pz) > 0.25 && nearFloor(plan, px, pz);
-      });
-      if (index < 0) {
-        light[vertex * 2] = 255;
-        continue;
+export function bakeRoomLight(parts: readonly OpenPart[], rooms: readonly LitRoom[], flames: readonly boolean[] = []): LitParts {
+  const baker = new RoomLightBaker(rooms);
+  const lit = parts.map((part, index) => baker.bake(part, index === parts.length - 1 && part.slot === 'room' ? flames : []));
+  return { parts: lit.map(({ part }) => part), light: lit.map(({ light }) => light) };
+}
+
+class RoomLightBaker {
+  private readonly known = new Map<string, number>();
+  private readonly spread: readonly number[];
+
+  public constructor(private readonly rooms: readonly LitRoom[]) {
+    this.spread = rooms.map(({ plan }) => {
+      const open = plan.openings.reduce((sum, { width, height }) => sum + width * height, 0);
+      return DARKEST + (BOUNCE * open) / (open + plan.area * 0.35 + 1e-3);
+    });
+  }
+
+  public bake(part: OpenPart, flames: readonly boolean[]): { part: OpenPart; light: Uint8Array } {
+    const pieces = new CutPart(part);
+    const light = new Map<number, number>();
+    const indices: number[] = [];
+    const inside = new Map<string, number>();
+    const visit = (triangle: Triangle): void => {
+      if (this.near(pieces, triangle)) {
+        const halves = pieces.cut(triangle, LARGEST);
+        if (halves) {
+          halves.forEach(visit);
+          return;
+        }
+        const room = this.roomOf(pieces, triangle);
+        if (room >= 0) {
+          for (const vertex of triangle) {
+            const key = `${vertex}|${room}`;
+            let own = inside.get(key);
+            if (own === undefined) {
+              own = pieces.copy(vertex);
+              inside.set(key, own);
+              const packed = this.lightOf(room, pieces.at(vertex), pieces.facing(vertex));
+              light.set(own, flames[vertex] ? packed | 255 : packed);
+            }
+            indices.push(own);
+          }
+          return;
+        }
       }
-      const axis = Math.abs(nx) > Math.abs(ny) && Math.abs(nx) > Math.abs(nz) ? (nx > 0 ? 0 : 1) : Math.abs(ny) > Math.abs(nz) ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5;
-      const key = `${index}|${Math.round(x / PLACE)}|${Math.round(y / PLACE)}|${Math.round(z / PLACE)}|${axis}`;
-      let packed = known.get(key);
-      if (packed === undefined) {
-        packed = lightAt(rooms[index] as LitRoom, spread[index] as number, x, y, z, nx, ny, nz);
-        known.set(key, packed);
-      }
-      light[vertex * 2] = packed >> 8;
-      light[vertex * 2 + 1] = packed & 255;
+      indices.push(...triangle);
+    };
+    for (let i = 0; i < part.indices.length; i += 3) visit([part.indices[i] as number, part.indices[i + 1] as number, part.indices[i + 2] as number]);
+    return pieces.finish(indices, light);
+  }
+
+  /** Whether any of a triangle may lie in a room. */
+  private near(pieces: CutPart, triangle: Triangle): boolean {
+    const [low, high] = pieces.span(triangle);
+    return this.rooms.some(({ plan }) => {
+      const [x0, z0, x1, z1] = plan.bounds;
+      return low[0] < x1 + 0.3 && high[0] > x0 - 0.3 && low[2] < z1 + 0.3 && high[2] > z0 - 0.3 && low[1] < plan.ceiling + 0.06 && high[1] > plan.floor - 0.08;
+    });
+  }
+
+  private roomOf(pieces: CutPart, triangle: Triangle): number {
+    const [a, b, c] = triangle.map((vertex) => pieces.at(vertex)) as [Place, Place, Place];
+    const [x, y, z] = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
+    const [nx, ny, nz] = pieces.facing(triangle[0]);
+    const [px, pz] = [x + nx * OFF, z + nz * OFF];
+    // A piece of wall may reach under the floor or past the ceiling: what is seen of it counts.
+    const [low, high] = Math.abs(ny) < 0.5 ? [Math.min(a[1], b[1], c[1]) + SEEN, Math.max(a[1], b[1], c[1]) - SEEN] : [y, y];
+    return this.rooms.findIndex(({ plan }) => {
+      const [x0, z0, x1, z1] = plan.bounds;
+      if (px < x0 - 0.15 || px > x1 + 0.15 || pz < z0 - 0.15 || pz > z1 + 0.15 || Math.max(y, high) < plan.floor - 0.08 || Math.min(y, low) > plan.ceiling + 0.06) return false;
+      return plan.has(px, pz) || plan.has(x + nx * 0.28, z + nz * 0.28)
+        // Floors, ceilings and what stands on them: anything beside free floor.
+        || Math.abs(ny) > 0.6 && [-0.15, 0.15].some((d) => plan.has(px + d, pz) || plan.has(px, pz + d))
+        || Math.min(px - x0, x1 - px, pz - z0, z1 - pz) > 0.25 && nearFloor(plan, px, pz);
+    });
+  }
+
+  private lightOf(room: number, [x, y, z]: Place, [nx, ny, nz]: Place): number {
+    const axis = Math.abs(nx) > Math.abs(ny) && Math.abs(nx) > Math.abs(nz) ? (nx > 0 ? 0 : 1) : Math.abs(ny) > Math.abs(nz) ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5;
+    const key = `${room}|${Math.round(x / PLACE)}|${Math.round(y / PLACE)}|${Math.round(z / PLACE)}|${axis}`;
+    let packed = this.known.get(key);
+    if (packed === undefined) {
+      packed = lightAt(this.rooms[room] as LitRoom, this.spread[room] as number, x, y, z, nx, ny, nz);
+      this.known.set(key, packed);
     }
-    return light;
-  });
+    return packed;
+  }
 }
 
 /** Furniture covers the floor it stands on, which is no longer free, but it stands in the room all the same. */
@@ -83,5 +145,6 @@ function lightAt({ plan, lights }: LitRoom, spread: number, x: number, y: number
     const facing = Math.max(0.12, ((dx * nx + dy * ny + dz * nz) / Math.sqrt(square + 1e-4)) * 0.75 + 0.25);
     fire += (strength * FIRE * facing) / (0.7 + square * 0.55);
   }
-  return (Math.round(Math.min(1, sky) * 255) << 8) | Math.round(Math.min(1, fire) * 254);
+  // 255 is the open air.
+  return (Math.round(Math.min(1, sky) * 250) << 8) | Math.round(Math.min(1, fire) * 254);
 }

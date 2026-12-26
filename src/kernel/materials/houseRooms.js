@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, abs, attribute, cameraPosition, dot, exp, float, int, length, materialColor, materialEmissive, max, min, mix, normalize,
+  Fn, If, Loop, abs, attribute, cameraPosition, dot, exp, float, int, length, materialColor, materialEmissive, materialReference, max, min, mix, normalWorld, normalize,
   positionWorld, step, uniform, uniformArray, uv, vec2, vec3, vertexColor,
 } from 'three/tsl';
 import { NOISE, planarNoise } from './houseNoise.js';
@@ -10,8 +10,15 @@ export const HOUSE_ROOM_ATTRIBUTE = 'houseRoom';
 /** Openings that throw a beam at once. A beam costs a few multiplications in each pixel of the house, and no pass of its own. */
 export const MAX_SUN_SHAFTS = 8;
 const VECTORS = 4;
+/** A material's own number, 0..1: how much of it is limewashed indoors. */
+export const LIMEWASH = 'limewash';
+/** Stone that no rain has darkened. */
+const STONE_INDOORS = 1.8;
+const LIME = vec3(0.56, 0.5, 0.4);
 const FIRELIGHT = vec3(1, 0.43, 0.13);
-const FLAME_GAIN = 7;
+const FLAME_GAIN = 1.7;
+/** What the sky's own reflection keeps in a room: the rest comes from its walls, the same from all sides. */
+const SKY_IN_ROOM = 0.22;
 /** Half the width of a glazing bar, in metres, as it cuts a window's beam in four. */
 const BAR = 0.035;
 const FADE_PER_METRE = 0.1;
@@ -27,6 +34,8 @@ export function createSunShaftUniforms() {
     direction: uniform(new THREE.Vector3(0, -1, 0)),
     color: uniform(new THREE.Color(0, 0, 0)),
     density: uniform(0.1),
+    /** Daylight as walls and floors hand it on. */
+    room: uniform(new THREE.Color(0.5, 0.48, 0.43)),
   };
 }
 
@@ -91,11 +100,22 @@ export function sheltered(weather) {
 
 /** Lights a finished house material as a room's surface where it is one. */
 export function lightRooms(material, { weather, shafts }) {
-  const albedo = material.colorNode ?? materialColor;
-  material.aoNode = (material.aoNode ?? float(1)).mul(sky());
-  const own = material.emissiveNode ?? materialEmissive;
+  const built = material.colorNode ?? materialColor;
+  // Joints and the core of a wall are bare outside only: indoors they were limewashed once, by hand.
+  material[LIMEWASH] = 0;
+  const across = abs(normalWorld.x).greaterThan(abs(normalWorld.z)).select(positionWorld.zy, positionWorld.xy);
+  const strokes = planarNoise(NOISE.fbm, across.mul(vec2(1.1, 3.4))).mul(0.6).add(planarNoise(NOISE.patch, across.mul(0.55)).mul(0.6)).add(0.42);
+  const washed = outdoors().oneMinus().mul(materialReference(LIMEWASH, 'float'));
+  const albedo = material.userData.workshopSlot === 'mortar' ? mix(built.rgb, LIME.mul(strokes), washed) : material.userData.workshopSlot === 'stone' ? built.rgb.mul(mix(float(1), float(STONE_INDOORS), outdoors().oneMinus())) : built;
+  if (albedo !== built) material.colorNode = albedo;
+  // The shade baked for the outside takes a room for a crevice; the room has its own.
+  const shade = material.aoNode ?? float(1);
+  const inside = outdoors().oneMinus().toVar();
+  const own = max(shade, inside.mul(0.8)).mul(sky()).toVar();
+  material.aoNode = own.mul(mix(float(1), float(SKY_IN_ROOM), inside));
+  const glow = material.emissiveNode ?? materialEmissive;
   const warm = albedo.rgb.mul(FIRELIGHT).mul(fire()).mul(mix(float(1.1), float(2.6), weather.dusk));
-  material.emissiveNode = own.add(warm).add(shaftLight(shafts));
+  material.emissiveNode = glow.add(warm).add(albedo.rgb.mul(shafts.room).mul(own).mul(inside)).add(shaftLight(shafts));
 }
 
 /** Everything inside a house in one material: its vertices say what it is, and the grain follows its length. */
@@ -109,9 +129,9 @@ export function createRoomMaterial({ weather, shafts }) {
   const flame = step(0.998, fire());
   material.colorNode = surface;
   material.roughnessNode = grain.mul(0.25).add(0.66);
-  material.aoNode = sky();
+  material.aoNode = sky().mul(SKY_IN_ROOM);
   const warm = surface.mul(FIRELIGHT).mul(fire()).mul(mix(float(1.1), float(2.6), weather.dusk));
-  material.emissiveNode = mix(warm, tint.mul(FLAME_GAIN), flame).add(shaftLight(shafts));
+  material.emissiveNode = mix(warm.add(surface.mul(shafts.room).mul(sky())), tint.mul(FLAME_GAIN), flame).add(shaftLight(shafts));
   return material;
 }
 

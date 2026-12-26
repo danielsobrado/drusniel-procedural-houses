@@ -1,8 +1,9 @@
 import { disposeUnusedModelMaterials } from './assets/modelParts.js';
-import { createRoomMaterial } from './materials/houseRooms.js';
+import { LIMEWASH, createRoomMaterial } from './materials/houseRooms.js';
 import { applyPreset } from './workshop/ProceduralWorkshopComponentParts.js';
 import { planWorkshopComposition } from './workshop/ProceduralWorkshopComposition.js';
 import { createGradedWorkshopMaterials, withHouseMaterialSettings } from './workshop/ProceduralWorkshopGradedMaterials.js';
+import { hasPlasterWalls } from './workshop/ProceduralWorkshopMaterials.js';
 import { getWorkshopMaterialPreset } from './workshop/ProceduralWorkshopMaterialConfig.js';
 import { createCompositionMaterials, finishCompositionMaterials } from './workshop/WorkshopCompositionMaterials.js';
 
@@ -15,6 +16,9 @@ function slotMaterials(recipe, slots) {
   finishCompositionMaterials(materials, recipe, new Set(slots.map((slot) => materials[slot]).filter(Boolean)), shaped);
   return materials;
 }
+
+/** Whether the body of a wall is masonry, and not boards or a render that was painted already. */
+const isStonework = (recipe, preset) => (preset ? /mortar|masonry|stone|rubble/u.test(preset) && !/plaster|plank/u.test(preset) : !hasPlasterWalls(recipe));
 
 /**
  * The materials for geometry that was built elsewhere. Textures are made here, on the page's own thread.
@@ -35,7 +39,9 @@ export function createHouseMaterialSet(recipe, wanted, settings) {
       continue;
     }
     if (!base[slot]) throw new Error(`This house has no ${slot} material.`);
-    byKey.set(key, applyPreset(base[slot], preset ? getWorkshopMaterialPreset(recipe, preset) : null, recipe));
+    const material = applyPreset(base[slot], preset ? getWorkshopMaterialPreset(recipe, preset) : null, recipe);
+    if (settings.shafts) material[LIMEWASH] = slot === 'mortar' && isStonework(recipe, preset) ? 1 : 0;
+    byKey.set(key, material);
   }
   const used = new Set(byKey.values());
   disposeUnusedModelMaterials(Object.values(base), used);
