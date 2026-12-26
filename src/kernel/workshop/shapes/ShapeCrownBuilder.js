@@ -1,5 +1,5 @@
 import { createShapeWallSurface, addWallPatch } from './ShapeWallSurface.js';
-import { buildShapeCourseBand, isAshlarStonework, shapeStoneTone, SHAPE_ASHLAR_JOINT_TONE } from './ShapeMasonryCourses.js';
+import { buildShapeCourseBand, isAshlarStonework, shapeStoneTone, ashlarJointTone } from './ShapeMasonryCourses.js';
 import { shapeRandom } from './ShapeMesh.js';
 import { clipShapeMeshSet } from './ShapeRoofOcclusion.js';
 import { SHAPE_CASTLE_CONFIG } from './config/ShapeCastleConfig.generated.js';
@@ -59,7 +59,7 @@ export function buildShapeCrown(plan, sourceMeshes, recipe) {
   const owned = turretSpans(plan, crown), free = freeSpans(owned, length);
   // Dressed crown stone shares the wall's stone tone; `level` darkens recesses and soffits.
   const tone = (key, level = 1) => shapeStoneTone(recipe, plan, 'crown', key).map((v) => v * level);
-  const joint = isAshlarStonework(p) ? SHAPE_ASHLAR_JOINT_TONE : [1, 1, 1];
+  const joint = isAshlarStonework(p) ? ashlarJointTone(recipe, plan) : [1, 1, 1];
   const steps = ultra ? D.corbelSteps + 1 : detail ? D.corbelSteps : 1;
   const strips = ultra ? 14 : detail ? 10 : 4;
   const segments = Math.max(8, Math.ceil(length / (ultra ? 0.22 : 0.3)));

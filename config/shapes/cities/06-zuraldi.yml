@@ -9,12 +9,12 @@ palette:
   plaster: { color: "#f5f2eb", roughness: 0.96, label: Whitewash }
   masonry: { color: "#bcad92", roughness: 0.9, label: Valley sandstone }
   planks: { color: "#7a2c24", roughness: 0.8, label: Oxblood boards }
-  roof: { color: "#a9553b", roughness: 0.82, label: Terracotta tiles }
+  roof: { color: "#b8673f", roughness: 0.82, label: Terracotta tiles }
   trim: { color: "#b8a888", label: Sandstone quoins }
   timber: { color: "#7a271f", roughness: 0.75, label: Oxblood painted timber }
   metal: { color: "#26282a", metalness: 0.7, roughness: 0.5, label: Black wrought iron }
   glass: { color: "#3b5660", label: Clear glass }
-green: &green { timber: { color: "#2d5a3a", roughness: 0.75, label: Green painted timber }, planks: { color: "#2f5b3b", roughness: 0.8, label: Green boards } }
+green: &green { timber: { color: "#86a288", roughness: 0.8, label: Faded green timber }, planks: { color: "#89a48b", roughness: 0.84, label: Faded green boards } }
 style:
   details: [windows, balcony, hood]
   surroundings: [path, yard, well]
@@ -50,7 +50,7 @@ kit:
   - { id: zuraldi-farm-barnyard, label: "Farm · Hay barn and raised granary", blueprint: farm-barnyard, palette: *green }
   - { id: zuraldi-farm-croft, label: "Farm · Shepherd's borda", blueprint: farm-croft, style: { surface: masonry, stonework: fieldstone } }
   - { id: zuraldi-inn-roadside, label: "Inn · Venta roadside inn", blueprint: inn-roadside }
-  - { id: zuraldi-inn-tavern, label: "Inn · Cider house", blueprint: inn-tavern, palette: *green }
+  - { id: zuraldi-inn-tavern, label: "Inn · Cider house", blueprint: inn-tavern, palette: *green, style: { details: [windows, balcony], yard: { height: 0.8 } } }
   - { id: zuraldi-inn-lodge, label: "Inn · Muleteers' inn", blueprint: inn-lodge }
   - { id: zuraldi-shop-general, label: "Shop · Valley store", blueprint: shop-general }
   - { id: zuraldi-shop-baker, label: "Shop · Village bakery", blueprint: shop-baker, palette: *green }

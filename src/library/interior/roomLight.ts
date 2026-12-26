@@ -1,6 +1,7 @@
 import type { OpenPart } from '../meshPieces';
 import { CutPart, type Place } from './CutPart';
 import type { RoomLight } from './furnishRoom';
+import { Passage } from './Passage';
 import type { RoomPlan } from './RoomPlan';
 
 export interface LitRoom {
@@ -46,8 +47,10 @@ export function bakeRoomLight(parts: readonly OpenPart[], rooms: readonly LitRoo
 class RoomLightBaker {
   private readonly known = new Map<string, number>();
   private readonly spread: readonly number[];
+  private readonly passages: readonly Passage[];
 
   public constructor(private readonly rooms: readonly LitRoom[]) {
+    this.passages = Passage.of(rooms.map(({ plan }) => plan));
     this.spread = rooms.map(({ plan }) => {
       const open = plan.openings.reduce((sum, { width, height }) => sum + width * height, 0);
       return DARKEST + (BOUNCE * open) / (open + plan.area * 0.35 + 1e-3);
@@ -66,7 +69,14 @@ class RoomLightBaker {
           halves.forEach(visit);
           return;
         }
-        const room = this.roomOf(pieces, triangle);
+        const middle = middleOf(pieces, triangle);
+        const passage = this.passages.find((one) => one.holds(middle));
+        const sides = passage?.split(pieces, triangle);
+        if (sides) {
+          sides.forEach(visit);
+          return;
+        }
+        const room = passage ? (passage.before(middle) > 0 ? -1 : passage.room) : this.roomOf(pieces, triangle, middle);
         if (room >= 0) {
           for (const vertex of triangle) {
             const key = `${vertex}|${room}`;
@@ -97,9 +107,8 @@ class RoomLightBaker {
     });
   }
 
-  private roomOf(pieces: CutPart, triangle: Triangle): number {
+  private roomOf(pieces: CutPart, triangle: Triangle, [x, y, z]: Place): number {
     const [a, b, c] = triangle.map((vertex) => pieces.at(vertex)) as [Place, Place, Place];
-    const [x, y, z] = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
     const [nx, ny, nz] = pieces.facing(triangle[0]);
     const [px, pz] = [x + nx * OFF, z + nz * OFF];
     // A piece of wall may reach under the floor or past the ceiling: what is seen of it counts.
@@ -132,6 +141,11 @@ class RoomLightBaker {
     }
     return packed;
   }
+}
+
+function middleOf(pieces: CutPart, triangle: Triangle): Place {
+  const [a, b, c] = triangle.map((vertex) => pieces.at(vertex)) as [Place, Place, Place];
+  return [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
 }
 
 /** Whether there is floor somewhere before a face, or beside it, but not behind it. */

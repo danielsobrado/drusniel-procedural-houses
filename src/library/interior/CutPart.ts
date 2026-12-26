@@ -50,6 +50,12 @@ export class CutPart {
     return [[a, middle, c], [middle, b, c]];
   }
 
+  /** A new vertex a share of the way from one to another. */
+  public between(a: number, b: number, share: number): number {
+    for (const channel of this.channels) for (let k = 0; k < SIZES[channel]; k += 1) this.added[channel].push(this.value(channel, a, k) * (1 - share) + this.value(channel, b, k) * share);
+    return this.count++;
+  }
+
   public copy(vertex: number): number {
     for (const channel of this.channels) for (let k = 0; k < SIZES[channel]; k += 1) this.added[channel].push(this.value(channel, vertex, k));
     return this.count++;
@@ -97,8 +103,7 @@ export class CutPart {
     const key = Math.min(a, b) * 2 ** 26 + Math.max(a, b);
     const known = this.middles.get(key);
     if (known !== undefined) return known;
-    for (const channel of this.channels) for (let k = 0; k < SIZES[channel]; k += 1) this.added[channel].push((this.value(channel, a, k) + this.value(channel, b, k)) / 2);
     this.middles.set(key, this.count);
-    return this.count++;
+    return this.between(a, b, 0.5);
   }
 }

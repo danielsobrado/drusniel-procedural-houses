@@ -14,6 +14,7 @@ import type { Stuff } from './stuff';
 /** Metres kept free inside a door, and on each side of a way through the room. */
 const DOOR_CLEAR = 1;
 const WAY = 0.42;
+const LADDER_CLEAR = 1.05;
 /** A room of this many square metres has a piece of furniture for each. */
 const AREA_EACH = 3.6;
 
@@ -115,7 +116,8 @@ function keepWaysFree(floor: FreeFloor, room: RoomPlan, { doors, ways, trodden }
   for (const { kind, from, to } of ways) {
     for (const [x, y, z] of [from, to]) {
       if (Math.abs(y - room.floor) > 0.4 || !room.has(x, z)) continue;
-      floor.takeCircle(x, z, 0.65);
+      // One gets to the foot of a ladder round its side.
+      floor.takeCircle(x, z, kind === 'ladder' && y === from[1] ? LADDER_CLEAR : 0.65);
       // From the foot of a ladder, too, one gets to the middle.
       floor.takeWay([x, z], middle, WAY);
     }

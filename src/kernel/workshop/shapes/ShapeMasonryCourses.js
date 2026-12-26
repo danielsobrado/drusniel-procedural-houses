@@ -23,21 +23,21 @@ export function isAshlarStonework(primitive) {
   return primitive?.stonework === 'ashlar' || primitive?.stonework === 'weathered-ashlar';
 }
 
-function hasPbrStoneOverride(recipe, plan) {
-  const regionId = `${plan.id}:trim`;
-  const presetId = recipe?.materialAreaOverrides?.[regionId] ?? recipe?.materialDefaults?.stone;
-  if (!presetId) return false;
-  const preset = getWorkshopMaterialPreset(recipe, presetId);
-  return Boolean(preset?.pbrAsset || preset?.proceduralKind);
+/** Stone that a region or an artist gave a colour of its own. A tint over it would turn every sandstone to slate. */
+function hasOwnColour(recipe, plan) {
+  const presetId = recipe?.materialAreaOverrides?.[`${plan.id}:trim`] ?? recipe?.materialDefaults?.stone;
+  return Boolean(presetId && getWorkshopMaterialPreset(recipe, presetId));
 }
 
 /** Multiplier every dressed-stone tone of a shape shares, so trim never drifts from its wall. */
 export function shapeStoneTint(recipe, plan) {
-  if (hasPbrStoneOverride(recipe, plan)) return PLAIN;
+  if (hasOwnColour(recipe, plan)) return PLAIN;
   return isAshlarStonework(plan.primitive) ? ASHLAR_TINT[recipe.style] ?? ASHLAR_TINT.default : PLAIN;
 }
 /** Mortar seen between ashlar stones: a dark recessed joint rather than a plaster-coloured gap. */
-export const SHAPE_ASHLAR_JOINT_TONE = Object.freeze([0.17, 0.25, 0.5]);
+const ASHLAR_JOINT = Object.freeze({ tinted: [0.17, 0.25, 0.5], plain: [0.46, 0.44, 0.41] });
+
+export const ashlarJointTone = (recipe, plan) => (hasOwnColour(recipe, plan) ? ASHLAR_JOINT.plain : ASHLAR_JOINT.tinted);
 
 export function shapeStoneTone(recipe, plan, domain, key) {
   const random = shapeRandom(recipe.seed, plan.id, domain, key);

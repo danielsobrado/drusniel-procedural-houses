@@ -2,6 +2,25 @@ import { arch, door, feature, path, r2, shed, sill, volume, wall, win } from './
 
 const S = (st) => st.storey;
 
+/** A tavern with two fronts and its garden round the corner. */
+function cornerTavern(st) {
+  const h = S(st) * 2, tavern = volume(st, 'tavern', 'Corner tavern', { w: 8, d: 7.2, levels: 2, roof: { family: 'hip' }, openings: [
+    door('door', 'front', -0.3, { width: 1.2 }), win('tap', 'front', 0.7, 1, { width: 1.3 }), win('upper', 'front', [-0.6, 0.6], sill(h, 2, 1)),
+    win('side', 'right', [-0.6, 0.6], 1), win('side-upper', 'right', 0, sill(h, 2, 1)), door('cellar', 'left', 0.4, { height: 1.9 })],
+  features: [feature('bay', 'bay', 'right', 0, { width: 2.2, depth: 0.8, bottom: sill(h, 2, 1) - 0.4, height: 1.8 }),
+    feature('door-hood', 'porch', 'front', -0.3, { width: 2, depth: 1.2, height: 2.6 })] });
+  return [tavern, wall(st, 'beer-garden', 'Beer garden wall', { at: [r2(1 * st.scale), r2(tavern.footprint.depth / 2 + 3.6 * st.scale)],
+    length: 9 * st.scale, bend: -2, height: 1, thickness: 0.35, openings: [{ id: 'garden-gate', at: 0.25, width: 1.4 }] })];
+}
+
+/** One room deep under a broad gable: a portal that a cart backs up to, and a cellar door for the casks. */
+function gableTavern(st) {
+  const h = S(st) * 2;
+  return [volume(st, 'tavern', 'Gabled tavern', { w: 9, d: 8, levels: 2, openings: [
+    arch('portal', 'front', -0.3, { width: 2, height: 2.55 }), win('tap', 'front', 0.62, 1, { width: 1.3 }),
+    win('side', 'right', [-0.6, 0.6], 1), win('side-upper', 'right', [-0.5, 0.5], sill(h, 2, 1)), door('cellar', 'left', 0.4, { height: 1.9 })] })];
+}
+
 /** Inns: a roadside inn, a corner tavern and a courtyard lodge with a gallery. */
 export const INN_BLUEPRINTS = {
   'inn-roadside': (st) => {
@@ -16,15 +35,8 @@ export const INN_BLUEPRINTS = {
     return [inn, stable];
   },
 
-  'inn-tavern': (st) => {
-    const h = S(st) * 2, tavern = volume(st, 'tavern', 'Corner tavern', { w: 8, d: 7.2, levels: 2, roof: { family: 'hip' }, openings: [
-      door('door', 'front', -0.3, { width: 1.2 }), win('tap', 'front', 0.7, 1, { width: 1.3 }), win('upper', 'front', [-0.6, 0.6], sill(h, 2, 1)),
-      win('side', 'right', [-0.6, 0.6], 1), win('side-upper', 'right', 0, sill(h, 2, 1)), door('cellar', 'left', 0.4, { height: 1.9 })],
-    features: [feature('bay', 'bay', 'right', 0, { width: 2.2, depth: 0.8, bottom: sill(h, 2, 1) - 0.4, height: 1.8 }),
-      feature('door-hood', 'porch', 'front', -0.3, { width: 2, depth: 1.2, height: 2.6 })] });
-    return [tavern, wall(st, 'beer-garden', 'Beer garden wall', { at: [r2(1 * st.scale), r2(tavern.footprint.depth / 2 + 3.6 * st.scale)],
-      length: 9 * st.scale, bend: -2, height: 1, thickness: 0.35, openings: [{ id: 'garden-gate', at: 0.25, width: 1.4 }] })];
-  },
+  // Where houses turn their gable to the street the tavern does so too, behind one broad portal; elsewhere it holds a corner.
+  'inn-tavern': (st) => (st.gable === 'depth' ? gableTavern(st) : cornerTavern(st)),
 
   'inn-lodge': (st) => {
     const h = S(st) * 2, main = volume(st, 'lodge', 'Lodge house', { w: 12, d: 6, levels: 2, openings: [

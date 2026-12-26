@@ -53,6 +53,6 @@ export function glazeWindowRecess(recess, weather, shafts = null) {
   recess.roughnessNode = mix(mix(piece.mul(0.12).add(0.06), float(0.7), lead), float(0.08), water);
   recess.metalnessNode = mix(float(0.12), float(0.3), lead);
   const glass = lead.oneMinus().mul(piece.mul(0.6).add(0.7)).mul(water.oneMinus());
-  recess.emissiveNode = mix(PANE_DAY_GLOW.add(skyInPanes(piece, dusk)), WINDOW_GLOW.mul(roomBehind()), dusk).mul(glass);
+  recess.emissiveNode = mix(PANE_DAY_GLOW.add(skyInPanes(piece, dusk)), WINDOW_GLOW.mul(roomBehind()), dusk.mul(dusk)).mul(glass);
   if (shafts) clearGlass(recess, { weather, shafts, lead, water });
 }

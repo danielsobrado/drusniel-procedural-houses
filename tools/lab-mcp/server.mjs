@@ -24,8 +24,8 @@ const shotFields = {
   camera: z.object({ from: triple, to: triple, bearing: z.number(), lift: z.number(), closer: z.number(), street: z.number() }).partial().optional()
     .describe('Metres from/to, or degrees round the whole scene (bearing 0 is the front) with closer > 1 to go nearer, or street: the height of an eye where a walk through a village begins'),
   panels: z.boolean().optional().describe('Leave the panels of the Lab in the picture'),
-  inside: z.object({ room: z.number().int(), window: z.number().int(), turn: z.number(), back: z.number(), beside: z.string(), tilt: z.number() }).partial().optional()
-    .describe('Stand in a room and look at its sunniest window; turn in degrees, back in metres from the middle. beside a piece such as hearth or casks: back is the distance to it; tilt in degrees, negative looks down')
+  inside: z.object({ room: z.number().int(), window: z.number().int(), turn: z.number(), back: z.number(), beside: z.string(), tilt: z.number(), before: z.boolean(), aside: z.number() }).partial().optional()
+    .describe('Stand in a room and look at its sunniest window; turn in degrees, back in metres from the middle. beside a piece such as hearth or casks: back is the distance to it; tilt in degrees, negative looks down. before: outside the door of the room, back metres from it and aside metres to the right')
 };
 
 const text = (value) => ({ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) });

@@ -23,7 +23,9 @@ export interface Shot {
    * Stands in a room and looks at its brightest window, or turned from it by `turn` degrees. With `beside` it stands `back` metres before that
    * piece of furniture, `turn` degrees round it. `tilt` looks down when it is negative.
    */
-  readonly inside?: { readonly room?: number; readonly window?: number; readonly turn?: number; readonly back?: number; readonly beside?: string; readonly tilt?: number };
+  readonly inside?: { readonly room?: number; readonly window?: number; readonly turn?: number; readonly back?: number; readonly beside?: string; readonly tilt?: number;
+    /** Stands outside its door instead, `back` metres before it, `aside` metres to the right, and looks in. */
+    readonly before?: boolean; readonly aside?: number };
   /** Leaves the panels of the Lab in the picture. */
   readonly panels?: boolean;
 }
@@ -92,7 +94,7 @@ function setPanels(shown: boolean): void {
   document.head.append(style);
 }
 
-async function goInside(app: App, { room = 0, window: pick = 0, turn = 0, back = 1.2, beside, tilt = 0 }: NonNullable<Shot['inside']>): Promise<ShotReport['rooms']> {
+async function goInside(app: App, { room = 0, window: pick = 0, turn = 0, back = 1.2, beside, tilt = 0, before = false, aside = 0 }: NonNullable<Shot['inside']>): Promise<ShotReport['rooms']> {
   app.show('walk');
   app.tools.walk?.approach();
   await until(() => (app.tools.walk?.open.length ?? 0) > 0, 'a house to open. It may have no room to go into');
@@ -109,11 +111,15 @@ async function goInside(app: App, { room = 0, window: pick = 0, turn = 0, back =
   const piece = beside === undefined ? undefined : chosen.pieces.find(({ id }) => id === beside);
   if (beside !== undefined && !piece) throw new Error(`There is no ${beside} in this room, only ${chosen.pieces.map(({ id }) => id).join(', ')}.`);
   const [mx, mz] = piece ? [piece.x, piece.z] : chosen.middle;
-  const yaw = (piece ? piece.yaw : target ? Math.atan2(mx - target.centre[0], mz - target.centre[2]) : 0) + turn * DEGREE;
+  const doorway = [...chosen.openings].filter(({ kind }) => kind !== 'window').sort((a, b) => b.width * b.height - a.width * a.height)[0];
+  const yaw = (before && doorway ? Math.atan2(doorway.normal[0], doorway.normal[1]) + Math.atan2(aside, back) : piece ? piece.yaw : target ? Math.atan2(mx - target.centre[0], mz - target.centre[2]) : 0) + turn * DEGREE;
+  if (before && !doorway) throw new Error('This room has no door.');
   // The room's own frame turns with the house.
-  const [x, z] = [mx + Math.sin(yaw) * back, mz + Math.cos(yaw) * back];
+  const [x, z] = before && doorway
+    ? [doorway.centre[0] + doorway.normal[0] * back + doorway.normal[1] * aside, doorway.centre[2] + doorway.normal[1] * back - doorway.normal[0] * aside]
+    : [mx + Math.sin(yaw) * back, mz + Math.cos(yaw) * back];
   const [cos, sin] = [Math.cos(source.yaw), Math.sin(source.yaw)];
-  walk.body.stand({ x: source.x + x * cos + z * sin, z: source.z - x * sin + z * cos, yaw: yaw + source.yaw }, Math.max(0, chosen.floor));
+  walk.body.stand({ x: source.x + x * cos + z * sin, z: source.z - x * sin + z * cos, yaw: yaw + source.yaw }, before ? 0 : Math.max(0, chosen.floor));
   walk.body.tilt(tilt * DEGREE);
   return rooms.map(({ floor, area, openings, use, pieces }) => ({
     use, pieces: pieces.map(({ id }) => id).join(' '), floor, area: Math.round(area), windows: openings.filter(({ kind }) => kind === 'window').length, doors: openings.filter(({ kind }) => kind !== 'window').length

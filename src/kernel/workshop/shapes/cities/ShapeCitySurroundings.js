@@ -19,6 +19,8 @@ function bounds(p) {
   const xs = points.map(([x]) => x), zs = points.map(([, z]) => z);
   return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
 }
+/** Metres a yard is open where its path leads in, and the least of a wall that is worth building. */
+const GATE = 1.7, SHORTEST_RUN = 0.9;
 const overlaps = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
 /**
@@ -39,16 +41,21 @@ export function addSurroundings(st, kind, primitives) {
     return out.every((p) => ignore.includes(p) || !overlaps(box, bounds(p)));
   };
   const add = (candidate, ignore) => (fits(candidate, ignore) ? (out.push(candidate), candidate) : null);
-  const yardWall = (id, label, at, rot, length, openings = []) => wall(st, id, label, { at, rotation: rot, length: r2(length), bend: 0,
-    height: st.yard.height, surface: st.yard.surface, thickness: st.yard.surface === 'planks' ? 0.22 : 0.42, openings });
+  const yardWall = (id, label, at, rot, length) => wall(st, id, label, { at, rotation: rot, length: r2(length), bend: 0,
+    height: st.yard.height, surface: st.yard.surface, thickness: st.yard.surface === 'planks' ? 0.22 : 0.42 });
 
-  let front = null;
+  let front = [];
   if (wanted.includes('yard')) {
-    const length = w + 1.6;
-    front = add(yardWall('yard-front', 'Yard wall', beside(main, [0, d / 2 + depth]), rotation, length,
-      door ? [{ id: 'yard-gate', at: r2(0.5 + along / length), width: 1.6 }] : []), [main]);
-    if (front) for (const s of [-1, 1])
-      add(yardWall(`yard-${s < 0 ? 'left' : 'right'}`, 'Yard wall', beside(main, [s * (w / 2 + 0.8), d / 2 + depth / 2]), rotation + 90, depth - 0.3), [main, front]);
+    const half = w / 2 + 0.8, gate = GATE / 2;
+    // One steps through a low wall where it stops; only over a head would it be bridged.
+    const runs = !door ? [['yard-front', -half, half]] : [['yard-front-left', -half, along - gate], ['yard-front-right', along + gate, half]];
+    front = runs.filter(([, from, to]) => to - from > SHORTEST_RUN)
+      .map(([id, from, to]) => yardWall(id, 'Yard wall', beside(main, [r2((from + to) / 2), d / 2 + depth]), rotation, to - from));
+    // Half a yard is none: a place that has no room for one side has a yard of its own.
+    if (front.every((run) => fits(run, [main]))) out.push(...front);
+    else front = [];
+    if (front.length > 0) for (const s of [-1, 1])
+      add(yardWall(`yard-${s < 0 ? 'left' : 'right'}`, 'Yard wall', beside(main, [s * half, d / 2 + depth / 2]), rotation + 90, depth - 0.3), [main, ...front]);
   }
   if (wanted.includes('path') && door) {
     const length = r2(depth + 1.4);
