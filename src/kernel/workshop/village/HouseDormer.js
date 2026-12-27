@@ -39,6 +39,12 @@ function raiseDormer(kit, roof, { at, side, width = 1.0, height = 0.9, reach = 0
     bevelRatio: 0.04,
   }));
   const depth = Math.abs(front - back);
+  const backPoint = roof.toWorld(at, 0, back), reachX = Math.abs(normal[1]) * halfWidth, reachZ = Math.abs(normal[0]) * halfWidth;
+  kit.solids.push({
+    name: 'dormer', y0: base, y1: top,
+    x0: Math.min(frontPoint[0], backPoint[0]) - reachX, x1: Math.max(frontPoint[0], backPoint[0]) + reachX,
+    z0: Math.min(frontPoint[2], backPoint[2]) - reachZ, z1: Math.max(frontPoint[2], backPoint[2]) + reachZ,
+  });
   for (const edge of [-1, 1]) {
     const cheek = roof.toWorld(at + edge * (halfWidth - CHEEK / 2), 0, (front + back) / 2);
     kit.add('mortar', beveledBox({

@@ -3,6 +3,7 @@ import { sketchVillageHouse } from '../kernel/workshop/village/HouseGenerator.js
 import { withGeometryOnly } from '../kernel/workshop/WorkshopGeometryMode.js';
 import type { HouseBounds } from './HouseMesh';
 import type { HouseRecipe } from './HouseRecipe';
+import { sketchShapes } from './sketchShapes';
 
 export type SketchSlot = 'wall' | 'roof' | 'opening' | 'detail';
 
@@ -49,9 +50,18 @@ function ridgeOf(positions: Float32Array | undefined): [number, number, number] 
   return [(low[0] + high[0]) / 2, top, (low[1] + high[1]) / 2];
 }
 
-/** Null for a building that has no sketch: towers, manors, gates, walls, props and free-form houses. */
+type SketchPart = HouseSketch['parts'][number];
+
+/** Null for a building that has no sketch: towers, manors, gates, walls and props. */
 export function sketchHouse(recipe: HouseRecipe): HouseSketch | null {
-  if (recipe.archetype !== 'house' || recipe.composition.primitives.length > 0) return null;
+  if (recipe.composition.primitives.length > 0) {
+    const shapes = sketchShapes(recipe);
+    return shapes && assembled([...shapes].map(([slot, positions]) => ({ slot, positions: Float32Array.from(positions) })));
+  }
+  return recipe.archetype === 'house' ? assembled(villageParts(recipe)) : null;
+}
+
+function villageParts(recipe: HouseRecipe): SketchPart[] {
   const sets = withGeometryOnly(() => sketchVillageHouse(recipe)) as unknown as Record<string, BufferGeometry[]>;
   const slots = new Map<SketchSlot, BufferGeometry[]>();
   for (const [set, geometries] of Object.entries(sets)) {
@@ -59,7 +69,10 @@ export function sketchHouse(recipe: HouseRecipe): HouseSketch | null {
     const slot = SLOTS[set] ?? 'detail';
     slots.set(slot, [...(slots.get(slot) ?? []), ...geometries]);
   }
-  const parts = [...slots].map(([slot, geometries]) => ({ slot, positions: triangles(geometries) }));
+  return [...slots].map(([slot, geometries]) => ({ slot, positions: triangles(geometries) }));
+}
+
+function assembled(parts: readonly SketchPart[]): HouseSketch {
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
   for (const { positions } of parts) {

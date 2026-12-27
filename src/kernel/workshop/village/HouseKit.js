@@ -29,6 +29,9 @@ export class HouseKit {
     this.path = '';
     this.lanes = new Map();
     this.stats = { roofTiles: 0 };
+    /** Roofs laid so far, and what stands before the walls or on the roofs, as `{ name, x0, x1, y0, y1, z0, z1 }`. */
+    this.roofs = [];
+    this.solids = [];
   }
 
   seedOffset() {
@@ -109,17 +112,24 @@ export class HouseKit {
  * tight. Opening edits are stored in facade space, so they are unaffected.
  */
 export function centreOnFootprint(sets) {
+  moveBy(sets, footprintCentre(sets));
+}
+
+export function footprintCentre(sets) {
   const geometries = Object.values(sets).flat();
   const bounds = new THREE.Box3().makeEmpty();
   for (const geometry of geometries) {
     geometry.computeBoundingBox();
     bounds.union(geometry.boundingBox);
   }
-  if (bounds.isEmpty()) return;
-  const centre = bounds.getCenter(new THREE.Vector3());
+  return bounds.isEmpty() ? new THREE.Vector3() : bounds.getCenter(new THREE.Vector3());
+}
+
+/** Moves a finished object so that the point `centre` of its plan is the middle. */
+export function moveBy(sets, centre) {
   shiftOpenings(-centre.x, -centre.z);
   const shifted = new Map();
-  for (const geometry of geometries) {
+  for (const geometry of Object.values(sets).flat()) {
     geometry.translate(-centre.x, 0, -centre.z);
     geometry.boundingBox = null;
     // Facade hosts pin their pivot to an explicit origin; it must move with the

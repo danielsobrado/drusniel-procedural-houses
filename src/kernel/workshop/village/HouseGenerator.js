@@ -1,9 +1,10 @@
 import { resolveWorkshopOpeningLayout } from '../ProceduralWorkshopOpeningLayout.js';
-import { centreOnFootprint, HouseKit } from './HouseKit.js';
+import { buildExtensions, extendDesign, storeyStack } from './HouseExtensions.js';
+import { footprintCentre, HouseKit, moveBy } from './HouseKit.js';
 import { buildTradeEntrance } from './HouseTradeEntrance.js';
 import { TILES_PER_ROOF } from './HouseRoof.js';
 import { blockStorey, SketchKit } from './HouseSketch.js';
-import { buildStorey } from './HouseStoreys.js';
+import { buildStorey, storeyHosts } from './HouseStoreys.js';
 import { bakeryDesign } from './variants/Bakery.js';
 import { barnDesign } from './variants/Barn.js';
 import { chapelDesign } from './variants/Chapel.js';
@@ -47,7 +48,7 @@ function designFor(recipe) {
  * They stand exactly where those of the finished house will.
  */
 export function sketchVillageHouse(recipe) {
-  const sets = { stone: [], mortar: [], wood: [], roof: [], metal: [], foliage: [], recess: [], glow: [] };
+  const sets = emptySets();
   return buildVillageHouse(recipe, sets, new SketchKit(recipe, sets));
 }
 
@@ -58,8 +59,23 @@ export function houseStoreyBoxes(recipe) {
 
 /** Every opening as designed, with its number (`componentId`), its lasting name (`key`) and its wall. */
 export function houseOpenings(recipe) {
-  return designFor(recipe).openings;
+  return extendDesign(designFor(recipe), recipe).house.openings;
 }
+
+/**
+ * What an edit by hand has to know about a house without its extensions: its storeys, doors and windows, roofs and what
+ * stands before its walls, in the frame of the finished house.
+ */
+export function houseFrame(recipe) {
+  const { edits: _edits, ...rest } = recipe;
+  const plain = { ...rest, ...(recipe.edits ? { edits: { ...recipe.edits, extensions: [] } } : {}) };
+  const sets = emptySets(), kit = new SketchKit(plain, sets), house = designFor(plain);
+  const facades = new Map(house.storeys.map((storey) => [storey.id, blockStorey(kit, storey, new Map())]));
+  house.build(kit, { resolved: new Map(), facades });
+  return { storeys: house.storeys, stack: storeyStack(house.storeys, 'structure-main'), openings: house.openings, facades, roofs: kit.roofs, solids: kit.solids, centre: footprintCentre(sets) };
+}
+
+const emptySets = () => ({ stone: [], mortar: [], wood: [], roof: [], metal: [], foliage: [], recess: [], glow: [] });
 
 /**
  * Generate a timber-framed village house into the medieval pipeline's
@@ -70,12 +86,16 @@ export function houseOpenings(recipe) {
  * regenerate the voids and inserts rather than dragging meshes over solid wall.
  */
 export function buildVillageHouse(recipe, sets, kit = new HouseKit(recipe, sets)) {
-  const house = designFor(recipe);
-  const resolved = resolveWorkshopOpeningLayout(recipe, house.openings, house.hosts);
+  const { house, added } = extendDesign(designFor(recipe), recipe);
+  const hosts = [...house.hosts, ...added.flatMap(({ storeys }) => storeys.flatMap((storey) => Object.values(storeyHosts(storey))))];
+  const resolved = resolveWorkshopOpeningLayout(recipe, house.openings, hosts);
   const facades = new Map(house.storeys.map((storey) => [storey.id, (kit.sketch ? blockStorey : buildStorey)(kit, storey, resolved)]));
   house.build(kit, { resolved, facades });
   if (!kit.sketch) buildTradeEntrance(kit, house, resolved, facades);
-  centreOnFootprint(sets);
+  // An extension leaves the house where it stood.
+  const centre = footprintCentre(sets);
+  buildExtensions(kit, added, resolved);
+  moveBy(sets, centre);
   return sets;
 }
 

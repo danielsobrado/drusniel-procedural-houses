@@ -1,4 +1,5 @@
 import { createShapeRoofSurface } from './ShapeRoofSurface.js';
+import { createShapeRoofHeightField } from './ShapeRoofHeight.js';
 import { shapeBaseTop } from './ShapeProfile.js';
 import { clipShapePolygon, convexShapePlanes, convexShapeWallPlanes, interpolateShapeVertex, planeSide, splitShapeFootprint } from './ShapePolygonClip.js';
 
@@ -56,6 +57,23 @@ function clipRoofHeight(triangle, signed, root, values, depth = 0) {
   return triangles(clipShapePolygon(triangle, signed, true, root));
 }
 
+/**
+ * How far a point is out before the nearer gable wall of a volume. Out there its roof only hangs over: whatever passes
+ * under it, such as the roof of a lower wing, is in the open. Null for roofs without gables.
+ */
+function beforeGable({ primitive: p }) {
+  if (p.roof?.family !== 'gable') return null;
+  const field = createShapeRoofHeightField(p), reach = field.alongHalf + p.thickness / 2;
+  return (v) => { const [x, z] = field.local(v[0], v[2]); return Math.abs(field.depthAxis ? z : x) - reach; };
+}
+
+/** Parts a piece at the gable walls: what lies before them, and what lies between. */
+function splitAtGables(part, before) {
+  if (!before || part.length < 3 || part.every((v) => before(v.position) <= 1e-6)) return { before: [], between: part };
+  if (part.every((v) => before(v.position) >= -1e-6)) return { before: [part], between: [] };
+  return { before: [clipShapePolygon(part, before)], between: clipShapePolygon(part, before, false) };
+}
+
 /** Continuous mask evaluated from semantic roof surfaces, never reconstructed from rendered triangles. */
 export function createShapeRoofOcclusion(plan, { roofMargin = 0.001, roofs = true } = {}) {
   const neighbors = (plan.neighbors ?? []).flatMap((n) => {
@@ -67,6 +85,7 @@ export function createShapeRoofOcclusion(plan, { roofMargin = 0.001, roofs = tru
     const bounds = [...bottom, ...outline];
     return [{ ...n, surface, planes: convexShapePlanes(outline), wallPlanes: convexShapeWallPlanes(bottom, top),
       coplanar: positionKey(plan.primitive, roofs) === positionKey(n.primitive, roofs),
+      before: roofs ? beforeGable(n) : null,
       wallTop: n.primitive.elevation + n.primitive.height,
       minX: Math.min(...bounds.map((v) => v[0])), maxX: Math.max(...bounds.map((v) => v[0])),
       minZ: Math.min(...bounds.map((v) => v[2])), maxZ: Math.max(...bounds.map((v) => v[2])) }];
@@ -110,11 +129,12 @@ export function createShapeRoofOcclusion(plan, { roofMargin = 0.001, roofs = tru
         const top = splitShapeFootprint(roof, n.planes);
         // Nothing of it is inside the neighbour: leave it whole.
         if (body.inside.length < 3 && top.inside.length < 3) return [part];
-        const kept = [under, ...body.outside, ...top.outside].flatMap(triangles);
+        const ends = splitAtGables(top.inside, n.before);
+        const kept = [under, ...body.outside, ...top.outside, ...ends.before].flatMap(triangles);
         // Duplicate roof relief belongs to one owner; exterior projections remain visible.
         if (n.coplanar) return kept;
         const over = (v) => v[1] - n.surface.heightAt(v[0], v[2]) - roofMargin, root = surfaceRoot(over);
-        return kept.concat(triangles(top.inside).flatMap((t) => clipRoofHeight(t, over, root, t.map((v) => over(v.position)))));
+        return kept.concat(triangles(ends.between).flatMap((t) => clipRoofHeight(t, over, root, t.map((v) => over(v.position)))));
       });
       if (!pieces.length) break;
     }
@@ -123,7 +143,7 @@ export function createShapeRoofOcclusion(plan, { roofMargin = 0.001, roofs = tru
   function hidden(points) {
     return neighbors.some((n) => points.every((p) => p[1] >= n.primitive.elevation &&
       (p[1] < n.wallTop ? !n.roofOnly && n.wallPlanes.every((plane) => planeSide(plane, p) <= 0) :
-        roofs && !n.roofReplaced && n.planes.every((plane) => planeSide(plane, p) <= 0) && p[1] < n.surface.heightAt(p[0], p[2]) + roofMargin)));
+        roofs && !n.roofReplaced && n.planes.every((plane) => planeSide(plane, p) <= 0) && !(n.before?.(p) > 0) && p[1] < n.surface.heightAt(p[0], p[2]) + roofMargin)));
   }
   return { clip, hidden, active: neighbors.length > 0 };
 }

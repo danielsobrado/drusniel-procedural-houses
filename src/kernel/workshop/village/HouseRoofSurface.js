@@ -28,13 +28,17 @@ export function createRoofSurface({
   sag = 0,
   hip = 0,
   shed = false,
+  highOverhang = overhang,
+  flip = false,
 }) {
   const alongX = axis === 'x';
   const center = [(x0 + x1) / 2, (z0 + z1) / 2];
   // Local basis: (A, up, C) is right-handed, so geometry built in (a, y, c)
   // keeps its winding when placed in the world.
-  const alongAxis = alongX ? [1, 0] : [0, 1];
-  const acrossAxis = alongX ? [0, 1] : [-1, 0];
+  // `flip` turns it half round, so that a shed roof is high at the other wall.
+  const turn = flip ? -1 : 1;
+  const alongAxis = alongX ? [turn, 0] : [0, turn];
+  const acrossAxis = alongX ? [0, turn] : [-turn, 0];
   const halfSpan = (alongX ? x1 - x0 : z1 - z0) / 2;
   const halfDepth = (alongX ? z1 - z0 : x1 - x0) / 2;
   const eaves = halfDepth + overhang;
@@ -42,7 +46,11 @@ export function createRoofSurface({
   const hipRun = shed ? 0 : Math.min(eaves, Math.max(0, hip) * eaves);
   const ridgeHalf = Math.max(0, halfLength - hipRun);
   const blend = Math.min(1, Math.max(0, sweep)) * 0.6;
-  const wallRatio = shed ? (1 + halfDepth / eaves) / 2 : halfDepth / eaves;
+  // A shed roof runs from its high edge, against a taller wall or over its own, to its low one.
+  const high = halfDepth + highOverhang;
+  const run = high + eaves;
+  const acrossAt = (r) => high - run * r;
+  const wallRatio = shed ? (high + halfDepth) / run : halfDepth / eaves;
 
   const profile = (r) => (1 - blend) * r + blend * (2 * r - r * r);
   const wallProfile = profile(wallRatio);
@@ -56,7 +64,7 @@ export function createRoofSurface({
 
   /** Roof height at ridge distance `r` and along-ridge position `a`. */
   function height(r, a = 0) {
-    if (shed) return wallTop + rise * (eaves * (1 - 2 * r) + halfDepth) / (2 * halfDepth);
+    if (shed) return wallTop + rise * (acrossAt(r) + halfDepth) / (2 * halfDepth);
     const ridge = ridgeHeight(a);
     return ridge - (ridge - wallTop) * profile(r) / wallProfile;
   }
@@ -80,7 +88,7 @@ export function createRoofSurface({
 
   /** Normalised ridge distance of a local point, accounting for hipped ends. */
   function ridgeDistance(a, c) {
-    if (shed) return (1 - c / eaves) / 2;
+    if (shed) return (high - c) / run;
     const side = Math.abs(c) / eaves;
     const end = hipRun > 0 ? Math.max(0, Math.abs(a) - ridgeHalf) / hipRun : 0;
     return Math.max(side, end);
@@ -90,7 +98,7 @@ export function createRoofSurface({
   function heightAt(x, z) {
     const dx = x - center[0], dz = z - center[1];
     const a = dx * alongAxis[0] + dz * alongAxis[1], c = dx * acrossAxis[0] + dz * acrossAxis[1];
-    if (Math.abs(a) > halfLength || Math.abs(c) > eaves) return null;
+    if (Math.abs(a) > halfLength || c < -eaves || c > (shed ? high : eaves)) return null;
     const r = ridgeDistance(a, c);
     return r > 1 ? null : height(r, a);
   }
@@ -110,6 +118,9 @@ export function createRoofSurface({
   return Object.freeze({
     axis,
     shed,
+    acrossAt,
+    run,
+    leaning: shed && highOverhang < overhang,
     alongAxis,
     acrossAxis,
     center,

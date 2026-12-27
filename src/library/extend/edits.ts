@@ -1,0 +1,77 @@
+import { normalizeHouseEdits as normalize } from '../../kernel/workshop/village/HouseEdits.js';
+import rules from './extensions.generated.json';
+
+export type ExtensionKind = 'wing' | 'lean-to';
+export type HouseSide = 'front' | 'back' | 'left' | 'right';
+
+/** A wing or a lean-to against one wall of a house. Lengths are metres. */
+export interface HouseExtension {
+  /** Lasting: paint and moves hang on it. */
+  readonly id: string;
+  readonly kind: ExtensionKind;
+  /** The part of the house it stands against. */
+  readonly host: string;
+  readonly side: HouseSide;
+  /** Its middle along that wall, from the middle of the wall: to the right for front and back, to the front for left and right. */
+  readonly at: number;
+  readonly width: number;
+  /** How far it stands out. */
+  readonly depth: number;
+  /** From the top of its walls to its ridge, or to where a lean-to meets the house. */
+  readonly rise: number;
+  readonly storeys: number;
+  /** The low wall of a lean-to. */
+  readonly height: number;
+}
+
+/** How far the walls of a part are pulled out, and how much higher its ridge is. */
+export type HouseStretch = { readonly [Way in HouseSide | 'rise']?: number };
+
+export interface HouseEdits {
+  /** By the part of the house: the front wing of a cottage, or a volume of a free-form house. */
+  readonly stretches: Readonly<Record<string, HouseStretch>>;
+  readonly extensions: readonly HouseExtension[];
+}
+
+export type HouseEditsInput = {
+  readonly stretches?: Readonly<Record<string, HouseStretch>>;
+  readonly extensions?: readonly (Omit<HouseExtension, 'storeys' | 'height'> & Partial<HouseExtension>)[];
+};
+
+export const NO_EDITS: HouseEdits = Object.freeze({ stretches: Object.freeze({}), extensions: Object.freeze([]) });
+
+type Range = readonly number[];
+
+export interface ExtensionRules {
+  readonly label: string;
+  readonly width: Range;
+  readonly depth: Range;
+  readonly rise: Range;
+  readonly starts: { readonly width: number; readonly depth: number };
+  readonly pitch: number;
+}
+
+/** `config/extensions.yaml`, which says what each number is. */
+export const RULES: {
+  readonly snap: number;
+  readonly most: number;
+  readonly corner: number;
+  readonly door: number;
+  readonly ahead: number;
+  readonly under: number;
+  readonly ridge: number;
+  readonly bay: { readonly room: number; readonly gap: number };
+  readonly kinds: { readonly wing: ExtensionRules; readonly 'lean-to': ExtensionRules & { readonly wall: number } };
+  readonly stretch: { readonly least: number; readonly most: number; readonly ridge: Range };
+  readonly wing: { readonly width: Range; readonly depth: Range; readonly ridge: Range };
+} = rules;
+
+
+/** Checks edits. Throws an Error that names what is wrong. */
+export function normalizeHouseEdits(input: HouseEditsInput | null | undefined): HouseEdits {
+  return (normalize(input) as HouseEdits | null) ?? NO_EDITS;
+}
+
+export const isEdited = ({ stretches, extensions }: HouseEdits): boolean => extensions.length > 0 || Object.keys(stretches).length > 0;
+export const snap = (value: number): number => Number((Math.round(value / RULES.snap) * RULES.snap).toFixed(3));
+export const clamp = (value: number, [low, high]: readonly number[]): number => Math.min(high as number, Math.max(low as number, value));

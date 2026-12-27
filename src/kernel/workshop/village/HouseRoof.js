@@ -69,7 +69,7 @@ function roofFaces(surface) {
   const { eaves, hipRun, ridgeHalf, halfLength } = surface;
   if (surface.shed) {
     return { faces: [{ kind: 'side', shed: true, span: () => 2 * halfLength,
-      point: (s, r) => surface.toWorld((2 * s - 1) * halfLength, surface.height(r), eaves * (1 - 2 * r)),
+      point: (s, r) => surface.toWorld((2 * s - 1) * halfLength, surface.height(r), surface.acrossAt(r)),
       outward: [-surface.acrossAxis[0], 0, -surface.acrossAxis[1]],
       alongOutward: [surface.alongAxis[0], 0, surface.alongAxis[1]],
     }], gabled: false, halfLength };
@@ -330,7 +330,8 @@ function shedInfill(kit, surface, material) {
       kit.add(slot, material === 'boards' ? quarterTurnUv(geometry) : geometry);
     }
   };
-  addPanel([-a, c], [a, c], [acrossAxis[0], 0, acrossAxis[1]]);
+  // Against a taller wall there is nothing to close.
+  if (!surface.leaning) addPanel([-a, c], [a, c], [acrossAxis[0], 0, acrossAxis[1]]);
   for (const end of [-1, 1]) {
     addPanel([end * a, -c], [end * a, c], [alongAxis[0] * end, 0, alongAxis[1] * end]);
   }
@@ -352,6 +353,7 @@ function layRoof(kit, spec, { gableEnds = { start: 'plaster', end: 'plaster' }, 
   // unless the design asks for its own sag.
   const sag = spec.sag ?? (0.04 + kit.random() * 0.08) * Math.min(1.5, (spec.x1 - spec.x0 + spec.z1 - spec.z0) / 12);
   const surface = createRoofSurface({ ...spec, sag });
+  kit.roofs.push(surface);
   const { faces, gabled } = roofFaces(surface);
   const rows = surface.sweep > 0.01 ? 8 : 2;
   for (const face of faces) {
@@ -377,7 +379,7 @@ function layRoof(kit, spec, { gableEnds = { start: 'plaster', end: 'plaster' }, 
 function dressRoof(kit, surface, faces, { gabled, gableEnds, tiles }) {
   if (!surface.shed) ridgeCaps(kit, surface);
   const slantLength = surface.shed
-    ? Math.hypot(2 * surface.eaves, surface.rise * surface.eaves / surface.halfDepth)
+    ? Math.hypot(surface.run, surface.rise * surface.run / (2 * surface.halfDepth))
     : Math.hypot(surface.eaves, surface.rise * surface.eaves / surface.halfDepth);
   const useTiles = tiles ?? kit.recipe.detail >= 3;
   if (useTiles) addTiles(kit, faces, slantLength);

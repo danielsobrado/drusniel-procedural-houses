@@ -2,9 +2,10 @@ import * as THREE from 'three/webgpu';
 import type { HouseScene } from '../engine/HouseScene';
 import type { LabStage } from '../engine/LabStage';
 import { SizeOverlay } from '../engine/SizeOverlay';
-import { sketchHouse, type HouseBounds } from '../library/index';
-import { recipeOf, type Project } from './Project';
-import { AXES, pulledTo, roomOf, sizeHandles, sizeText, withSize, type Finished, type SizeHandle } from './resize';
+import { sketchHouse } from '../library/index';
+import { isFreeForm, recipeOf, type Project } from './Project';
+import type { PartChoice } from '../ui/PartBar';
+import { partsOf, pulledTo, pullHandle, roomOf, sizeHandles, sizeText, WHOLE, type Finished, type SizeHandle } from './resize';
 
 export interface ResizeHost {
   project(): Project;
@@ -12,6 +13,8 @@ export interface ResizeHost {
   commit(project: Project): void;
   /** A pull began or ended. Until it ends the project is still the old one. */
   pulling(on: boolean): void;
+  /** What stopped the last pull, or null when nothing did. */
+  refused(reason: string | null): void;
 }
 
 interface Pull {
@@ -20,9 +23,12 @@ interface Pull {
   readonly handle: SizeHandle;
   readonly base: Project;
   readonly finished: Finished;
+  /** Where the finger is, on the scale of the grip. */
+  wanted: number;
   /** Where on the axis the finger took hold, metres. */
   readonly from: number;
   value: number;
+  conflict: string | null;
   draft: Project;
   /** When the finger last asked for something that is not on screen yet. */
   asked: number;
@@ -33,6 +39,7 @@ export class ResizeEditor {
   private readonly overlay: SizeOverlay;
   private readonly caster = new THREE.Raycaster();
   private handles: readonly SizeHandle[] = [];
+  private part = WHOLE;
   private known: { readonly project: Project; readonly finished: Finished } | null = null;
   private active = false;
   private pull: Pull | null = null;
@@ -76,6 +83,40 @@ export class ResizeEditor {
     return finished ? sizeHandles(this.host.project(), finished).reason : null;
   }
 
+  /** What can be taken hold of. The first is the house, or its first building. */
+  public choices(): readonly PartChoice[] {
+    const project = this.host.project();
+    const { parts } = partsOf(project);
+    return isFreeForm(project) ? parts : [{ id: WHOLE, label: 'House', kind: 'house' }, ...parts];
+  }
+
+  /** The part that has the grips. One that is gone gives them back to the house. */
+  public get selected(): string | null {
+    const choices = this.choices();
+    return (choices.find(({ id }) => id === this.part) ?? choices[0])?.id ?? null;
+  }
+
+  /** Pixels at the bottom of the stage where no grip can be reached. */
+  public setCovered(pixels: number): void {
+    this.overlay.setCovered(pixels);
+  }
+
+  /** The way the part with the grips stands out of the house, and the box round it. Null for the house itself. */
+  public get standing(): { readonly facing: readonly [number, number, number]; readonly box: THREE.Box3 } | null {
+    const { selected } = this;
+    const part = partsOf(this.host.project()).parts.find(({ id }) => id === selected);
+    const facing = part?.grips.find(({ measure }) => measure === 'depth')?.axis;
+    if (!part || part.kind === 'house' || !facing) return null;
+    return { facing, box: new THREE.Box3().setFromPoints([...part.outline, ...part.grips.map(({ at }) => at)].map((corner) => new THREE.Vector3(...corner))) };
+  }
+
+  public select(part: string): void {
+    if (this.pull) return;
+    this.part = part;
+    this.known = null;
+    this.render();
+  }
+
   /** Puts the grips where the house of the project has its ends. */
   public render(): void {
     if (this.pull) {
@@ -87,7 +128,7 @@ export class ResizeEditor {
     const project = this.host.project();
     if (!this.active || !finished) this.handles = [];
     else if (this.known?.project !== project || this.known.finished.recipe !== finished.recipe) {
-      this.handles = sizeHandles(project, finished).handles;
+      this.handles = sizeHandles(project, finished, this.selected ?? WHOLE).handles;
       this.known = { project, finished };
     }
     this.overlay.set(this.handles.map((handle) => ({ id: handle.id, at: handle.at, text: sizeText(handle, handle.value) })));
@@ -107,18 +148,13 @@ export class ResizeEditor {
     const { finished } = this.house;
     if (!handle || !finished || this.pull) return;
     const base = this.host.project();
-    this.pull = { pointerId: event.pointerId, element, handle, base, finished, from: this.along(handle, event), value: handle.value, draft: base, asked: 0 };
+    this.pull = { pointerId: event.pointerId, element, handle, base, finished, from: this.along(handle, event), wanted: handle.value, value: handle.value, conflict: null, draft: base, asked: 0 };
     element.setPointerCapture(event.pointerId);
     element.addEventListener('lostpointercapture', this.lost);
     this.stage.controls.enabled = false;
-    this.house.beginSketch(this.marked(handle, roomOf(recipeOf(base), finished)), AXES[handle.id]);
+    this.house.beginSketch(handle.outline);
     this.overlay.set(this.handles.map((entry) => ({ id: entry.id, at: entry.at, text: sizeText(entry, entry.value) })), id);
     this.host.pulling(true);
-  }
-
-  /** The room of the house up to the grip: its walls end below its roof. */
-  private marked({ id, at }: SizeHandle, { min, max }: HouseBounds): HouseBounds {
-    return AXES[id] === 1 ? { min, max: [max[0], at[1], max[2]] } : { min, max };
   }
 
   private readonly lost = (): void => {
@@ -128,10 +164,12 @@ export class ResizeEditor {
   private move(event: PointerEvent): void {
     const { pull } = this;
     if (!pull) return;
-    const value = pulledTo(pull.handle, this.along(pull.handle, event) - pull.from);
-    if (value === pull.value) return;
-    pull.value = value;
-    pull.draft = value === pull.handle.value ? pull.base : withSize(pull.base, pull.handle.id, value);
+    const wanted = pulledTo(pull.handle, this.along(pull.handle, event) - pull.from);
+    if (wanted === pull.wanted) return;
+    pull.wanted = wanted;
+    const { project, value, conflict } = pullHandle(pull.base, pull.handle, wanted);
+    if (value === pull.value && conflict === pull.conflict) return;
+    Object.assign(pull, { value, conflict, draft: value === pull.handle.value ? pull.base : project });
     pull.asked ||= event.timeStamp;
     this.stage.invalidate();
   }
@@ -139,14 +177,14 @@ export class ResizeEditor {
   private draw(): boolean {
     const { pull } = this;
     if (!pull?.asked) return false;
-    const { asked, handle, value, finished } = pull;
+    const { asked, handle, value, conflict, finished } = pull;
     pull.asked = 0;
     const recipe = recipeOf(pull.draft);
     const sketch = sketchHouse(recipe);
     this.house.sketch(sketch, roomOf(recipe, finished, sketch));
     const at = handle.at.map((place, axis) => place + (handle.axis[axis] as number) * (value - handle.value) * handle.rate) as unknown as SizeHandle['at'];
     this.overlay.set(this.handles.map((entry) => (entry.id === handle.id
-      ? { id: entry.id, at, text: sizeText(entry, value) }
+      ? { id: entry.id, at, text: sizeText(entry, value, conflict) }
       : { id: entry.id, at: entry.at, text: sizeText(entry, entry.value) })), handle.id);
     // The frame goes out after this task; a message comes right behind it.
     const { port1, port2 } = new MessageChannel();
@@ -169,6 +207,7 @@ export class ResizeEditor {
     this.end();
     this.house.releaseSketch();
     this.host.commit(pull.draft);
+    this.host.refused(pull.conflict);
   }
 
   private end(): void {
@@ -184,8 +223,9 @@ export class ResizeEditor {
   private nudge(id: string, steps: number): void {
     const handle = this.handles.find((entry) => entry.id === id);
     if (!handle || this.pull) return;
-    const value = pulledTo(handle, steps * handle.step * handle.rate);
-    if (value !== handle.value) this.host.commit(withSize(this.host.project(), handle.id, value));
+    const { project, value, conflict } = pullHandle(this.host.project(), handle, pulledTo(handle, steps * handle.step * handle.rate));
+    if (value !== handle.value) this.host.commit(project);
+    this.host.refused(conflict);
   }
 
   /** How far along a grip's axis the point nearest to the finger's line of sight lies, metres. */

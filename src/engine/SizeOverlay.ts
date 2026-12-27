@@ -16,6 +16,8 @@ export interface SizeOverlayEvents {
 
 /** How near the edge of the stage a grip may come, CSS pixels. */
 const EDGE = 64;
+/** And how near to what covers it. */
+const GAP = 24;
 const NUDGES: Readonly<Record<string, number>> = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 };
 
 /** Grips over the stage. They are buttons, so fingers, keys and screen readers find them. */
@@ -23,6 +25,7 @@ export class SizeOverlay {
   private readonly root = document.createElement('div');
   private readonly buttons = new Map<string, { readonly element: HTMLButtonElement; readonly at: THREE.Vector3 }>();
   private view = '';
+  private covered = 0;
 
   public constructor(parent: HTMLElement, private readonly stage: LabStage, events: SizeOverlayEvents) {
     this.root.className = 'size-overlay';
@@ -44,6 +47,14 @@ export class SizeOverlay {
       events.nudge(element.dataset.size as string, steps);
     });
     stage.tasks.add(() => this.follow());
+  }
+
+  /** Pixels at the bottom that something else covers. */
+  public setCovered(pixels: number): void {
+    if (pixels === this.covered) return;
+    this.covered = pixels;
+    this.view = '';
+    this.follow();
   }
 
   /** Grips stay the same elements while one of them is pulled. */
@@ -91,7 +102,7 @@ export class SizeOverlay {
       element.hidden = place.z >= 1;
       // A grip whose end of the house is out of the picture waits at the edge.
       const x = THREE.MathUtils.clamp(((place.x + 1) / 2) * width, EDGE, width - EDGE);
-      const y = THREE.MathUtils.clamp(((1 - place.y) / 2) * height, EDGE, height - EDGE);
+      const y = THREE.MathUtils.clamp(((1 - place.y) / 2) * height, EDGE, height - Math.max(EDGE, this.covered + GAP));
       element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       element.classList.toggle('is-left', x > width * 0.6);
     }

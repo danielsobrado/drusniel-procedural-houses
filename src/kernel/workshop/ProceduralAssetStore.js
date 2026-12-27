@@ -31,6 +31,7 @@ import {
   getWorkshopVariant,
   isVariantArchetype,
 } from './ProceduralWorkshopArchetypeCatalog.js';
+import { normalizeHouseEdits } from './village/HouseEdits.js';
 
 const ASSET_VERSION = 7;
 const MAX_ASSETS = 32;
@@ -154,6 +155,15 @@ function normalizeVariant(source, archetype) {
   return { variant };
 }
 
+/** Extensions and pulled walls belong to the recipe of a house of one archetype. In a free-form house they become volumes. */
+function normalizeEdits(source, archetype) {
+  if (source.edits == null) return {};
+  const edits = normalizeHouseEdits(source.edits);
+  if (!edits) return {};
+  if (archetype !== 'house' || source.composition?.primitives?.length) throw new Error('Only a house of one archetype keeps edits in its recipe. For a free-form house, use editHouse.');
+  return { edits };
+}
+
 function slugify(value) {
   return value
     .trim()
@@ -212,6 +222,7 @@ export function normalizeProceduralRecipe(input = {}) {
     ...(archetype === 'house' && source.outerFeatures != null ? { outerFeatures: normalizeOuterFeatures(source.outerFeatures) } : {}),
     // The size a rolled house was thrown at. Present only once it has been resized.
     ...(archetype === 'house' && source.rolledAt != null ? { rolledAt: normalizeRolledAt(source.rolledAt) } : {}),
+    ...normalizeEdits(source, archetype),
     style,
     topStyle,
     finish,

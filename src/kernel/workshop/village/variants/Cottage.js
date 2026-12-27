@@ -15,8 +15,10 @@ export function cottageDesign(recipe) {
   const depth = clamp(recipe.depth, 4, 9);
   const eave = clamp(recipe.height, 4, 8);
   const floor = clamp(eave * 0.42, 1.9, 2.8);
-  const wingWidth = clamp(width * 0.36, 2.6, 4.2);
-  const wingDepth = clamp(depth * 0.55, 2, 4);
+  // Its front wing can be pulled out by hand.
+  const pulled = recipe.edits?.stretches?.['structure-wing'] ?? {};
+  const wingWidth = clamp(width * 0.36, 2.6, 4.2) + (pulled.right ?? 0);
+  const wingDepth = clamp(depth * 0.55, 2, 4) + (pulled.front ?? 0);
   const main = { x0: -width / 2, x1: width / 2, z0: -depth / 2, z1: depth / 2 };
   const wing = { x0: main.x0, x1: main.x0 + wingWidth, z0: main.z1, z1: main.z1 + wingDepth };
   const exposedStart = wing.x1 + 0.35;
@@ -91,7 +93,7 @@ export function cottageDesign(recipe) {
           z1: wing.z1,
           axis: 'z',
           wallTop: eave,
-          rise: roofRise(recipe, wingWidth / 2) * 0.95,
+          rise: roofRise(recipe, clamp(width * 0.36, 2.6, 4.2) / 2) * 0.95 + (pulled.rise ?? 0),
           overhang: recipe.roofOverhang,
           sweep: 0.25,
         }, { gableEnds: { start: null, end: 'plaster' }, gableFrame: true });

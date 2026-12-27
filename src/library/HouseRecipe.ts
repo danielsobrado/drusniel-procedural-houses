@@ -2,6 +2,7 @@ import {
   WORKSHOP_ARCHETYPE_DEFAULTS,
   getWorkshopVariant
 } from '../kernel/workshop/ProceduralWorkshopArchetypeCatalog.js';
+import type { HouseEdits } from './extend/edits';
 import { normalizeProceduralRecipe, serializeProceduralRecipe } from '../kernel/workshop/ProceduralAssetStore.js';
 
 export type HouseArchetype = 'house' | 'manor' | 'tower' | 'square-tower' | 'gatehouse' | 'wall' | 'prop';
@@ -52,6 +53,8 @@ export interface HouseRecipe {
   readonly componentTransforms: Readonly<Record<string, HouseComponentTransform>>;
   /** What the building is for and where it stands, such as `{ use: 'tavern', region: 'zuraldi' }`. It furnishes the rooms and moves no wall. */
   readonly context?: { readonly region?: string; readonly use?: string };
+  /** Walls pulled out and extensions added, of a house of one archetype. `editHouse` puts them there; a free-form house gets them as volumes. */
+  readonly edits?: HouseEdits;
   /** The size a rolled house (`variant: 'generated'`) was thrown at, once it has been resized; see `resizedHouse`. */
   readonly rolledAt?: { readonly width: number; readonly depth: number; readonly height: number };
 }

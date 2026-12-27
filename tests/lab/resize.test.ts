@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest';
-import { isFreeForm, normalizeProject, recipeOf, startProject, withPreset, type Project } from '../../src/app/Project';
+import { normalizeProject, recipeOf, startProject, withPreset, type Project } from '../../src/app/Project';
 import { ProjectStore } from '../../src/app/ProjectStore';
-import { pulledTo, sizeHandles, sizeText, withSize, type Finished, type SizeHandle } from '../../src/app/resize';
+import { withPartAction } from '../../src/app/partActions';
+import { pulledTo, pullHandle, sizeHandles, sizeText, withSize, type Finished, type SizeHandle } from '../../src/app/resize';
 import { generateHouse } from '../../src/library/index';
-import { HOUSE_PRESETS } from '../../src/library/presets';
+import { createHouseRecipe, HOUSE_PRESETS } from '../../src/library/presets';
 
 const finishedOf = (project: Project): Finished => ({ recipe: recipeOf(project), bounds: generateHouse(recipeOf(project)).bounds });
 const start = startProject('house-cottage');
@@ -70,11 +71,91 @@ test('the wall follows the finger', () => {
   }
 });
 
-test('a design of several volumes says why it has no grips', () => {
-  const { id } = HOUSE_PRESETS.find((preset) => isFreeForm(withPreset(start, preset.id))) as { id: string };
-  const { handles, reason } = sizeHandles(withPreset(start, id), { recipe: recipeOf(start), bounds: { min: [0, 0, 0], max: [1, 1, 1] } });
+test('a design that has no walls to pull says why', () => {
+  const nowhere = { recipe: recipeOf(start), bounds: { min: [0, 0, 0], max: [1, 1, 1] } } as const;
+  const { handles, reason } = sizeHandles(withPreset(start, 'elenoria-house-round'), nowhere);
   expect(handles).toHaveLength(0);
-  expect(reason).toContain('several volumes');
+  expect(reason).toMatch(/curved walls|leaning/u);
+});
+
+const COTTAGES = ['house-cottage', 'zuraldi-house-cottage'] as const;
+/** A cottage with a wing, whatever its make. */
+const winged = (design: string): { project: Project; part: string } => {
+  const { project, part, message } = withPartAction(withPreset(start, design), null, 'wing');
+  expect(message).toBeNull();
+  return { project, part: part as string };
+};
+
+test.each(COTTAGES)('%s: a wing is pulled over a hundred samples, given up, undone, redone, saved and opened', (design) => {
+  const { project, part } = winged(design);
+  const store = new ProjectStore(project);
+  const handle = sizeHandles(project, finishedOf(project), part).handles.find(({ id }) => id === 'depth') as SizeHandle;
+  const was = JSON.stringify(project);
+  let pulled = pullHandle(project, handle, handle.value);
+  for (let step = 1; step <= 100; step += 1) pulled = pullHandle(project, handle, pulledTo(handle, step * 0.015));
+  // Nothing hears of it, and nothing is changed, until it is let go.
+  expect(JSON.stringify(project)).toBe(was);
+  expect(pulled.value).toBeCloseTo(handle.value + 1.5, 5);
+  store.update(pulled.project);
+  store.undo();
+  expect(store.project).toBe(project);
+  expect(store.canUndo).toBe(false);
+  store.redo();
+  const opened = normalizeProject(JSON.parse(JSON.stringify(store.project)));
+  expect(recipeOf(opened)).toEqual(recipeOf(store.project));
+  expect(opened.edits.extensions[0]?.depth).toBeCloseTo(handle.value + 1.5, 5);
+});
+
+test.each(COTTAGES)('%s: a pull into something stops before it and names it', (design) => {
+  const { project } = winged(design);
+  const two = withPartAction(project, null, 'lean-to');
+  const finished = finishedOf(two.project);
+  for (const part of [project.edits.extensions[0]?.id as string, two.part as string]) {
+    for (const handle of sizeHandles(two.project, finished, part).handles) {
+      for (const metres of [-20, 20]) {
+        const { project: after, value, conflict } = pullHandle(two.project, handle, pulledTo(handle, metres));
+        expect(value).toBeGreaterThanOrEqual(handle.limits[0]);
+        expect(value).toBeLessThanOrEqual(handle.limits[1]);
+        if (pulledTo(handle, metres) !== value) expect(conflict, `${part} ${handle.id}`).toMatch(/\w+/u);
+        // Where it stopped is a house that stands as it was asked for: nothing gives way behind the user's back.
+        const again = pullHandle(after, sizeHandles(after, finished, part).handles.find(({ id }) => id === handle.id) as SizeHandle, value);
+        expect(again.conflict, `${part} ${handle.id} at ${value}`).toBeNull();
+        expect(again.value).toBeCloseTo(value, 5);
+      }
+    }
+  }
+});
+
+test.each([['house-cottage', 'structure-wing'], ['house-cottage', null], ['zuraldi-house-cottage', 'cottage'], ['zuraldi-house-cottage', null]])('%s %s: the pulled side follows the finger, and the rest stands still', (design, own) => {
+  const added = own ? null : winged(design);
+  const project = added?.project ?? withPreset(start, design);
+  const part = own ?? added?.part as string;
+  const finished = finishedOf(project);
+  for (const handle of sizeHandles(project, finished, part).handles) {
+    const { project: after, value } = pullHandle(project, handle, pulledTo(handle, handle.id === 'ridge' ? 0.4 : 0.8));
+    expect(value, handle.id).toBeGreaterThan(handle.value);
+    const moved = sizeHandles(after, finished, part).handles;
+    const now = moved.find(({ id }) => id === handle.id) as SizeHandle;
+    const way = now.at.map((place, axis) => place - (handle.at[axis] as number));
+    const along = way.reduce((sum, step, axis) => sum + step * (handle.axis[axis] as number), 0);
+    expect(along, `${part} ${handle.id}`).toBeCloseTo(value - handle.value, 1);
+    // Every other grip is where it was, but for the middle of a side that grew.
+    const low = (outline: SizeHandle['outline']): number[] => [0, 2].map((axis) => Math.min(...outline.map((corner) => corner[axis] as number)));
+    if (own && handle.id !== 'ridge') low(now.outline).forEach((place, axis) => expect(place, `${part} ${handle.id} far side`).toBeCloseTo(low(handle.outline)[axis] as number, 1));
+  }
+});
+
+test('what is built on can be turned, raised and taken away, and says why not', () => {
+  const { project, part } = winged('house-cottage');
+  const raised = withPartAction(project, part, 'raise');
+  expect(raised.project.edits.extensions[0]?.storeys).toBe(2);
+  expect(withPartAction(project, part, 'turn').project.edits.extensions[0]?.side).not.toBe(project.edits.extensions[0]?.side);
+  expect(recipeOf(withPartAction(project, part, 'remove').project)).toEqual(recipeOf(withPreset(start, 'house-cottage')));
+  expect(withPartAction(project, 'house', 'remove').message).toContain('Only a wing');
+  const zuraldi = winged('zuraldi-house-cottage');
+  expect(withPartAction(zuraldi.project, zuraldi.part, 'raise').message).toContain('one storey');
+  const tower = withPartAction(withPreset(start, HOUSE_PRESETS.find(({ id }) => createHouseRecipe(id).archetype === 'tower')?.id as string), null, 'wing');
+  expect(tower.message).toContain('Only houses');
 });
 
 test('paint kept under a number is carried over when a project is opened', () => {

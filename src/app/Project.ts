@@ -1,7 +1,7 @@
 import { LAB, type Climate, type GroundId, type PeopleId, type TimeId } from '../config/labConfig';
 import {
-  HOUSE_RESHAPE_LIMITS, normalizeHouseRecipe, reshapeHouse, withLastingEdits,
-  type HouseLevel, type HouseRecipe, type HouseRecipeInput, type HouseReshape
+  HOUSE_RESHAPE_LIMITS, NO_EDITS, editHouse, isEdited, normalizeHouseEdits, normalizeHouseRecipe, reshapeHouse, withLastingEdits,
+  type HouseEdits, type HouseLevel, type HouseRecipe, type HouseRecipeInput, type HouseReshape
 } from '../library/index';
 import { HOUSE_PRESETS, createHouseRecipe } from '../library/presets';
 import { HOUSE_LOOKS, type HouseLookId } from '../library/three/looks';
@@ -55,6 +55,8 @@ export interface Project {
   /** The whole recipe, when it came from a file and belongs to no preset. */
   readonly custom: HouseRecipeInput | null;
   readonly changes: HouseRecipeInput;
+  /** Walls pulled out and extensions added by hand. */
+  readonly edits: HouseEdits;
   readonly reshape: HouseReshape;
   readonly level: HouseLevel;
   readonly scene: SceneLook;
@@ -77,7 +79,7 @@ const VILLAGE: VillageLook = { people: 'village', houses: 16, spacing: 1, props:
 
 export function startProject(preset: string = LAB.app.startPreset): Project {
   return {
-    mode: 'house', preset, custom: null, reshape: AS_DESIGNED, level: 'near', scene: SCENE, village: VILLAGE, walls: exampleWalls(),
+    mode: 'house', preset, custom: null, edits: NO_EDITS, reshape: AS_DESIGNED, level: 'near', scene: SCENE, village: VILLAGE, walls: exampleWalls(),
     changes: preset === LAB.app.startPreset ? { seed: LAB.app.startSeed } : {}
   };
 }
@@ -110,12 +112,12 @@ export function withPeople(project: Project, people: PeopleId): Project {
 /** Another design on the same stage. */
 export function withPreset(project: Project, preset: string): Project {
   const scene = travel(project.scene, snowOf(project.preset), snowOf(preset));
-  return { ...project, scene, mode: project.mode === 'walls' && project.walls.house ? 'walls' : 'house', preset, custom: null, changes: {}, reshape: AS_DESIGNED, level: 'near' };
+  return { ...project, scene, mode: project.mode === 'walls' && project.walls.house ? 'walls' : 'house', preset, custom: null, changes: {}, edits: NO_EDITS, reshape: AS_DESIGNED, level: 'near' };
 }
 
 /** Where the controls go back to on a double tap. */
 export function startingPoint(project: Project): Project {
-  return { ...project, changes: {}, reshape: AS_DESIGNED, level: 'near', scene: { ...SCENE, ...lookOf(project.scene.time) }, village: { ...VILLAGE, people: project.village.people, hills: LAB.peoples[project.village.people].hills }, walls: { ...project.walls, list: [], next: LAB.walls.look } };
+  return { ...project, changes: {}, edits: NO_EDITS, reshape: AS_DESIGNED, level: 'near', scene: { ...SCENE, ...lookOf(project.scene.time) }, village: { ...VILLAGE, people: project.village.people, hills: LAB.peoples[project.village.people].hills }, walls: { ...project.walls, list: [], next: LAB.walls.look } };
 }
 
 const bases = new Map<string, HouseRecipe>();
@@ -130,8 +132,31 @@ export function baseRecipe({ preset, custom }: Project): HouseRecipe {
   return base;
 }
 
+/** The recipe before anything was pulled or added by hand. */
+export function plainRecipe(project: Project): HouseRecipe {
+  return normalizeHouseRecipe({ ...baseRecipe(project), ...project.changes });
+}
+
+/** A recipe from a file. What was added to it by hand can be changed further. */
+export function withCustom(project: Project, recipe: HouseRecipeInput): Project {
+  const { edits, ...custom } = recipe;
+  return { ...project, custom, edits: edits ?? NO_EDITS };
+}
+
+const recipes = new WeakMap<Project, HouseRecipe>();
+
+/** Worked out once for each project. */
 export function recipeOf(project: Project): HouseRecipe {
-  const recipe = normalizeHouseRecipe({ ...baseRecipe(project), ...project.changes });
+  let recipe = recipes.get(project);
+  if (!recipe) {
+    recipe = builtRecipe(project);
+    recipes.set(project, recipe);
+  }
+  return recipe;
+}
+
+function builtRecipe(project: Project): HouseRecipe {
+  const recipe = isEdited(project.edits) ? editHouse(plainRecipe(project), project.edits) : plainRecipe(project);
   const plain = Object.entries(AS_DESIGNED).every(([name, value]) => project.reshape[name as keyof HouseReshape] === value);
   return plain ? recipe : reshapeHouse(recipe, project.reshape);
 }
@@ -174,6 +199,7 @@ export function normalizeProject(data: unknown): Project {
     preset,
     custom,
     changes: isRecord(data.changes) ? (data.changes as HouseRecipeInput) : {},
+    edits: normalizeHouseEdits(isRecord(data.edits) ? data.edits : null),
     reshape: Object.fromEntries(Object.entries(reshape).map(([name, value]) => {
       const [low, high] = HOUSE_RESHAPE_LIMITS[name as keyof HouseReshape];
       return [name, clamp(value, low, high)];

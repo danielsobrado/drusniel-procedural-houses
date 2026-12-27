@@ -11,6 +11,7 @@ import { ExportDialog } from '../ui/ExportDialog';
 import { Inspector } from '../ui/Inspector';
 import { LibraryPanel } from '../ui/LibraryPanel';
 import { PaintBar } from '../ui/PaintBar';
+import { PartBar, type PartAction } from '../ui/PartBar';
 import { wallLength } from '../library/walls/index';
 import type { ControlGroup } from '../ui/controls';
 import { controlGroups } from '../ui/parameters';
@@ -21,6 +22,7 @@ import { FLAT_LAND } from './land';
 import { ProjectStore } from './ProjectStore';
 import { ProjectFiles } from './ProjectFiles';
 import { ResizeEditor } from './ResizeEditor';
+import { withPartAction } from './partActions';
 import { readShareLink } from './ShareLink';
 import { UiPreferences } from './UiPreferences';
 import { WallEditor } from './WallEditor';
@@ -34,7 +36,11 @@ const HOUSES_AT_HAND = 96;
 const WORKERS = Math.min(4, Math.max(2, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
 
 /** What decides the house, and so what makes a new one necessary. */
-const houseKey = ({ preset, custom, changes, reshape, level }: Project): string => JSON.stringify([preset, custom, changes, reshape, level]);
+/** Cosine of the turn at which a wing is still seen from its side. */
+const PART_IN_SIGHT = 0.3;
+/** CSS pixels. */
+const SMALL_STAGE = 700;
+const houseKey = ({ preset, custom, changes, edits, reshape, level }: Project): string => JSON.stringify([preset, custom, changes, edits, reshape, level]);
 const villageKey = ({ village }: Project): string => JSON.stringify(village);
 
 /** Brings project, stage and interface together. */
@@ -52,6 +58,7 @@ export class App {
   private readonly walls: WallScene;
   private readonly wallEditor: WallEditor;
   private readonly resizer: ResizeEditor;
+  private readonly parts: PartBar;
   private readonly files: ProjectFiles;
   private readonly inspector: Inspector;
   private readonly libraryPanel: LibraryPanel;
@@ -87,8 +94,10 @@ export class App {
     this.resizer = new ResizeEditor(shell.viewport, stage, this.house, {
       project: () => this.store.project,
       commit: (next) => this.store.update(next),
-      pulling: () => this.draw()
+      pulling: () => this.draw(),
+      refused: (reason) => this.parts.say(reason)
     });
+    this.parts = new PartBar(shell.viewport, { select: (id) => this.choosePart(id), act: (action) => this.actOnPart(action) });
     this.files = new ProjectFiles(this.builder, () => this.store.project, async () => {
       await this.walls.ready();
       return this.walls.objects;
@@ -260,6 +269,7 @@ export class App {
       this.leaveWalk();
     } else if (key === 'r') this.reroll();
     else if (key === 's' && !this.walker) this.setResizing(!this.resizing);
+    else if (key === 'delete' && this.resizing) this.actOnPart('remove');
     else if (key === 'p') this.setPainting(!this.painting);
     else if (key === 'c') (this.compare ? this.endCompare() : this.beginCompare());
     else if (key === 'f') this.frame(true);
@@ -322,6 +332,10 @@ export class App {
     this.wallEditor.setActive(project.mode === 'walls' && !this.walker);
     this.wallEditor.render();
     this.resizer.render();
+    this.parts.setVisible(this.resizing && !pulling);
+    if (this.resizing) this.parts.render(this.resizer.choices(), this.resizer.selected);
+    // It hides while a grip is held; the grips do not jump for that.
+    if (!pulling) this.resizer.setCovered(this.parts.covers);
     this.inspector.render();
     this.libraryPanel.render(project);
     this.describe();
@@ -568,6 +582,37 @@ export class App {
     this.resizing = on;
     this.resizer.setActive(on);
     this.shell.setPressed('resize', on);
+    this.parts.say(null);
+    this.draw();
+  }
+
+  private choosePart(id: string): void {
+    this.resizer.select(id);
+    this.parts.say(null);
+    this.draw();
+    this.facePart();
+  }
+
+  /** Builds on to the house, or changes what was built: one step that can be undone. */
+  private actOnPart(action: PartAction): void {
+    const { project, part, message } = withPartAction(this.store.project, this.resizer.selected, action);
+    if (project !== this.store.project) this.store.update(project);
+    if (part) this.resizer.select(part);
+    this.parts.say(message);
+    this.draw();
+    if (part) this.facePart();
+  }
+
+  /** Walks round the house when the part with the grips is behind it, and on a small stage up to it: grips need room for a finger. */
+  private facePart(): void {
+    const part = this.resizer.standing;
+    if (!part) return;
+    const { facing, box } = part;
+    const { camera, controls } = this.stage;
+    const [x, z] = [camera.position.x - controls.target.x, camera.position.z - controls.target.z];
+    const near = this.stage.renderer.domElement.clientWidth < SMALL_STAGE;
+    if (!near && x * facing[0] + z * facing[2] > Math.hypot(x, z) * PART_IN_SIGHT) return;
+    this.stage.rig.fly(this.stage.viewOf(box.expandByScalar(near ? 0.4 : 2.5), Math.atan2(facing[0], facing[2]) + 0.6, 0.42));
   }
 
   private beginCompare(): void {

@@ -161,8 +161,8 @@ made again with `npm run lab`. All pictures and timings are from one Windows des
 |---|---|---|---|
 | 01 | Every picture and timing records recipe, seed, camera, scene, backend and commit (`5d8bf3a`) | Baseline of `zuraldi-inn-tavern`, seed 7, four cameras | GPU timestamps; traces for edit, village and wall cases; seeds 23 and 71 |
 | 02 | Grass in cells: only what is in sight, plainer with distance (`5d8bf3a`), and sent to the graphics card only when the view changes | Grass tests; before and after pictures | Far shells for towers and free-form designs, levels by projected size, shadow casters |
-| 03 | Walls, openings, roofs and chimneys have lasting names and their own dice (`HouseKit.lane`, `lastingEdits.ts`); grips for width, depth, wall height and roof pitch with a clay model (`ResizeEditor.ts`, `sketchHouse.ts`); the same house is built once for all who ask (`HouseBuilder.ts`) | Replay of 100 samples: one step to undo, untouched sides identical; stale builds, undo, redo, save and reload; `node tools/measure-drag.mjs` pulls the real Lab: 25–47 ms p95 from move to frame on `house-cottage` in three runs of five pulls, 13 ms on `house-generated` in a 390 px window of the same desktop | A phone; single openings and bays by hand (06); towers and manors show a plain block; free-form designs say why they have no grips |
-| 04 | Nothing | | All of it |
+| 03 | Walls, openings, roofs and chimneys have lasting names and their own dice (`HouseKit.lane`, `lastingEdits.ts`); grips for width, depth, wall height and roof pitch with a clay model (`ResizeEditor.ts`, `sketchHouse.ts`); the same house is built once for all who ask (`HouseBuilder.ts`) | Replay of 100 samples: one step to undo, untouched sides identical; stale builds, undo, redo, save and reload; `node tools/measure-drag.mjs` pulls the real Lab: 25–47 ms p95 from move to frame on `house-cottage` in three runs of five pulls, 13 ms on `house-generated` in a 390 px window of the same desktop | A phone; single openings and bays by hand (06); towers and manors show a plain block; single walls of a free-form design move only at its right, front and ridge |
+| 04 | Wings and lean-tos on village houses and free-form buildings, the cottage's own front wing and free-form walls by hand (`src/library/extend/`, `HouseExtensions.js`, `config/extensions.yaml`); a clay model for free-form designs (`sketchShapes.ts`); a bar for parts (`PartBar.ts`). A pull stops at what is in the way and names it | 100 samples, undo, redo, save and reload on both cottages; untouched regions identical; `npm run test:every` puts a wing and a lean-to on every design that takes them, lets rain fall on the joints and walks into every room; `node tools/check-parts.mjs` with a real pointer: 25 ms p95 on `house-cottage` at 1600×900, 16 ms on `zuraldi-house-cottage` in a 390 px window of the same desktop | A phone; two windows in one surround; a short extension on posts; a lean-to open on posts; houses on a plinth, round, leaning or ruined walls, towers and manors say why they take nothing |
 | 05 | Two looks as uniforms from `config/looks.yaml`; textured GLB from the Lab and the library (`a04be22`) | Looks at noon, in rain and clearing; tests; GLB of cottage, cider house and a scanned cottage opened in Blender 5.3 from the Lab's cameras | Shared sag, texture coordinate audit with a checker, repair cohorts, eave and sill masks, byte-aware texture cache; painted region and wall in a textured GLB |
 | 06 | The *Finish* control only | | All of it |
 | 07 | Rooms furnished by use and region from `config/interiors.yaml` (`07879e0`); cider house front, yard and passage (`923c6b2`) | Furnishing tests; every room of all 423 designs is reached on foot | Frostgard and Grukmar scenes, streets, blind comparisons, 40-house walk |
@@ -243,7 +243,12 @@ within it. `visits` goes back and forth between two villages and looks for what 
 
 Still open: smoke over a single house, Umbra'kor's cavern, and a look at each people's streets with its own references.
 
-**Next change:** package 04.
+**Edits are kept apart from the design.** A project holds the walls that were pulled and the extensions as they were asked for, and `editHouse` works them into
+the recipe each time, so an extension that gave way to a narrower house gets its size back. A village house carries them as `edits` in its recipe; a
+free-form one gets ordinary volumes. While doing this, the hole that opened where a low roof passes under a neighbour's gable was closed in the shared
+roof clipping: about a quarter of the free-form designs compared keep a few triangles there that were cut away before.
+
+**Next change:** package 06, or what is open in 02, 05 and 07.
 
 ## 3. Establish an honest baseline · 01
 

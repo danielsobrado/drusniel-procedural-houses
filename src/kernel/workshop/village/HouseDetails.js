@@ -37,6 +37,7 @@ function raiseChimney(kit, { x, z, width = 0.9, depth = 0.9, y0, y1, pots = 2 })
   noteFlue(x, z, y1 + (tradeChimneyPots(kit.recipe.houseArchitecture, pots) > 0 ? POT_TOP : 0));
   const shell = 0.2;
   const box = { x0: x - width / 2, x1: x + width / 2, z0: z - depth / 2, z1: z + depth / 2, y0, y1 };
+  kit.solids.push({ name: 'chimney', ...box });
   kit.add('mortar', beveledBox({
     width: width - shell,
     height: y1 - y0,
@@ -162,6 +163,8 @@ export function buildStairs(kit, from, to, options = {}) {
 function layStairs(kit, from, to, { width = 1.1, steps = 8, material = 'stone' } = {}) {
   const dx = to[0] - from[0];
   const dz = to[2] - from[2];
+  const [low, high] = [0, 2].map((axis) => [Math.min(from[axis], to[axis]) - width / 2, Math.max(from[axis], to[axis]) + width / 2]);
+  kit.solids.push({ name: 'stair', x0: low[0], x1: low[1], z0: high[0], z1: high[1], y0: from[1], y1: to[1] });
   const run = Math.hypot(dx, dz);
   const yaw = Math.atan2(dx, dz);
   const rise = (to[1] - from[1]) / steps;

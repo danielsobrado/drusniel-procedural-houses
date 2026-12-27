@@ -3,7 +3,7 @@ import { normalizeHouseRecipe, parseHouseRecipe, serializeHouseRecipe, type Hous
 import { createHouseObject, exportHouseGlb, exportWallsGlb, type ExportGlbOptions, type HouseBuilder, type WallObject } from '../library/three/index';
 import { parseWalls, serializeWalls } from '../library/walls/index';
 import { downloadBlob, downloadJson, readFileAsText } from '../utils/download';
-import { normalizeProject, presetLabel, recipeOf, withPreset, type Project } from './Project';
+import { normalizeProject, presetLabel, recipeOf, withCustom, withPreset, type Project } from './Project';
 import { createShareLink } from './ShareLink';
 
 const json = (text: string): Blob => new Blob([text], { type: 'application/json' });
@@ -66,6 +66,6 @@ export class ProjectFiles {
     const { format } = JSON.parse(text) as { format?: unknown };
     if (format === undefined) return normalizeProject(JSON.parse(text));
     if (format === 'drusniel-walls') return { ...present, mode: 'walls', walls: { ...present.walls, list: parseWalls(text) } };
-    return { ...withPreset({ ...present, mode: 'house' }, LAB.app.startPreset), custom: normalizeHouseRecipe(parseHouseRecipe(text)) };
+    return withCustom(withPreset({ ...present, mode: 'house' }, LAB.app.startPreset), normalizeHouseRecipe(parseHouseRecipe(text)));
   }
 }

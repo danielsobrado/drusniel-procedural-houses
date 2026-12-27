@@ -1,0 +1,78 @@
+{
+  "snap": 0.1,
+  "most": 6,
+  "corner": 0.3,
+  "door": 0.35,
+  "ahead": 1.2,
+  "under": 0.12,
+  "ridge": 0.15,
+  "bay": {
+    "room": 1.5,
+    "gap": 0.9
+  },
+  "kinds": {
+    "wing": {
+      "label": "Wing",
+      "width": [
+        2.4,
+        8
+      ],
+      "depth": [
+        1.6,
+        8
+      ],
+      "rise": [
+        0.5,
+        5
+      ],
+      "starts": {
+        "width": 3.2,
+        "depth": 2.8
+      },
+      "pitch": 0.85
+    },
+    "lean-to": {
+      "label": "Lean-to",
+      "width": [
+        1.8,
+        9
+      ],
+      "depth": [
+        1.6,
+        3.4
+      ],
+      "rise": [
+        0.3,
+        2
+      ],
+      "starts": {
+        "width": 3.4,
+        "depth": 1.8
+      },
+      "pitch": 0.36,
+      "wall": 2
+    }
+  },
+  "stretch": {
+    "least": 3,
+    "most": 16,
+    "ridge": [
+      0.5,
+      6
+    ]
+  },
+  "wing": {
+    "width": [
+      2.4,
+      6
+    ],
+    "depth": [
+      2,
+      6
+    ],
+    "ridge": [
+      0.8,
+      4
+    ]
+  }
+}

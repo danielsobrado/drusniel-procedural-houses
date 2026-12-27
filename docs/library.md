@@ -118,6 +118,28 @@ names a wrong field. `HOUSE_LIMITS` holds the ranges. The Lab's *Export recipe f
 - `context: { region, use }` says whose house it is and what for, and so how its rooms are furnished
   ([`config/interiors.yaml`](../config/interiors.yaml)). `createHouseRecipe` fills it in from the design.
 
+### Wings, lean-tos and pulled walls
+
+A house can be built on to, by code as by hand in the Lab:
+
+```ts
+import { addExtension, editHouse, NO_EDITS } from '@drusniel/procedural-house';
+
+const { edits, id, conflict } = addExtension(recipe, NO_EDITS, 'wing', 'back');
+if (conflict) console.log(conflict); // 'The door is in the way.' With an id, it is the nearest that fits.
+const house = editHouse(recipe, edits);
+```
+
+- Keep the recipe as designed beside its `edits`, and call `editHouse` with both each time. An extension that has to shrink with the
+  house gets its own size back when the house does. The result is an ordinary recipe.
+- `editableParts(recipe, edits)` lists what can be pulled: each part with its grips, their limits, and `pull(value)`, which gives the edits
+  after a pull, how far it came and what stopped it. Without parts it gives the reason.
+- `turnExtension` moves one to the next wall with room, `raiseExtension` gives a wing another storey, `removeExtension` takes it away and
+  the wall behind it comes back.
+- Village houses on the ground and free-form buildings with straight walls and a pitched roof take extensions. Round, leaning or ruined
+  walls, jettied floors, houses on a plinth, towers and manors do not, and say so.
+- Sizes and distances are in [`config/extensions.yaml`](../config/extensions.yaml).
+
 ## Materials
 
 ```ts

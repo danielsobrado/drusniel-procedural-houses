@@ -1,12 +1,16 @@
-import { houseSizeLimits, resizedHouse, sketchHouse, type HouseBounds, type HouseDimension, type HouseRecipe } from '../library/index';
-import { isFreeForm, recipeOf, type Project } from './Project';
+import {
+  editableParts, houseSizeLimits, resizedHouse, sketchHouse, type HouseBounds, type HouseDimension, type HouseRecipe,
+  type EditablePart, type PartGrip
+} from '../library/index';
+import { isFreeForm, plainRecipe, recipeOf, type Project } from './Project';
 
 export type SizeId = HouseDimension;
 type Triple = readonly [number, number, number];
 
 /** A grip on the stage that changes one size. */
 export interface SizeHandle {
-  readonly id: SizeId;
+  /** A size of the whole house, or a measure of one of its parts. */
+  readonly id: SizeId | PartGrip['measure'];
   readonly label: string;
   readonly unit: 'm' | '°' | '×';
   readonly value: number;
@@ -17,7 +21,14 @@ export interface SizeHandle {
   readonly axis: Triple;
   /** Metres it travels for one unit of its value. */
   readonly rate: number;
+  /** Set when it belongs to a part of the house. */
+  readonly grip: PartGrip | null;
+  /** Where the pulled side stands: its corners in turn. */
+  readonly outline: readonly Triple[];
 }
+
+/** The whole house, among the parts to choose from. */
+export const WHOLE = 'house';
 
 export interface SizeHandles {
   readonly handles: readonly SizeHandle[];
@@ -32,7 +43,7 @@ export interface Finished {
 }
 
 const NONE = (reason: string): SizeHandles => ({ handles: [], reason });
-export const AXES = { width: 0, height: 1, depth: 2, roofPitch: 1 } as const;
+const AXES = { width: 0, height: 1, depth: 2, roofPitch: 1 } as const;
 const LABELS: Readonly<Record<SizeId, string>> = { width: 'Width', depth: 'Depth', height: 'Wall height', roofPitch: 'Roof pitch' };
 /** Below this a grip would run away from the finger. */
 const LEAST_RATE = 0.02;
@@ -50,9 +61,38 @@ export function roomOf(recipe: HouseRecipe, finished: Finished, sketch = sketchH
 const clamp = (value: number, [low, high]: readonly [number, number]): number => Math.min(high, Math.max(low, value));
 const snapped = (value: number, step: number): number => Number((Math.round(value / step) * step).toFixed(3));
 
-/** What can be pulled on the house of a project, and where. */
-export function sizeHandles(project: Project, finished: Finished): SizeHandles {
-  if (isFreeForm(project)) return NONE('This design is made of several volumes, and its sizes are part of the design. Its roofs can change under Shape.');
+/** Corners round the end of a box that lies along an axis. */
+function endOf({ min, max }: HouseBounds, axis: 0 | 1 | 2, end: number): Triple[] {
+  const [u, v] = [(axis + 1) % 3, (axis + 2) % 3] as [0 | 1 | 2, 0 | 1 | 2];
+  return [[min[u], min[v]], [max[u], min[v]], [max[u], max[v]], [min[u], max[v]]].map(([a, b]) => {
+    const corner: [number, number, number] = [0, 0, 0];
+    corner[axis] = end;
+    corner[u] = a as number;
+    corner[v] = b as number;
+    return corner;
+  });
+}
+
+/** The parts of the house of a project that have grips of their own, and why there are none. */
+export function partsOf(project: Project): { readonly parts: readonly EditablePart[]; readonly reason: string | null } {
+  return editableParts(plainRecipe(project), project.edits);
+}
+
+function partHandles({ grips, outline }: EditablePart): SizeHandle[] {
+  return grips.map((grip) => ({
+    id: grip.measure, label: grip.label, unit: 'm', value: grip.value, limits: grip.limits, step: 0.1, at: grip.at, axis: grip.axis, rate: 1, grip,
+    outline: grip.measure === 'ridge' ? outline.map(([x, , z]) => [x, grip.at[1], z] as const) : outline
+  }));
+}
+
+/** What can be pulled on a part of the house of a project, or on the whole of it, and where. */
+export function sizeHandles(project: Project, finished: Finished, part: string = WHOLE): SizeHandles {
+  if (part !== WHOLE || isFreeForm(project)) {
+    const { parts, reason } = partsOf(project);
+    const chosen = parts.find(({ id }) => id === part) ?? (isFreeForm(project) ? parts[0] : undefined);
+    if (chosen) return { handles: partHandles(chosen), reason: null };
+    if (isFreeForm(project)) return NONE(`${reason ?? 'This design has no walls to pull.'} Its roofs can change under Shape.`);
+  }
   const recipe = recipeOf(project);
   const isHouse = recipe.archetype === 'house';
   const room = roomOf(recipe, finished);
@@ -77,7 +117,7 @@ export function sizeHandles(project: Project, finished: Finished): SizeHandles {
     };
     const rate = id === 'height' && isHouse ? 1 : more > less ? (edge(more) - edge(less)) / (more - less) : 0;
     return {
-      id, step, value, limits: limits[id], rate: Math.max(LEAST_RATE, rate), ...places[id],
+      id, step, value, limits: limits[id], rate: Math.max(LEAST_RATE, rate), ...places[id], grip: null, outline: endOf(room, AXES[id], places[id].at[AXES[id]]),
       label: isHouse ? LABELS[id] : id === 'depth' ? 'Thickness' : id === 'height' ? 'Height' : LABELS[id],
       unit: id === 'roofPitch' ? '°' : !isHouse && id === 'depth' ? '×' : 'm'
     };
@@ -94,8 +134,21 @@ export function withSize(project: Project, id: SizeId, value: number): Project {
   return { ...project, changes: { ...project.changes, ...resizedHouse(recipeOf(project), { [id]: value }) } };
 }
 
+/** A project after a grip was pulled to a value: how far it came, and what stopped it. */
+export interface PulledProject {
+  readonly project: Project;
+  readonly value: number;
+  readonly conflict: string | null;
+}
+
+export function pullHandle(project: Project, { id, grip }: SizeHandle, value: number): PulledProject {
+  if (!grip) return { project: withSize(project, id as SizeId, value), value, conflict: null };
+  const pulled = grip.pull(value);
+  return { project: { ...project, edits: pulled.edits }, value: pulled.value, conflict: pulled.conflict };
+}
+
 /** What the label at a grip says: the size, and why it goes no further. */
-export function sizeText({ label, unit, limits: [low, high] }: SizeHandle, value: number): string {
-  const end = value <= low ? ' · the least' : value >= high ? ' · the most' : '';
+export function sizeText({ label, unit, limits: [low, high] }: SizeHandle, value: number, conflict: string | null = null): string {
+  const end = conflict ? ` · ${conflict.replace(/\.$/u, '')}` : value <= low ? ' · the least' : value >= high ? ' · the most' : '';
   return `${label} ${value.toFixed(unit === '°' ? 0 : 1)}${unit === '°' ? '' : ' '}${unit}${end}`;
 }

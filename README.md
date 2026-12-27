@@ -41,6 +41,8 @@ npm run dev
   give single walls and roofs a material of their own, and compare two versions.
 - **Resize** a house by pulling its walls, eaves or ridge. A clay model follows the finger, and everything you did not touch keeps its
   stones, timbers and paint.
+- **Build on to it:** while you resize, add a wing or a lean-to and pull it longer, wider, higher or along its wall. Roofs join by
+  themselves, the new rooms have doors and windows, and whatever is in the way is named.
 - **Village:** the designs of ten peoples set out round a square, as many houses as you like. Townsfolk of that land walk its streets, its own
   trees and rocks stand round it, the ground rises and falls under its houses, chimneys smoke, and in Frostgard it snows, with ice on the eaves and fires burning in braziers. All of that comes from the [other Drusniel projects](#other-drusniel-projects).
 - **Walls:** draw a wall with one stroke and it stands there in stone while you draw.
@@ -61,6 +63,8 @@ npm run dev
 | ![Sixteen houses round a square](docs/images/village.jpg) | <img src="docs/images/phone.jpg" alt="The wall tools on a phone" width="220"> |
 
 WebGPU is used where the browser has it, and WebGL 2 elsewhere. The menu lists every control.
+
+![Two cottages, as designed and built on](docs/images/build-on.jpg)
 
 ## The library
 
@@ -108,7 +112,7 @@ assistant such as Claude Code offers it when opened in this folder. The Lab is l
 | Tool | What it does |
 |---|---|
 | `lab_options` | Lists designs, times of day, peoples and grounds |
-| `lab_picture` | Pictures a house, village or wall from any side, from the street or from inside a room, and keeps it under a name |
+| `lab_picture` | Pictures a house, built on or as designed, village or wall from any side, from the street or from inside a room, and keeps it under a name |
 | `lab_sheet` | Puts kept pictures side by side for before and after, or into a collage such as the ones above |
 | `lab_measure` | Counts draw calls and triangles, and times a frame |
 

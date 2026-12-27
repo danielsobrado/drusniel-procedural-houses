@@ -13,17 +13,7 @@ type NumberKey<T> = { [K in keyof T]-?: T[K] extends number ? K : never }[keyof 
 type FlagKey<T> = { [K in keyof T]-?: T[K] extends boolean ? K : never }[keyof T] & string;
 
 const AS_DESIGNED = 'as-designed';
-const RECIPES = new WeakMap<Project, HouseRecipe>();
-
-/** The recipe of a project, worked out once. */
-function recipe(project: Project): HouseRecipe {
-  let known = RECIPES.get(project);
-  if (!known) {
-    known = recipeOf(project);
-    RECIPES.set(project, known);
-  }
-  return known;
-}
+const recipe = recipeOf;
 
 const change = (project: Project, changes: Project['changes']): Project => ({ ...project, changes: { ...project.changes, ...changes } });
 
@@ -117,7 +107,7 @@ function shapeControls(project: Project): Control[] {
   ];
 }
 
-const DESIGN_ONLY = 'This design is made of several volumes. Its sizes are part of the design; its roofs and age can change.';
+const DESIGN_ONLY = 'This design is made of several volumes. Pull its walls and ridges with Resize; its roofs and age change here.';
 
 function houseGroups(project: Project): ControlGroup[] {
   const free = isFreeForm(project);

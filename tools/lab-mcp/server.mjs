@@ -17,6 +17,7 @@ const shotFields = {
   mode: z.enum(['house', 'village', 'walls']).optional(),
   design: z.string().optional().describe('A design from lab_options, such as house-tavern'),
   recipe: z.record(z.string(), z.unknown()).optional().describe('Laid over the design, such as {"seed": 9, "stories": 2}'),
+  edits: z.record(z.string(), z.unknown()).optional().describe('Walls pulled out and extensions added, such as {"extensions": [{"id": "wing-1", "kind": "wing", "host": "structure-main", "side": "back", "at": 0, "width": 3.2, "depth": 2.8, "rise": 1.4}]}. What has no room moves or shrinks'),
   reshape: z.record(z.string(), z.number()).optional().describe('roofRise, roofOverhang, roofSweep, roofSag, age'),
   village: z.object({ people: z.string(), houses: z.number(), spacing: z.number(), props: z.number(), folk: z.number(), greenery: z.number(), hills: z.number(), seed: z.number() }).partial().optional(),
   time: z.string().optional().describe('A time from lab_options; it sets the sun, the fog and the lit windows'),

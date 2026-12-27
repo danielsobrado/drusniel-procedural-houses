@@ -2,6 +2,7 @@ import type { App } from '../app/App';
 import { lookOf, recipeOf, startProject, withPeople, withPreset, type Project, type SceneLook, type StageMode, type VillageLook } from '../app/Project';
 import { LAB, type TimeId } from '../config/labConfig';
 import { GENERATOR_VERSION } from '../library/generatorVersion.generated';
+import { normalizeHouseEdits, type HouseEditsInput } from '../library/extend/index';
 import { serializeHouseRecipe } from '../library/HouseRecipe';
 import { HOUSE_PRESETS } from '../library/presets';
 
@@ -13,6 +14,8 @@ export interface Shot {
   readonly design?: string;
   /** Laid over the design's recipe, such as `{ "seed": 9 }`. */
   readonly recipe?: Record<string, unknown>;
+  /** Walls pulled out and extensions added by hand. */
+  readonly edits?: HouseEditsInput;
   readonly reshape?: Record<string, number>;
   readonly village?: Partial<VillageLook>;
   readonly time?: TimeId;
@@ -70,7 +73,7 @@ async function until(ready: () => boolean, what: string): Promise<void> {
   }
 }
 
-function projectOf({ mode, design, recipe, reshape, village, time, scene }: Shot): Project {
+function projectOf({ mode, design, recipe, edits, reshape, village, time, scene }: Shot): Project {
   if (design && !HOUSE_PRESETS.some(({ id }) => id === design)) throw new Error(`There is no design called ${design}.`);
   if (time && !(time in LAB.times)) throw new Error(`There is no time called ${time}, only ${Object.keys(LAB.times).join(', ')}.`);
   if (village?.people && !(village.people in LAB.peoples)) throw new Error(`There is no people called ${village.people}, only ${Object.keys(LAB.peoples).join(', ')}.`);
@@ -81,6 +84,7 @@ function projectOf({ mode, design, recipe, reshape, village, time, scene }: Shot
     ...project,
     mode: mode ?? 'house',
     changes: { ...project.changes, ...recipe },
+    edits: normalizeHouseEdits(edits),
     reshape: { ...project.reshape, ...reshape },
     village: { ...project.village, ...village },
     scene: { ...project.scene, ...(time ? lookOf(time) : {}), figure: false, ...scene }

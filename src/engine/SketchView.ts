@@ -38,19 +38,11 @@ export class SketchView {
     this.group.visible = true;
   }
 
-  /** Marks where the side that is pulled along `axis` (0 to 2) stood, or how high the house was. */
-  public remember({ min, max }: HouseBounds, axis: 0 | 1 | 2): void {
+  /** Marks where the pulled side stood, by the corners round it. */
+  public remember(outline: readonly (readonly [number, number, number])[]): void {
     this.forget();
-    const [u, v] = [(axis + 1) % 3, (axis + 2) % 3] as [0 | 1 | 2, 0 | 1 | 2];
-    const corners = [[min[u], min[v]], [max[u], min[v]], [max[u], max[v]], [min[u], max[v]]].map(([a, b]) => {
-      const point = new THREE.Vector3();
-      point.setComponent(axis, max[axis]);
-      point.setComponent(u, a as number);
-      point.setComponent(v, b as number);
-      point.y = Math.max(0.02, point.y);
-      return point;
-    });
-    this.ghost = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(corners.flatMap((corner, index) => [corner, corners[(index + 1) % 4] as THREE.Vector3])), this.line);
+    const corners = outline.map(([x, y, z]) => new THREE.Vector3(x, Math.max(0.02, y), z));
+    this.ghost = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(corners.flatMap((corner, index) => [corner, corners[(index + 1) % corners.length] as THREE.Vector3])), this.line);
     this.ghost.renderOrder = 5;
     this.group.add(this.ghost);
     this.group.visible = true;

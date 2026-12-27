@@ -9,6 +9,7 @@ const root = new URL('../', import.meta.url);
 
 /** Files that are only read as they are written. */
 const PLAIN = {
+  'config/extensions.yaml': 'src/library/extend/extensions.generated.json',
   'config/lab.yaml': 'src/config/lab.generated.json',
   'config/interiors.yaml': 'src/library/interior/interiors.generated.json',
   'config/looks.yaml': 'src/library/three/looks.generated.json'

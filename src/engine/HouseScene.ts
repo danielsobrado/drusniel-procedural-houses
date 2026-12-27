@@ -55,10 +55,10 @@ export class HouseScene {
     return mesh && house ? { recipe: house.recipe, bounds: mesh.bounds } : null;
   }
 
-  /** Marks the side of the house that will be pulled along an axis. The house stays on stage until the first sketch. */
-  public beginSketch(room: HouseBounds, axis: 0 | 1 | 2): void {
+  /** Marks the side of the house that will be pulled by its outline. The house stays on stage until the first sketch. */
+  public beginSketch(outline: readonly (readonly [number, number, number])[]): void {
     this.held = true;
-    this.clay.remember(room, axis);
+    this.clay.remember(outline);
   }
 
   /** A clay model in place of the house, for as long as its size is not settled. Nothing else changes. */

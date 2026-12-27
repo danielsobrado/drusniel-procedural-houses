@@ -220,3 +220,12 @@
 @media (min-width: 1024px) and (min-height: 500px) {
   .wall-options { flex-wrap: wrap; gap: 6px 12px; overflow: visible; }
 }
+
+/* What can be built on to a house, in the bar of the walls */
+.part-bar .wall-hint { max-width: 60ch; margin: 0; }
+.part-bar.is-refused .wall-hint { color: var(--ink); font-weight: 600; }
+.part-rows { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.part-rows .wall-options { max-width: 100%; }
+@media (max-width: 1023px), (max-height: 499px) {
+  .part-bar .chip { min-height: 40px; }
+}

@@ -47,7 +47,7 @@ export function deckTavernDesign(recipe) {
       kit.within(storeyRoot(stone), () => {
         buildDeck(kit, { x0: box.x0 - 0.6, x1: box.x1 + 1.2, z0: box.z0 - 0.9, z1: box.z1 + 1.3, y: deck });
         const steps = Math.max(3, Math.round(deck / 0.19));
-        const door = resolved.get('structure-main').find((opening) => opening.door);
+        const door = resolved.get('structure-main')?.find((opening) => opening.door);
         const stairX = door?.centerX ?? -width * 0.3;
         buildStairs(kit, [stairX, 0, box.z1 + 1.3 + steps * 0.28], [stairX, deck, box.z1 + 1.3], { width: 1.1, steps, material: 'wood' });
       });
