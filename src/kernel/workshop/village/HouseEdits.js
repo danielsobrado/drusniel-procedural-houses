@@ -1,7 +1,7 @@
 /** Edits by hand on the plan of a house: walls pulled out, and extensions added to it. Lengths are metres. */
 export const EXTENSION_KINDS = Object.freeze(['wing', 'lean-to']);
 export const EXTENSION_SIDES = Object.freeze(['front', 'back', 'left', 'right']);
-export const STRETCHES = Object.freeze(['front', 'back', 'left', 'right', 'rise']);
+export const STRETCHES = Object.freeze(['front', 'back', 'left', 'right', 'rise', 'wide', 'tall', 'x', 'z']);
 
 const ID = /^[a-z][a-z0-9-]{0,40}$/;
 const MOST = 12;

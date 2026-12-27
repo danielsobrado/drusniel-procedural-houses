@@ -1136,6 +1136,18 @@
           "Hold Shift"
         ],
         [
+          "A tower",
+          "Pull a ring to make it wider, or its walls or roof by an arrow"
+        ],
+        [
+          "Move a building",
+          "Drag its cross, or use the arrow keys on it"
+        ],
+        [
+          "Take another building",
+          "Tap it while you shape"
+        ],
+        [
           "Paint",
           "P, then tap a surface"
         ],

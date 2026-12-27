@@ -136,8 +136,12 @@ export class App {
     });
     this.surfaces = new SurfaceTool(shell.viewport, stage, this.house, this.builder, {
       project: () => this.store.project,
-      purpose: () => (this.store.project.mode !== 'house' || this.walker || this.resizing ? null : this.painting ? 'paint' : 'choose'),
+      purpose: () => (this.store.project.mode !== 'house' || this.walker || this.resizer.pulling ? null : this.resizing ? 'part' : this.painting ? 'paint' : 'choose'),
       changed: () => this.drawSurface(),
+      part: (surface) => {
+        const part = partOf(this.store.project, surface);
+        if (part && part !== this.resizer.selected) this.choosePart(part);
+      },
       advise: () => !this.preferences.answer('hinted', false),
       advised: () => this.preferences.decide('hinted', true),
       report: (error) => this.report(error)
@@ -394,7 +398,7 @@ export class App {
     this.wallEditor.render();
     this.resizer.render();
     this.parts.setVisible(this.resizing && !pulling);
-    if (this.resizing) this.parts.render(this.resizer.choices(), this.resizer.selected, this.resizer.hasGrips);
+    if (this.resizing) this.parts.render(this.resizer.choices(), this.resizer.selected, this.resizer.hasGrips ? this.resizer.hint : null);
     // It hides while a grip is held; the grips do not jump for that.
     if (!pulling) this.resizer.setCovered(this.parts.covers);
     this.surfaces.refresh();

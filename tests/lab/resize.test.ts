@@ -73,10 +73,12 @@ test('the wall follows the finger', () => {
 
 test('a design that has no walls to pull says why', () => {
   const nowhere = { recipe: recipeOf(start), bounds: { min: [0, 0, 0], max: [1, 1, 1] } } as const;
-  const keep = sizeHandles(withPreset(start, 'castle-keep'), nowhere);
-  expect(keep.handles).toHaveLength(0);
-  expect(keep.reason).toContain('no room inside');
-  // Round walls stay where they are, and still can be built against.
+  const gate = sizeHandles(withPreset(start, 'gatehouse-walls'), nowhere);
+  expect(gate.handles).toHaveLength(0);
+  expect(gate.reason).toContain('no room inside');
+  // A keep without a room inside cannot be built against, but it is round and can be pulled.
+  expect(sizeHandles(withPreset(start, 'castle-keep'), nowhere)).toMatchObject({ reason: null, handles: [{ id: 'width' }] });
+  // Free walls stay where they are, and still can be built against.
   const round = withPreset(start, 'elenoria-house-round');
   expect(sizeHandles(round, nowhere)).toMatchObject({ handles: [], reason: null });
   expect(withPartAction(round, null, 'wing').part).not.toBeNull();

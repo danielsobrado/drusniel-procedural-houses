@@ -2,10 +2,11 @@ import * as THREE from 'three/webgpu';
 import type { HouseScene } from '../engine/HouseScene';
 import type { LabStage } from '../engine/LabStage';
 import { SizeOverlay, type SizeGrip } from '../engine/SizeOverlay';
-import { sketchHouse } from '../library/index';
+import { sketchHouse, type PartMove } from '../library/index';
 import { isFreeForm, recipeOf, type Project } from './Project';
 import type { PartChoice } from '../ui/PartBar';
-import { jointAt, partsOf, pulledTo, pullHandle, roomOf, sizeHandles, sizeText, WHOLE, type Finished, type SizeHandle } from './resize';
+import { groundPuller, groundStep, linePuller, moveText, ringHandle, type Puller, type PullStep } from './pulls';
+import { partsOf, pulledTo, pullHandle, roomOf, sizeHandles, sizeText, WHOLE, type Finished, type PartRing, type SizeHandle } from './resize';
 
 export interface ResizeHost {
   project(): Project;
@@ -19,28 +20,30 @@ export interface ResizeHost {
 
 interface Pull {
   readonly pointerId: number;
-  readonly element: HTMLElement;
-  readonly handle: SizeHandle;
+  readonly element: HTMLElement | SVGElement;
+  /** The grip that is held. */
+  readonly id: string;
+  /** The part it belongs to. */
+  readonly part: string;
   readonly base: Project;
   readonly finished: Finished;
-  /** Where the finger is, on the scale of the grip. */
-  wanted: number;
-  /** Where on the axis the finger took hold, metres. */
-  readonly from: number;
-  value: number;
-  conflict: string | null;
-  draft: Project;
+  readonly follow: Puller;
+  step: PullStep;
   /** When the finger last asked for something that is not on screen yet. */
   asked: number;
 }
 
-const gripOf = (handle: SizeHandle, at = handle.at, text = sizeText(handle, handle.value)): SizeGrip => ({ id: handle.id, at, axis: handle.axis, both: handle.id === 'place', text });
+const MOVE = 'move';
+const gripOf = (handle: SizeHandle): SizeGrip => ({ id: handle.id, at: handle.at, axis: handle.axis, shape: handle.id === 'place' ? 'both' : 'one', text: sizeText(handle, handle.value) });
+const crossOf = ({ at, value }: PartMove): SizeGrip => ({ id: MOVE, at, axis: [1, 0, 0], shape: 'cross', text: moveText(value, value) });
 
 /** Pulls a house to another size by grips on the stage. The project hears of it when the finger lets go. */
 export class ResizeEditor {
   private readonly overlay: SizeOverlay;
   private readonly caster = new THREE.Raycaster();
   private handles: readonly SizeHandle[] = [];
+  private rings: readonly PartRing[] = [];
+  private cross: PartMove | null = null;
   private part = WHOLE;
   private known: { readonly project: Project; readonly finished: Finished } | null = null;
   private active = false;
@@ -53,7 +56,8 @@ export class ResizeEditor {
   public constructor(viewport: HTMLElement, private readonly stage: LabStage, private readonly house: HouseScene, private readonly host: ResizeHost) {
     this.overlay = new SizeOverlay(viewport, stage, {
       grab: (id, event, element) => this.grab(id, event, element),
-      nudge: (id, steps) => this.nudge(id, steps)
+      ring: (index, event, element) => this.grabRing(index, event, element),
+      nudge: (id, steps, key) => (id === MOVE ? this.step(key) : this.nudge(id, steps))
     });
     window.addEventListener('pointermove', (event) => {
       if (event.pointerId === this.pull?.pointerId) this.move(event);
@@ -105,6 +109,11 @@ export class ResizeEditor {
     return this.handles.length > 0;
   }
 
+  /** What can be done with the part in hand, in a few words. */
+  public get hint(): string {
+    return this.rings.length > 0 ? `Drag a ring, an arrow${this.cross ? ' or the cross' : ''}` : this.cross ? 'Drag an arrow or the cross' : 'Drag an arrow';
+  }
+
   /** Pixels at the bottom of the stage where no grip can be reached. */
   public setCovered(pixels: number): void {
     this.overlay.setCovered(pixels);
@@ -137,17 +146,25 @@ export class ResizeEditor {
     const project = this.host.project();
     if (!this.active || !finished) {
       this.handles = [];
+      this.rings = [];
+      this.cross = null;
       this.known = null;
-      this.overlay.frame([]);
+      this.overlay.frame([], []);
     }
     else if (this.known?.project !== project || this.known.finished.recipe !== finished.recipe) {
-      const { handles, frame } = sizeHandles(project, finished, this.selected ?? WHOLE);
+      const { handles, frame, rings, move } = sizeHandles(project, finished, this.selected ?? WHOLE);
       this.handles = handles;
-      this.overlay.frame(frame);
+      this.rings = rings;
+      this.cross = move;
+      this.overlay.frame(frame, rings);
       this.known = { project, finished };
     }
     this.overlay.join(null);
-    this.overlay.set(this.handles.map((handle) => gripOf(handle)));
+    this.overlay.set(this.grips());
+  }
+
+  private grips(): SizeGrip[] {
+    return [...this.handles.map(gripOf), ...(this.cross ? [crossOf(this.cross)] : [])];
   }
 
   /** Puts the house back as it was. False when nothing was pulled. */
@@ -160,17 +177,40 @@ export class ResizeEditor {
   }
 
   private grab(id: string, event: PointerEvent, element: HTMLElement): void {
-    const handle = this.handles.find((entry) => entry.id === id);
-    const { finished } = this.house;
-    if (!handle || !finished || this.pull) return;
     const base = this.host.project();
-    this.pull = { pointerId: event.pointerId, element, handle, base, finished, from: this.along(handle, event), wanted: handle.value, value: handle.value, conflict: null, draft: base, asked: 0 };
+    const sight = this.sight(event);
+    const handle = this.handles.find((entry) => entry.id === id);
+    if (handle) this.hold(id, event, element, handle.outline, handle.at, linePuller(base, handle, sight));
+    else if (id === MOVE && this.cross) this.hold(id, event, element, this.handles[0]?.outline ?? [], this.cross.at, groundPuller(base, this.cross, sight));
+  }
+
+  private grabRing(index: number, event: PointerEvent, element: SVGElement): void {
+    const [ring, width] = [this.rings[index], this.handles.find(({ id }) => id === 'width')];
+    if (!ring || !width) return;
+    const sight = this.sight(event);
+    const middle = ring.points.reduce((sum, [x, , z]) => [sum[0] + x / ring.points.length, 0, sum[2] + z / ring.points.length] as const, [0, 0, 0] as readonly [number, number, number]);
+    const handle = ringHandle(width, middle, sight, ring.points);
+    this.hold('width', event, element, width.outline, handle.at, linePuller(this.host.project(), handle, sight));
+  }
+
+  private hold(id: string, event: PointerEvent, element: Pull['element'], outline: SizeHandle['outline'], at: SizeHandle['at'], follow: Puller): void {
+    const { finished } = this.house;
+    if (!finished || this.pull) return;
+    const base = this.host.project();
+    const text = this.grips().find((grip) => grip.id === id)?.text ?? '';
+    this.pull = { pointerId: event.pointerId, element, id, part: this.selected ?? WHOLE, base, finished, follow, step: { project: base, at, text, conflict: null, line: null }, asked: 0 };
     element.setPointerCapture(event.pointerId);
     element.addEventListener('lostpointercapture', this.lost);
     this.stage.controls.enabled = false;
-    this.house.beginSketch(handle.outline);
-    this.overlay.set(this.handles.map((entry) => gripOf(entry)), id);
+    this.house.beginSketch(outline);
+    this.overlay.set(this.held(), id);
     this.host.pulling(true);
+  }
+
+  /** The grips, with the one in hand where the finger has taken it. */
+  private held(): SizeGrip[] {
+    const { id, step } = this.pull!;
+    return this.grips().map((grip) => (grip.id === id ? { ...grip, at: step.at, text: step.text } : grip));
   }
 
   private readonly lost = (): void => {
@@ -180,12 +220,9 @@ export class ResizeEditor {
   private move(event: PointerEvent): void {
     const { pull } = this;
     if (!pull) return;
-    const wanted = pulledTo(pull.handle, this.along(pull.handle, event) - pull.from, this.joins !== event.shiftKey);
-    if (wanted === pull.wanted) return;
-    pull.wanted = wanted;
-    const { project, value, conflict } = pullHandle(pull.base, pull.handle, wanted);
-    if (value === pull.value && conflict === pull.conflict) return;
-    Object.assign(pull, { value, conflict, draft: value === pull.handle.value ? pull.base : project });
+    const step = pull.follow(this.sight(event), this.joins !== event.shiftKey);
+    if (!step || (step.text === pull.step.text && step.project === pull.step.project)) return;
+    pull.step = step;
     pull.asked ||= event.timeStamp;
     this.stage.invalidate();
   }
@@ -193,14 +230,17 @@ export class ResizeEditor {
   private draw(): boolean {
     const { pull } = this;
     if (!pull?.asked) return false;
-    const { asked, handle, value, conflict, finished } = pull;
+    const { asked, id, step, finished } = pull;
     pull.asked = 0;
-    const recipe = recipeOf(pull.draft);
+    const recipe = recipeOf(step.project);
     const sketch = sketchHouse(recipe);
     this.house.sketch(sketch, roomOf(recipe, finished, sketch));
-    const at = handle.at.map((place, axis) => place + (handle.axis[axis] as number) * (value - handle.value) * handle.rate) as unknown as SizeHandle['at'];
-    this.overlay.join(conflict ? null : jointAt(handle, value)?.line ?? null);
-    this.overlay.set(this.handles.map((entry) => (entry.id === handle.id ? gripOf(entry, at, sizeText(entry, value, conflict)) : gripOf(entry))), handle.id);
+    if (this.rings.length > 0 || id === MOVE) {
+      const { frame, rings } = sizeHandles(step.project, finished, pull.part);
+      this.overlay.frame(frame, rings);
+    }
+    this.overlay.join(step.line);
+    this.overlay.set(this.held(), id);
     // The frame goes out after this task; a message comes right behind it.
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = () => {
@@ -215,14 +255,14 @@ export class ResizeEditor {
   private release(): void {
     const { pull } = this;
     if (!pull) return;
-    if (pull.draft === pull.base) {
+    if (pull.step.project === pull.base) {
       this.cancel();
       return;
     }
     this.end();
     this.house.releaseSketch();
-    this.host.commit(pull.draft);
-    this.host.refused(pull.conflict);
+    this.host.commit(pull.step.project);
+    this.host.refused(pull.step.conflict);
   }
 
   private end(): void {
@@ -243,16 +283,25 @@ export class ResizeEditor {
     this.host.refused(conflict);
   }
 
-  /** How far along a grip's axis the point nearest to the finger's line of sight lies, metres. */
-  private along({ at, axis }: SizeHandle, { clientX, clientY }: PointerEvent): number {
+  /** One step over the ground, the way an arrow key points on screen. */
+  private step(key: string): void {
+    const { cross } = this;
+    const [across, ahead] = [{ ArrowLeft: -1, ArrowRight: 1 }[key] ?? 0, { ArrowDown: -1, ArrowUp: 1 }[key] ?? 0];
+    if (!cross || this.pull || (!across && !ahead)) return;
+    const { x, z } = new THREE.Vector3().setFromMatrixColumn(this.stage.camera.matrixWorld, 0);
+    // The axis of the ground that runs most nearly to the right of the picture.
+    const right = Math.abs(x) > Math.abs(z) ? [Math.sign(x), 0] as const : [0, Math.sign(z)] as const;
+    const way = [right[0] * across + right[1] * ahead, right[1] * across - right[0] * ahead] as const;
+    const base = this.host.project();
+    const { project, conflict } = groundStep(base, cross, [cross.value[0] + way[0] * 0.1, cross.value[1] + way[1] * 0.1], false);
+    if (project !== base) this.host.commit(project);
+    this.host.refused(conflict);
+  }
+
+  /** The line of sight through a place on the page. */
+  private sight({ clientX, clientY }: PointerEvent): THREE.Ray {
     const { left, top, width, height } = this.stage.renderer.domElement.getBoundingClientRect();
     this.caster.setFromCamera(new THREE.Vector2(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2), this.stage.camera);
-    const { origin, direction } = this.caster.ray;
-    const way = new THREE.Vector3(...axis);
-    const offset = new THREE.Vector3(...at).sub(origin);
-    const slant = way.dot(direction);
-    const spread = 1 - slant * slant;
-    // Looking straight down the axis, a finger says nothing about it.
-    return spread < 1e-4 ? this.pull?.from ?? 0 : (slant * offset.dot(direction) - offset.dot(way)) / spread;
+    return this.caster.ray;
   }
 }

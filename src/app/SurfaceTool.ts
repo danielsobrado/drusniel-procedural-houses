@@ -13,8 +13,10 @@ const TAP_MS = 450;
 
 export interface SurfaceHost {
   project(): Project;
-  /** `choose` keeps a surface lit, `paint` only flashes it, so that its colour can be judged. Null when there is nothing to point at. */
-  purpose(): 'choose' | 'paint' | null;
+  /** `choose` keeps a surface lit, `paint` only flashes it, so that its colour can be judged, `part` asks for the building it is of. Null when there is nothing to point at. */
+  purpose(): 'choose' | 'paint' | 'part' | null;
+  /** A surface was tapped to take hold of what it belongs to. */
+  part(surface: Surface): void;
   /** Another surface was chosen, or none, or the list is there. */
   changed(): void;
   /** Whether a newcomer should be told what can be tapped. */
@@ -55,7 +57,10 @@ export class SurfaceTool {
       if (event.timeStamp - start.at > TAP_MS || Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_REACH) return;
       const { clientX, clientY } = event;
       void this.ready().then(() => {
-        if (host.purpose() && this.built) this.choose(this.view.pick({ clientX, clientY }));
+        if (!host.purpose() || !this.built) return;
+        const found = this.view.pick({ clientX, clientY });
+        if (host.purpose() !== 'part') this.choose(found);
+        else for (const surface of this.surfaces) if (surface.id === found) host.part(surface);
       });
     });
     canvas.addEventListener('pointermove', (event) => {

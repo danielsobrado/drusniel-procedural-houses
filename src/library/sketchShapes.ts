@@ -141,22 +141,48 @@ function sketchPath(clay: Clay, { primitive, boundary }: Plan): void {
   }
 }
 
+/** Sketches of single volumes that are kept. A castle has some twenty; while one is pulled the others are the same. */
+const KEPT = 60;
+const kept = new Map<string, SketchParts>();
+
+function sketchVolume(volume: Volume): SketchParts {
+  const clay = new Clay();
+  const plan = planRegisteredShape(volume as never) as unknown as Plan;
+  if (volume.kind === 'traversal') {
+    sketchPath(clay, plan);
+    return clay.parts;
+  }
+  if (volume.posts) sketchPosts(clay, volume);
+  if (!volume.posts || volume.elevation > 0.05) sketchWalls(clay, plan, volume.kind === 'curved-wall' ? 'detail' : 'wall');
+  if (volume.kind !== 'curved-volume' || !volume.roof) return clay.parts;
+  const field = createShapeRoofHeightField(volume as never) as unknown as RoofField | null;
+  if (field) sketchPitched(clay, volume, field);
+  else sketchRound(clay, plan);
+  return clay.parts;
+}
+
+/** A sketch hangs on nothing but its volume, so the same volume has the same one. */
+function sketchOf(volume: Volume): SketchParts {
+  const key = JSON.stringify(volume);
+  const parts = kept.get(key) ?? sketchVolume(volume);
+  // The ones used last stay.
+  kept.delete(key);
+  kept.set(key, parts);
+  if (kept.size > KEPT) kept.delete(kept.keys().next().value as string);
+  return parts;
+}
+
 /** The masses of a house of several volumes. Null when one of them is of an old kind that has no plan. */
 export function sketchShapes(recipe: HouseRecipe): SketchParts | null {
-  const clay = new Clay();
-  for (const volume of volumesOf(recipe)) {
-    if (!shapeCapability(volume.kind)) return null;
-    const plan = planRegisteredShape(volume as never) as unknown as Plan;
-    if (volume.kind === 'traversal') {
-      sketchPath(clay, plan);
-      continue;
+  const volumes = volumesOf(recipe);
+  if (!volumes.every(({ kind }) => shapeCapability(kind))) return null;
+  const parts: SketchParts = new Map();
+  for (const volume of volumes) {
+    for (const [slot, positions] of sketchOf(volume)) {
+      const all = parts.get(slot) ?? [];
+      for (const position of positions) all.push(position);
+      parts.set(slot, all);
     }
-    if (volume.posts) sketchPosts(clay, volume);
-    if (!volume.posts || volume.elevation > 0.05) sketchWalls(clay, plan, volume.kind === 'curved-wall' ? 'detail' : 'wall');
-    if (volume.kind !== 'curved-volume' || !volume.roof) continue;
-    const field = createShapeRoofHeightField(volume as never) as unknown as RoofField | null;
-    if (field) sketchPitched(clay, volume, field);
-    else sketchRound(clay, plan);
   }
-  return clay.parts.size > 0 ? clay.parts : null;
+  return parts.size > 0 ? parts : null;
 }

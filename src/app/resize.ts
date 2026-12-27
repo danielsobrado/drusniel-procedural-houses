@@ -1,9 +1,10 @@
 import {
   editableParts, houseSizeLimits, JOINS, resizedHouse, sketchHouse, type HouseBounds, type HouseDimension, type HouseRecipe,
-  type EditablePart, type PartGrip, type PartStop
+  type EditablePart, type PartGrip, type PartMove, type PartRing, type PartStop
 } from '../library/index';
 import { isFreeForm, plainRecipe, recipeOf, type Project } from './Project';
 
+export type { PartRing } from '../library/index';
 export type SizeId = HouseDimension;
 type Triple = readonly [number, number, number];
 
@@ -37,6 +38,9 @@ export interface SizeHandles {
   readonly handles: readonly SizeHandle[];
   /** The edges of what the grips belong to. */
   readonly frame: readonly Edge[];
+  /** Rings that make a round part wider, and how it goes over the ground. */
+  readonly rings: readonly PartRing[];
+  readonly move: PartMove | null;
   /** Why there is nothing to pull. */
   readonly reason: string | null;
 }
@@ -47,7 +51,7 @@ export interface Finished {
   readonly bounds: HouseBounds;
 }
 
-const NONE = (reason: string): SizeHandles => ({ handles: [], frame: [], reason });
+const NONE = (reason: string): SizeHandles => ({ handles: [], frame: [], rings: [], move: null, reason });
 const AXES = { width: 0, height: 1, depth: 2, roofPitch: 1 } as const;
 const LABELS: Readonly<Record<SizeId, string>> = { width: 'Width', depth: 'Depth', height: 'Wall height', roofPitch: 'Roof pitch' };
 /** Below this a grip would run away from the finger. */
@@ -91,7 +95,7 @@ export function partsOf(project: Project): { readonly parts: readonly EditablePa
 
 function partHandles({ grips, outline }: EditablePart): SizeHandle[] {
   return grips.map((grip) => ({
-    id: grip.measure, label: grip.label, unit: 'm', value: grip.value, limits: grip.limits, step: 0.1, at: grip.at, axis: grip.axis, rate: 1, grip,
+    id: grip.measure, label: grip.label, unit: 'm', value: grip.value, limits: grip.limits, step: 0.1, at: grip.at, axis: grip.axis, rate: grip.rate ?? 1, grip,
     outline: grip.measure === 'ridge' ? outline.map(([x, , z]) => [x, grip.at[1], z] as const) : outline
   }));
 }
@@ -101,7 +105,7 @@ export function sizeHandles(project: Project, finished: Finished, part: string =
   if (part !== WHOLE || isFreeForm(project)) {
     const { parts, reason } = partsOf(project);
     const chosen = parts.find(({ id }) => id === part) ?? (isFreeForm(project) ? parts[0] : undefined);
-    if (chosen) return { handles: partHandles(chosen), frame: chosen.frame, reason: null };
+    if (chosen) return { handles: partHandles(chosen), frame: chosen.frame, rings: chosen.rings ?? [], move: chosen.move ?? null, reason: null };
     if (isFreeForm(project)) return NONE(`${reason ?? 'This design has no walls to pull.'} Its roofs can change under Shape.`);
   }
   const recipe = recipeOf(project);
@@ -133,7 +137,7 @@ export function sizeHandles(project: Project, finished: Finished, part: string =
       unit: id === 'roofPitch' ? '°' : !isHouse && id === 'depth' ? '×' : 'm'
     };
   });
-  return { handles, frame: boxFrame(room), reason: null };
+  return { handles, frame: boxFrame(room), rings: [], move: null, reason: null };
 }
 
 /** The value a grip stands at after it was pulled so many metres along its axis. With `joins` it is taken to what it nearly meets. */

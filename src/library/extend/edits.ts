@@ -26,8 +26,11 @@ export interface HouseExtension {
   readonly posts?: true;
 }
 
-/** How far the walls of a part are pulled out, and how much higher its ridge is. */
-export type HouseStretch = { readonly [Way in HouseSide | 'rise']?: number };
+/**
+ * How far the walls of a part are pulled out, and how much higher its ridge is. A round part is made `wide` across and its walls `tall`;
+ * `x` and `z` move any part over the ground, in the frame of the house.
+ */
+export type HouseStretch = { readonly [Way in HouseSide | 'rise' | 'wide' | 'tall' | 'x' | 'z']?: number };
 
 export interface HouseEdits {
   /** By the part of the house: the front wing of a cottage, or a volume of a free-form house. */
@@ -67,6 +70,7 @@ export const RULES: {
   readonly kinds: { readonly wing: ExtensionRules; readonly 'lean-to': ExtensionRules & { readonly wall: number; readonly open: number } };
   readonly porch: { readonly width: number; readonly depth: number };
   readonly stretch: { readonly least: number; readonly most: number; readonly ridge: Range };
+  readonly round: { readonly width: Range; readonly height: Range; readonly ridge: Range; readonly away: number };
   readonly wing: { readonly width: Range; readonly depth: Range; readonly ridge: Range };
 } = rules;
 

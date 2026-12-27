@@ -2,6 +2,7 @@ import { normalizeHouseRecipe, type HouseRecipe } from '../HouseRecipe';
 import { isEdited, normalizeHouseEdits, RULES, snap, type ExtensionKind, type HouseEdits, type HouseEditsInput, type HouseExtension, type HouseSide } from './edits';
 import { hostsOf, volumesOf, wallLength, type Host, type Volume } from './hosts';
 import { fitExtension, narrowest, plainExtension } from './rules';
+import { isRound, groundRefusal, regrounded, withoutBlind } from './groundEdits';
 import { extensionVolume, follow, refusal, stretchVolume, uncovered } from './shapeEdits';
 
 /** The front wing of the L-shaped cottage, the one wing of a village design that can be pulled. */
@@ -24,9 +25,13 @@ export function stretched(recipe: HouseRecipe, edits: HouseEdits): Stretched {
   let primitives = volumesOf(recipe);
   for (const [id, stretch] of Object.entries(edits.stretches)) {
     const volume = primitives.find((entry) => entry.id === id && entry.kind === 'curved-volume');
-    if (!volume || volume.footprint.family !== 'rounded' || refusal(volume, primitives, stretch)) continue;
-    primitives = primitives.map((entry) => (entry === volume ? stretchVolume(volume, stretch) : follow(entry, volume, stretch)));
+    if (!volume) continue;
+    if (volume.footprint.family === 'rounded' && !refusal(volume, primitives, stretch)) primitives = primitives.map((entry) => (entry === volume ? stretchVolume(volume, stretch) : follow(entry, volume, stretch)));
+    if (!isRound(volume) && !stretch.x && !stretch.z) continue;
+    const ground = regrounded(primitives, primitives.find((entry) => entry.id === id)!, stretch);
+    if (!groundRefusal(withoutBlind(ground, volumesOf(recipe)), id, volumesOf(recipe))) primitives = ground;
   }
+  if (Object.values(edits.stretches).some(({ x, z, wide }) => x || z || wide)) primitives = withoutBlind(primitives, volumesOf(recipe));
   const pulled = primitives === recipe.composition.primitives ? recipe : normalizeHouseRecipe({ ...recipe, composition: { ...recipe.composition, primitives } });
   return { recipe: pulled, hosts: hostsOf(pulled).hosts };
 }

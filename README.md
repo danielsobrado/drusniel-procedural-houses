@@ -44,6 +44,8 @@ npm run dev
 - **Paint** that surface alone or every one of its kind, and give it back what it had. Rest on a material and the house wears it before you decide.
 - **Shape** a house by pulling its walls, eaves or ridge. A clay model follows the finger, and everything you did not touch keeps its
   stones, timbers and paint.
+- **Take a tower by its rings:** pull a ring to make it wider, an arrow to raise its walls or its roof, and the cross to move it over the ground. Walls that end in it follow,
+  it joins the corners and walls of the house, and it never blocks a door. Buildings of a castle or a farm move the same way.
 - **Build on to it:** while you shape it, add a wing, a lean-to or a porch on posts to a house, a barn, a tower or a manor, and pull it longer, wider, higher or along its wall. Roofs join by
   themselves, the new rooms have doors and windows, and whatever is in the way is named. A pull that comes near the eaves, a corner or another part is taken there.
 - **Village:** the designs of ten peoples set out round a square, as many houses as you like. Townsfolk of that land walk its streets, its own

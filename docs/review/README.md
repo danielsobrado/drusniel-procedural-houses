@@ -6,7 +6,7 @@ verified and what is open. **That plan is not finished yet**: 06 waits for a pho
 
 `node tools/review-pictures.mjs docs/review/<date>` takes the `look`, `walls` and `village` pictures again from the same places, so two
 versions can be laid side by side. The `.json` beside each one gives the recipe, seed, camera, light, commit, triangles and draw calls.
-The `use` and `phone` pictures are taken on the way by `tools/check-editor.mjs`, `tools/check-paths.mjs` and `tools/check-surfaces.mjs`, which work the Lab with a real pointer.
+The `use` and `phone` pictures are taken on the way by `tools/check-editor.mjs`, `tools/check-towers.mjs`, `tools/check-paths.mjs` and `tools/check-surfaces.mjs`, which work the Lab with a real pointer.
 
 ## 2026-12-27, second version · the editor as an old rulebook
 
@@ -23,12 +23,15 @@ All pictures are from headless Chrome on one desktop computer; the `phone` ones 
 | [locks](2026-12-27-editor/use-lock.jpg) | What a lock keeps shows before anything is varied |
 | [arrows](2026-12-27-editor/use-shape.jpg), [phone](2026-12-27-editor/phone-shape.jpg) | What is held is framed, and pulled by its arrows |
 | [joined](2026-12-27-editor/use-joined.jpg) | A roof is taken to where it meets the house, with a line there |
+| [rings](2026-12-27-editor/use-tower-rings.jpg), [wider](2026-12-27-editor/use-tower-wider.jpg), [phone](2026-12-27-editor/phone-tower.jpg) | A tower is taken by its rings: at the foot, the eaves and the roof |
+| [moved](2026-12-27-editor/use-tower-moved.jpg), [castle](2026-12-27-editor/use-castle-moved.jpg) | A tower goes over the ground by its cross, and castle walls follow theirs |
 | [tried on](2026-12-27-editor/use-tried-on.jpg) | The house wears a material before anybody decides |
 | [compare](2026-12-27-editor/use-compare.jpg), [phone](2026-12-27-editor/phone-compare.jpg) | In what two versions differ, and what one can take from the other |
 | [village export](2026-12-27-editor/use-village-export.jpg), [no room left](2026-12-27-editor/use-storage-full.jpg) | What is said when something cannot be done |
 
 Weak points to be seen in them:
 
+- The rings and the cross of a tower are drawn over whatever stands before it, so far ones can look near.
 - While a house is pulled it is a plain clay model, with no trace of its materials.
 - The dashed frame of a whole house is a box round everything, stair and chimney included.
 - Where Palatino is missing, as on most Android phones, titles fall back to the serif of the system.

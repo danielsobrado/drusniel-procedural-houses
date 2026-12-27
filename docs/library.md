@@ -136,11 +136,14 @@ const house = editHouse(recipe, edits);
   after a pull, how far it came and what stopped it. Without parts it gives the reason.
 - Each grip has `stops`: values at which the part meets the eaves, a window, the ridge, a corner or another part, with a label and the line where
   they meet. `pull` takes such a value as it is; any other is rounded to 0.1 m. `JOINS` is how near a pull should come before it is taken there.
+- Round and many-sided towers have `rings` in place of a frame, and grips for `width` (its `rate` says how far the wall goes for a metre of it), `height` and
+  `ridge`. Where a design has several buildings, `move.pull([x, z], joins)` puts one elsewhere, in metres from where it was designed. Straight walls and
+  paths that end in it go along, windows that come to look into another building are left out, and a door is never blocked. Limits are under `round`.
 - `turnExtension` moves one to the next wall with room, `raiseExtension` gives a wing another storey, `removeExtension` takes it away and
   the wall behind it comes back.
 - Houses, barns, towers and manors take extensions, and so do free-form buildings with round, leaning, jettied or raised walls. An
   extension against a round wall reaches into it; one beside a plinth or stilts stands at the height of the floor. What has no room
-  inside, or is too low, takes none and says so. Walls that cannot be pulled are listed without grips.
+  inside, or is too low, takes none and says so. Walls that cannot be pulled, such as leaning or broken ones, are listed without grips.
 - An extension with `posts: true` stands on posts, and a lean-to on posts is an open porch.
 - Sizes and distances are in [`config/extensions.yaml`](../config/extensions.yaml).
 

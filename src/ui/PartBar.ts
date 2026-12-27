@@ -21,7 +21,6 @@ export interface PartBarHost {
   close(): void;
 }
 
-const HINT = 'Drag an arrow';
 const NO_GRIPS = 'These walls stay as they are. Build on to them.';
 
 /** Parts of the house and what can be built on it, below the stage while it is pulled. */
@@ -31,7 +30,7 @@ export class PartBar {
   private readonly rows = document.createElement('div');
   private joins = true;
   private shown = '';
-  private hint = HINT;
+  private hint = '';
   private refusal: string | null = null;
 
   public constructor(parent: HTMLElement, host: PartBarHost) {
@@ -78,8 +77,8 @@ export class PartBar {
     this.bar.classList.toggle('is-refused', message !== null);
   }
 
-  public render(parts: readonly PartChoice[], selected: string | null, grips: boolean): void {
-    this.hint = grips ? HINT : NO_GRIPS;
+  public render(parts: readonly PartChoice[], selected: string | null, hint: string | null): void {
+    this.hint = hint ?? NO_GRIPS;
     this.say(this.refusal);
     const { kind, posts = false } = parts.find(({ id }) => id === selected) ?? {};
     const chip = (act: PartAction, label: string, more = ''): string => `<button class="chip" type="button" data-act="${act}"${more}>${label}</button>`;
