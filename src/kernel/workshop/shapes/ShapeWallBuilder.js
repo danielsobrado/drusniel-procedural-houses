@@ -29,7 +29,7 @@ export function buildShapeWalls(plan, meshes, recipe) {
   const distances = [...new Set(boundaries)].sort((a, b) => a - b);
   const core = shapeWallCoreMesh(plan, meshes, recipe);
   const sections = [0, ...shapeProfileBreaks(p), p.height];
-  const coreTone = core !== meshes.walls ? SHAPE_MASONRY_CORE_TONE
+  const coreTone = p.surface === 'planks' ? [0.62, 0.62, 0.62] : core !== meshes.walls ? SHAPE_MASONRY_CORE_TONE
     : p.surface === 'masonry' && isAshlarStonework(p) ? ashlarJointTone(recipe, plan) : [1, 1, 1];
   const stoneTone = shapeStoneTint(recipe, plan).map((c) => c * 0.88);
   const ruined = hasShapeRuin(p);

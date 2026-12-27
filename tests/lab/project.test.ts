@@ -33,8 +33,8 @@ test('every people finds its houses, its centre and its props', () => {
 
 test('snow comes with the cold land and leaves with it, unless it was set by hand', () => {
   const cold = withPreset(startProject(), 'frostgard-inn-tavern');
-  expect(cold.scene.snow).toBe(LAB.peoples.frostgard.snow);
+  expect(cold.scene.snow).toBe(LAB.peoples.frostgard.climate?.snow);
   expect(withPreset(cold, 'zuraldi-inn-tavern').scene.snow).toBe(0);
   expect(withPreset({ ...cold, scene: { ...cold.scene, snow: 0.2 } }, 'zuraldi-inn-tavern').scene.snow).toBe(0.2);
-  expect(withPeople(startProject(), 'frostgard').scene).toMatchObject({ ground: 'dirt', snow: LAB.peoples.frostgard.snow });
+  expect(withPeople(startProject(), 'frostgard').scene).toMatchObject({ ground: 'dirt', ...LAB.peoples.frostgard.climate });
 });

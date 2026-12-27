@@ -62,7 +62,7 @@ export function buildShapeRoof(plan, sourceMeshes, recipe) {
     }
   }
   // Close the wall up to the roof surface; split around any gable-triangle openings above wall height.
-  const core = p.surface === 'planks' && meshes.boards ? meshes.boards : shapeWallCoreMesh(plan, meshes, recipe);
+  const core = shapeWallCoreMesh(plan, meshes, recipe);
   const coreTone = p.surface === 'planks' ? [0.72, 0.72, 0.72] : core !== meshes.walls ? SHAPE_MASONRY_CORE_TONE
     : p.surface === 'masonry' && isAshlarStonework(p) ? ashlarJointTone(recipe, plan) : [1, 1, 1];
   const gableOpenings = (plan.openings ?? p.openings ?? []).filter((o) => o.bottom + o.height > p.height + tolerance.length);

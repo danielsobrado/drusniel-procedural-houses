@@ -16,6 +16,11 @@ The Lab's interface comes from the [Procedural Stone Lab](https://github.com/dan
 and the kernel from the [Drusniel world builder](https://github.com/danielsobrado/drusniel-world-builder), by the
 same author.
 
+The Lab's villages also contain the author's [NPCs](https://github.com/danielsobrado/drusniel-npcs),
+[stones](https://github.com/danielsobrado/drusniel-procedural-stones), [valleys](https://github.com/danielsobrado/drusniel-procedural-valleys) and
+[textures](https://github.com/danielsobrado/drusniel-procedural-textures) (Apache-2.0, the others MIT).
+They are parts of the Lab only, not of the library.
+
 ## Textures
 
 All are CC0 1.0 Universal, so no credit is required. They were made smaller, converted to WebP, and some

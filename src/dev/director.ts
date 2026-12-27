@@ -51,6 +51,8 @@ export interface ShotReport {
   readonly record: ShotRecord;
   readonly triangles: number;
   readonly drawCalls: number;
+  /** Milliseconds until each part of a town stood. */
+  readonly town?: Readonly<Record<string, number>>;
   /** Rooms of the house that was entered, with what they have. */
   readonly rooms?: readonly { readonly floor: number; readonly area: number; readonly windows: number; readonly doors: number; readonly use: string; readonly pieces: string }[];
 }
@@ -158,6 +160,7 @@ export async function direct(app: App, shot: Shot): Promise<ShotReport> {
   setPanels(shot.panels === true);
   await until(() => app.tools.walk !== null || app.settled, 'the Lab');
   const project = projectOf(shot);
+  app.tools.stage.still = true;
   app.show(project.mode);
   app.tools.store.update(project);
   await pause(300);
@@ -182,7 +185,7 @@ export async function direct(app: App, shot: Shot): Promise<ShotReport> {
   await pause(rooms ? 2500 : 200);
   if (!rooms) await until(() => app.settled, 'the picture');
   const { triangles, drawCalls } = stage.renderer.info.render;
-  return { triangles, drawCalls, record: await recordOf(app, project), ...(rooms ? { rooms } : {}) };
+  return { triangles, drawCalls, ...(project.mode === 'village' ? { town: app.tools.village.filledIn } : {}), record: await recordOf(app, project), ...(rooms ? { rooms } : {}) };
 }
 
 export interface Timing {

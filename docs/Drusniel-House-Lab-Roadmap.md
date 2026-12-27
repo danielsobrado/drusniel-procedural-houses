@@ -214,7 +214,24 @@ of every people. What came of it holds for all of them unless Frostgard is named
 | Stone or painted roofs | `roof.cover: boards`, and `roof.heads: crossed` for carved gable boards (`ShapeRoofHeads.js`); Frostgard uses both |
 | Snow in the colour of the roof | Real snow that wind has swept into patches; a land's `snow` in `config/lab.yaml` comes with its houses, unless set by hand |
 
-**Next change:** city scenes that use the other Drusniel libraries: people, trees, rocks, snowfall and firelight. Then package 04.
+**Villages are lived in.** They take what the other Drusniel libraries make, through the row that each people has under `towns` in `config/lab.yaml`:
+
+| From | What | Where |
+|---|---|---|
+| NPCs | Townsfolk of that land who walk the streets and stand talking, and a few animals; people and animals are one draw a look | `town/Folk.ts` |
+| Valleys | Trees and low plants round the village, with snow on them when it snows | `town/Greenery.ts` |
+| Stones | Rocks at its edge, with moss, wet and snow from the texture library's layers | `town/Rocks.ts` |
+| Textures | Earth and paving, baked on the graphics card | `town/Surfaces.ts` |
+| Here | Snowfall, pools of firelight after dark, poles on Frostgard's roofs (`roof.poles: laid`) | `Snowfall.ts`, `FireGlow.ts`, `ShapeRoofPoles.js` |
+
+The libraries live in `town/` with their own `package.json`, load with the first village (267 kB compressed, beside 646 kB for the Lab) and never reach those who install the house library. Their
+shader jobs go through `LabStage.alone`, because three.js can do only one at a time. `node tools/measure-town.mjs cost` compares a village with and
+without them: at 1600×900 Frostgard took 36 to 37 ms a frame with 24 people and 32 to 38 ms empty, on a headless browser and 127 draw calls instead
+of 87, so the difference is within the noise. `visits` goes back and forth between two villages and looks for what is left behind.
+
+Still open: icicles and braziers, chimney smoke, uneven ground, Umbra'kor's cavern, and a look at each people's streets with its own references.
+
+**Next change:** package 04.
 
 ## 3. Establish an honest baseline · 01
 

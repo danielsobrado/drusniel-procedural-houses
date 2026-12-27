@@ -9,6 +9,7 @@ import { Grass } from './Grass';
 import { Ground } from './Ground';
 import { createScaleFigure } from './ScaleFigure';
 import { Sky } from './Sky';
+import { Snowfall } from './Snowfall';
 import type { StageStats, ViewInsets } from './view';
 
 interface GPUDeviceLike {
@@ -22,6 +23,8 @@ const EARTH = new THREE.Color(0.19, 0.13, 0.075);
 const SETTLE_FRAMES = 24;
 /** Frames that draw the shadows again after a change: one more than needed, for what arrives a frame late. */
 const SHADOW_FRAMES = 2;
+/** Eyes that are open wider than this look into a room. */
+const INDOORS = 1.05;
 const STATS_EVERY_MS = 500;
 const TURN_SPEED = 0.9;
 const COARSE = window.matchMedia('(pointer: coarse)').matches;
@@ -38,6 +41,9 @@ export class LabStage {
   public readonly ground: Ground;
   public readonly grass = new Grass();
   public readonly figure = createScaleFigure();
+  public readonly snowfall = new Snowfall();
+  /** Nothing moves by itself: for pictures, and for those who asked their system for less motion. */
+  public still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   public readonly tasks = new Set<FrameTask>();
   /** Called before each frame is drawn. */
   public readonly beforeDrawing = new Set<(camera: THREE.PerspectiveCamera) => void>();
@@ -48,6 +54,8 @@ export class LabStage {
   private readonly governor = new FrameGovernor({ slowMs: 27, smoothMs: 15, pauseMs: 220, samples: 24, step: 0.84, smallest: 0.5, retryMs: 6000 });
   private readonly pixelRatio = Math.min(window.devicePixelRatio, COARSE ? 1.75 : 2);
   private insets: ViewInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+  private turn: Promise<unknown> = Promise.resolve();
+  private waiting = 0;
   private drawn = 0;
   private shadowFrames = SETTLE_FRAMES;
   private scale = 0;
@@ -80,7 +88,8 @@ export class LabStage {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.035;
     this.sun.shadow.camera.layers.enable(HOUSE_SHADOW_LAYER);
-    this.scene.add(this.sun, this.sun.target, this.ground.mesh, this.grass.object, this.figure);
+    this.scene.add(this.sun, this.sun.target, this.ground.mesh, this.grass.object, this.figure, this.snowfall.object);
+    this.tasks.add((seconds) => this.snowfall.update(this.still ? 0 : seconds) && !this.still);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
@@ -141,8 +150,13 @@ export class LabStage {
     this.grass.setLook(LAB.grounds[look.ground].blades ? look.blades : 0, look.snow);
     HOUSE_WEATHER.set({ ...houseLook(look.look), dusk: look.dusk, snow: look.snow, wet: look.wet, moss: look.moss, grime: look.grime, wear: look.wear, soil: look.ground === 'cobble' ? 0.45 : 1 });
     HOUSE_WEATHER.soilColor.value.set(LAB.grounds[look.ground].color).lerp(EARTH, 0.72);
+    this.snowfall.set(this.adapted > INDOORS ? 0 : look.flakes);
     this.figure.visible = look.figure;
     this.aimShadow();
+  }
+
+  public get weather(): { readonly snow: number; readonly wet: number; readonly dusk: number } {
+    return { snow: this.shownLook?.snow ?? 0, wet: this.shownLook?.wet ?? 0, dusk: this.shownLook?.dusk ?? 0 };
   }
 
   /** Where the sun stands, for what it does indoors. */
@@ -161,6 +175,8 @@ export class LabStage {
   /** Eyes open wider in the dark: 1 is outdoors. */
   public adapt(share: number): void {
     this.adapted = share;
+    // It does not snow under a roof.
+    this.snowfall.set(share > INDOORS ? 0 : this.shownLook?.flakes ?? 0);
     this.renderer.toneMappingExposure = this.exposure * share;
     this.look();
   }
@@ -207,6 +223,30 @@ export class LabStage {
     this.sun.shadow.needsUpdate = shadows;
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /**
+   * Work that compiles shaders ahead or draws elsewhere with this renderer. One at a time, and no frame between:
+   * three.js keeps what it draws to in one place, and the picture on screen stays as it is meanwhile.
+   */
+  public alone<Result>(work: () => Promise<Result>): Promise<Result> {
+    this.waiting += 1;
+    return this.inTurn(work).finally(() => {
+      this.waiting -= 1;
+      this.last = 0;
+      this.invalidate();
+    });
+  }
+
+  /** Makes the shaders of an object before it is shown. Frames go on meanwhile. */
+  public prepare(object: THREE.Object3D): Promise<void> {
+    return this.inTurn(async () => { await this.renderer.compileAsync(object, this.camera, this.scene); });
+  }
+
+  private inTurn<Result>(work: () => Promise<Result>): Promise<Result> {
+    const result = this.turn.then(work);
+    this.turn = result.catch(() => undefined);
+    return result;
   }
 
   /** Resolves when the graphics card has done everything it was told to. Without WebGPU there is no telling, and it resolves at once. */
@@ -287,6 +327,7 @@ export class LabStage {
   }
 
   private frame(time: number): void {
+    if (this.waiting > 0) return;
     const elapsed = this.last === 0 ? 16 : time - this.last;
     this.last = time;
     let moving = this.controls.autoRotate;
@@ -326,7 +367,7 @@ export class LabStage {
   }
 
   public get settled(): boolean {
-    return this.wanted <= 0;
+    return this.wanted <= 0 && this.waiting === 0;
   }
 
   /** What a picture depends on besides the scene, to write down beside it. */

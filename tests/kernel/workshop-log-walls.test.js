@@ -39,6 +39,18 @@ test('a boarded roof keeps to its own mesh, and carved heads cross above the rid
   assert.ok(Math.max(...vertices(roof.inserts).map((v) => v[1])) > ridge + 0.4);
 });
 
+test('poles lie along both slopes, on the boards and not in them, and face outwards', () => {
+  const change = (poles) => planOf(hut({ roof: { family: 'gable', rise: 3, overhang: 0.6, sweep: 0, sag: 0, cover: 'boards', poles } }));
+  const plan = change('laid'), surface = createShapeRoofSurface(plan);
+  const bare = build(change('none'), buildShapeRoof).shakes, laid = build(plan, buildShapeRoof).shakes;
+  const known = new Set(vertices(bare).map(String)), added = vertices(laid).filter((v) => !known.has(String(v)));
+  assert.ok(added.length > 200);
+  for (const side of [-1, 1]) assert.ok(added.some((v) => v[2] * side > 1));
+  for (const [x, y, z] of added) assert.ok(y > surface.heightAt(x, z) - 0.01, `A pole at ${y} sinks into the roof.`);
+  const top = added.reduce((best, v) => (v[1] > best[1] ? v : best)), index = vertices(laid).findIndex((v) => String(v) === String(top));
+  assert.ok(laid.normals[index * 3 + 1] > 0);
+});
+
 test('boards on end climb the gable of a boarded house too', () => {
   const plan = planOf(hut({ boarding: undefined })), roof = createShapeRoofSurface(plan), boards = vertices(build(plan, buildShapeWalls).boards);
   assert.ok(Math.max(...boards.map((v) => v[1])) > 5);

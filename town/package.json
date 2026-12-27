@@ -1,0 +1,13 @@
+{
+  "name": "drusniel-house-lab-town",
+  "private": true,
+  "description": "The other Drusniel libraries, for the Lab's villages only. Whoever installs the house library does not get them.",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@drusniel/procedural-npc": "github:danielsobrado/drusniel-npcs#9ba4e35",
+    "@drusniel/procedural-stone": "github:danielsobrado/drusniel-procedural-stones#f416de7",
+    "@drusniel/procedural-valleys": "github:danielsobrado/drusniel-procedural-valleys#313f5e5",
+    "procedural-texture-lab": "github:danielsobrado/drusniel-procedural-textures#403135e"
+  }
+}

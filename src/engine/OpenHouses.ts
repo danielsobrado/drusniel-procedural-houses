@@ -121,7 +121,7 @@ export class OpenHouses {
       }
       design = { object: createHouseObject(house.recipe, [mesh]), walk: createHouseWalkMap(mesh), users: 0 };
       // Pipelines first, so that no step waits for them.
-      await this.stage.renderer.compileAsync(design.object.object, this.stage.camera, this.stage.scene);
+      await this.stage.prepare(design.object.object);
       if (signal.aborted) {
         design.object.dispose();
         return;

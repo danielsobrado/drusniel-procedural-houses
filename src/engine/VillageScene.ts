@@ -2,19 +2,24 @@ import * as THREE from 'three/webgpu';
 import type { VillageLook } from '../app/Project';
 import { matchPresets } from '../app/peoples';
 import { distanceToLine, planVillage, seededRandom, type Footprint, type Placement, type VillagePlan } from '../app/villageLayout';
-import { LAB } from '../config/labConfig';
+import { LAB, type GroundId } from '../config/labConfig';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
 import { createFootprint, type Footprint as Foot, type HouseLevel, type HouseMesh } from '../library/index';
 import { createHouseRecipe } from '../library/presets';
 import { createGroundContact, createHouseCrowd, createHouseObject, type GroundContact, type HouseCrowd, type HouseBuilder, type HouseObject } from '../library/three/index';
 import { distanceToFeet, placesAtFeet, wearFeet } from './feet';
 import type { LabStage } from './LabStage';
+import { FireGlow } from './FireGlow';
 import type { Visitable } from './OpenHouses';
+import type { TownCompany } from './TownCompany';
 
 const LEVELS: readonly HouseLevel[] = ['near', 'middle', 'far'];
 /** More designs look livelier and take longer. */
 const MOST_DESIGNS = 7;
 const MOST_PROPS = 4;
+/** Designs that carry a flame, and how far below their top it burns. */
+const BURNS = /torch|lantern/u;
+const FLAME = 0.3;
 
 interface Design {
   readonly name: string;
@@ -30,17 +35,28 @@ interface Design {
 export class VillageScene {
   public readonly group = new THREE.Group();
 
+  private land: GroundId = 'grass';
   private readonly designs = new Map<string, Design>();
   private readonly placed: { readonly design: Design; readonly placement: Placement; readonly object: { visible: boolean } }[] = [];
   private crowds: HouseCrowd[] = [];
   private plan: VillagePlan | null = null;
   private building: AbortController | null = null;
+  private readonly fires = new FireGlow();
+  private town: TownCompany | null = null;
+  private filling: AbortController | null = null;
 
   public constructor(private readonly stage: LabStage, private readonly builder: HouseBuilder) {
     stage.scene.add(this.group);
+    this.group.add(this.fires.object);
     this.group.visible = false;
     stage.beforeDrawing.add((camera) => {
       if (this.group.visible) for (const crowd of this.crowds) crowd.update(camera);
+    });
+    stage.tasks.add((seconds) => {
+      if (!this.group.visible || !this.town) return false;
+      this.fires.update(stage.still ? 0 : seconds, stage.camera);
+      this.town.update(stage.still ? 0 : seconds, stage.camera);
+      return !stage.still;
     });
   }
 
@@ -54,6 +70,7 @@ export class VillageScene {
 
   public setVisible(visible: boolean): void {
     this.group.visible = visible;
+    this.pave(visible);
   }
 
   public cancel(): void {
@@ -143,6 +160,52 @@ export class VillageScene {
     stage.invalidate();
   }
 
+  /** Brings the people, trees, rocks and ground of the land. Their code is loaded with the first village. */
+  public async fill(look: VillageLook): Promise<void> {
+    const { plan, stage } = this;
+    if (!plan) return;
+    this.filling?.abort();
+    const filling = new AbortController();
+    this.filling = filling;
+    if (!this.town) {
+      const { createTown } = await import('../../town/index');
+      if (!this.town) {
+        this.town = createTown(stage.renderer, (work) => stage.alone(work));
+        this.group.add(this.town.object);
+      }
+      if (filling.signal.aborted) return;
+    }
+    this.setWeather();
+    const away = distanceToFeet(this.placed.map(({ design, placement: { x, z, yaw } }) => ({ footprint: design.foot, x, z, yaw })));
+    try {
+      if (!(await this.town.settle({ look: LAB.towns[look.people], plan, seed: look.seed, folk: look.folk, greenery: look.greenery, away }, filling.signal))) return;
+    } catch (error) {
+      if (filling.signal.aborted) return;
+      throw error;
+    }
+    this.land = LAB.towns[look.people].land;
+    this.pave(this.group.visible);
+    stage.invalidate();
+  }
+
+  /** How long the last town took, by part. */
+  public get filledIn(): Readonly<Record<string, number>> {
+    return this.town?.took ?? {};
+  }
+
+  /** The sun moved, or the weather changed. */
+  public setWeather(): void {
+    const { snow, wet } = this.stage.weather;
+    this.fires.setDusk(this.stage.weather.dusk);
+    this.town?.setWeather({ snow, wet, sun: this.stage.sunlight.from });
+  }
+
+  /** Lays the town's own earth and paving, and takes them up when something else is on stage. */
+  private pave(shown: boolean): void {
+    const ground = this.town?.ground;
+    this.stage.ground.setTown(shown && ground && this.plan ? { ...ground, land: this.land, reach: this.plan.radius } : null);
+  }
+
   /** The heart of the village, for the camera. */
   public box(): THREE.Box3 {
     const reach = (this.plan?.radius ?? 20) * 0.52;
@@ -190,6 +253,7 @@ export class VillageScene {
     for (const placement of this.plan.houses) this.place(houses[placement.design] as Design, placement);
     for (const placement of this.plan.props) this.place(props[placement.design] as Design, placement);
     for (const design of this.designs.values()) this.raise(design);
+    this.fires.set(this.placed.filter(({ design }) => BURNS.test(design.name)).map(({ design: { height }, placement: { x, z } }) => ({ x, y: height - FLAME, z })));
   }
 
   private place(design: Design, placement: Placement): void {

@@ -58,6 +58,8 @@ export function shapeStoneTone(recipe, plan, domain, key) {
 
 /** Masonry reads as stone at every detail level, so its uncoursed core is the stone slot. */
 export function shapeWallCoreMesh(plan, meshes, recipe) {
+  // Behind boards there is more wood: it shows at the end of a fence and inside an open stall.
+  if (plan.primitive.surface === 'planks' && meshes.boards) return meshes.boards;
   return plan.primitive.surface === 'masonry' && recipe.detail < 2 ? meshes.trim : meshes.walls;
 }
 

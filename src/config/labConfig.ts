@@ -29,14 +29,35 @@ export interface GroundLook {
   readonly blades: boolean;
 }
 
+export interface Climate {
+  /** Snow that lies, and that falls, 0 to 1. */
+  readonly snow?: number;
+  readonly flakes?: number;
+  readonly time?: TimeId;
+}
+
+/** What the other Drusniel libraries add to a village. The names are theirs. */
+export interface TownLook {
+  readonly culture: Exclude<PeopleId, 'village'>;
+  readonly trees: readonly string[];
+  readonly plants: readonly string[];
+  /** How thick the woods are: 1 unless told. */
+  readonly woods?: number;
+  readonly earth: string;
+  readonly paving: string;
+  /** The ground beyond a paved village. */
+  readonly land: GroundId;
+  readonly rocks: { readonly shapes: readonly string[]; readonly surface: string; readonly moss: number };
+}
+
 export interface People {
   readonly label: string;
   readonly houses: readonly string[];
   readonly centre: readonly string[];
   readonly props: readonly string[];
   readonly ground: GroundId;
-  /** How much snow lies in their land, 0 to 1. None unless told. */
-  readonly snow?: number;
+  /** The weather of their land, where it is not like everywhere else. */
+  readonly climate?: Climate;
 }
 
 export interface HelpSection {
@@ -64,6 +85,7 @@ interface LabConfig {
   readonly times: Readonly<Record<TimeId, TimeOfDay>>;
   readonly grounds: Readonly<Record<GroundId, GroundLook>>;
   readonly peoples: Readonly<Record<PeopleId, People>>;
+  readonly towns: Readonly<Record<PeopleId, TownLook>>;
   readonly walls: { readonly look: WallLook; readonly examples: readonly WallExample[] };
   readonly walk: { readonly eye: number; readonly radius: number; readonly view: number; readonly speed: number; readonly run: number };
   readonly help: readonly HelpSection[];

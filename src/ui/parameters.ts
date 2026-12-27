@@ -217,7 +217,9 @@ const villageGroups = (): ControlGroup[] => [
     village('seed', 'Seed', { min: 0, max: 9999, step: 1 }, 'number'),
     village('houses', 'Houses', { min: 4, max: 40, step: 1 }),
     village('spacing', 'Spacing', { min: 0.6, max: 2, step: 0.05 }),
-    village('props', 'Street furniture', SHARE)
+    village('props', 'Street furniture', SHARE),
+    village('folk', 'People out', { min: 0, max: 80, step: 1 }),
+    village('greenery', 'Trees and rocks', SHARE)
   ] },
   wearGroup()
 ];
@@ -232,7 +234,7 @@ const stageGroups = (): ControlGroup[] => [
     }]
   },
   {
-    id: 'weather', tab: 'surface', label: 'Weather', controls: [look('snow', 'Snow', SHARE, { words: 'winter' }), look('wet', 'Rain wet', SHARE, { words: 'puddles' })]
+    id: 'weather', tab: 'surface', label: 'Weather', controls: [look('snow', 'Snow', SHARE, { words: 'winter' }), look('flakes', 'Snowfall', SHARE, { words: 'winter weather' }), look('wet', 'Rain wet', SHARE, { words: 'puddles' })]
   },
   {
     id: 'ground', tab: 'scene', label: 'Ground', controls: [

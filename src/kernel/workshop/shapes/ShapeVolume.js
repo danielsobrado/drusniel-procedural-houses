@@ -94,6 +94,7 @@ export function normalizeShapeVolume(source) {
       sag: shapeNumber(roof.sag, 'Ridge sag', 0.12, 0, 0.5),
       ...(shapeChoice(roof.cover, 'roof cover', 'tiles', ['tiles', 'boards']) === 'boards' && ['gable', 'hip', 'shed'].includes(roofFamily) ? { cover: 'boards' } : {}),
       ...(shapeChoice(roof.heads, 'gable heads', 'none', ['none', 'crossed']) === 'crossed' && roofFamily === 'gable' ? { heads: 'crossed' } : {}),
+      ...(shapeChoice(roof.poles, 'roof poles', 'none', ['none', 'laid']) === 'laid' && roofFamily === 'gable' && roof.cover === 'boards' ? { poles: 'laid' } : {}),
     }),
     surface: shapeChoice(source.surface, 'wall surface', 'plaster', [
       'plaster',

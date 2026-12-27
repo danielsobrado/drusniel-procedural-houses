@@ -1,13 +1,32 @@
 import * as THREE from 'three/webgpu';
-import { abs, float, max, mix, positionWorld, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, float, length, max, mix, positionWorld, smoothstep, texture, transformNormalToView, uniform, vec2, vec3 } from 'three/tsl';
 import { LAB, type GroundId } from '../config/labConfig';
 import { houseTextureUrl } from '../kernel/assets/assetUrl.js';
 import { houseNoiseTexture } from '../kernel/materials/houseNoise.js';
+import type { GroundSurface } from './TownCompany';
 
 const RADIUS = 420;
 /** Metres the wear map covers. */
 const WEAR_SPAN = 180;
 const WEAR_SIZE = 512;
+
+/** Metres after which the scanned cobbles repeat. */
+const COBBLES = 1 / 0.42;
+const EVERYWHERE = 1e6;
+
+function plain(red: number, green: number, blue: number): THREE.DataTexture {
+  const map = new THREE.DataTexture(new Uint8Array([red, green, blue, 255]), 1, 1);
+  map.needsUpdate = true;
+  return map;
+}
+
+/** Surfaces of a town, and how far its paving goes. */
+export interface TownGround {
+  readonly earth: GroundSurface;
+  readonly paving: GroundSurface;
+  readonly reach: number;
+  readonly land: GroundId;
+}
 
 /** Draws trodden earth where people walk: white is worn. Coordinates are metres. */
 export type WearPainter = (context: CanvasRenderingContext2D) => void;
@@ -24,6 +43,20 @@ export class Ground {
   private readonly canvas = document.createElement('canvas');
   private readonly wear: THREE.CanvasTexture;
   private readonly cobbles: THREE.Texture;
+  private readonly flat = plain(128, 128, 255);
+  /** Not the same picture as `flat`: two nodes that begin with one texture would share it for good. */
+  private readonly blank = plain(255, 255, 255);
+  private readonly earthMap: ReturnType<typeof texture>;
+  private readonly pavingMap: ReturnType<typeof texture>;
+  private readonly reliefMap: ReturnType<typeof texture>;
+  /** Repeats a metre of earth, paving and whichever of them is felt. */
+  private readonly earthScale = uniform(1);
+  private readonly pavingScale = uniform(1 / COBBLES);
+  private readonly reliefScale = uniform(1);
+  private readonly laid = uniform(0);
+  private readonly pavedTo = uniform(EVERYWHERE);
+  private town: TownGround | null = null;
+  private look: { id: GroundId; snow: number; wet: number } = { id: 'grass', snow: 0, wet: 0 };
   private readonly material = new THREE.MeshStandardNodeMaterial();
 
   public constructor(onLoaded: () => void) {
@@ -44,18 +77,27 @@ export class Ground {
     const inside = smoothstep(WEAR_SPAN / 2, WEAR_SPAN / 2 - 4, max(abs(at.x), abs(at.y)));
     const map = texture(this.wear, vec2(at.x, at.y.negate()).div(WEAR_SPAN).add(0.5)).r.mul(inside);
     const trodden = smoothstep(0.28, 0.62, map.add(middle.sub(0.5).mul(0.5)).add(fine.sub(0.5).mul(0.2)));
-    const earth = mix(vec3(0.19, 0.125, 0.07), vec3(0.3, 0.215, 0.135), middle.mul(0.6).add(fine.mul(0.4)));
+    this.earthMap = texture(this.blank, at.mul(this.earthScale));
+    this.pavingMap = texture(this.cobbles, at.mul(this.pavingScale));
+    this.reliefMap = texture(this.flat, at.mul(this.reliefScale));
+    const loam = mix(vec3(0.19, 0.125, 0.07), vec3(0.3, 0.215, 0.135), middle.mul(0.6).add(fine.mul(0.4)));
+    const earth = mix(loam, this.earthMap.rgb.mul(middle.mul(0.5).add(0.75)), this.laid);
     const open = mix(this.first, this.second, smoothstep(0.3, 0.75, broad.mul(0.5).add(middle.mul(0.5)))).mul(fine.mul(0.5).add(0.75));
-    const stones = texture(this.cobbles, at.mul(0.42)).rgb.mul(middle.mul(0.4).add(0.75));
-    const paved = mix(open, stones, this.cobbled);
-    const bare = mix(paved, mix(earth, stones.mul(vec3(1, 0.93, 0.84)), this.cobbled.mul(0.6)), trodden.mul(0.9));
-    const lying = smoothstep(float(1).sub(this.snow), float(1.25).sub(this.snow), middle.mul(0.45).add(0.4).sub(trodden.mul(0.22))).mul(smoothstep(0, 0.05, this.snow));
+    const paving = this.cobbled.mul(smoothstep(this.pavedTo.add(3), this.pavedTo, length(at).add(middle.sub(0.5).mul(16))));
+    const stones = this.pavingMap.rgb.mul(middle.mul(0.4).add(0.75));
+    const paved = mix(open, stones, paving);
+    const bare = mix(paved, mix(earth, stones.mul(vec3(1, 0.93, 0.84)), paving.mul(0.6)), trodden.mul(0.9));
+    const lying = smoothstep(float(1).sub(this.snow), float(1.25).sub(this.snow), middle.mul(0.45).add(0.4).add(fine.sub(0.5).mul(trodden.mul(0.42).add(0.08))).sub(trodden.mul(0.2))).mul(smoothstep(0, 0.05, this.snow));
     const damp = mix(bare, bare.mul(0.55), this.wet);
     this.material.colorNode = mix(damp, vec3(0.8, 0.84, 0.9).mul(fine.mul(0.08).add(0.95)), lying);
     // Water stands where feet have pressed the earth down, not on a meadow.
     const puddle = smoothstep(0.62, 0.7, middle.sub(0.4).add(trodden.mul(0.46))).mul(this.wet);
     this.material.roughnessNode = mix(mix(float(0.97), float(0.62), this.wet), float(0.09), puddle.mul(lying.oneMinus()));
     this.material.metalnessNode = float(0);
+    // Stones and ruts are felt where they show, and not under snow or water.
+    const bump = this.reliefMap.xyz.mul(2).sub(1);
+    const felt = this.laid.mul(max(paving, trodden)).mul(lying.mul(0.8).oneMinus()).mul(puddle.oneMinus());
+    this.material.normalNode = transformNormalToView(vec3(bump.x.mul(felt), bump.z, bump.y.mul(felt)).normalize()).normalize();
 
     const geometry = new THREE.CircleGeometry(RADIUS, 72).rotateX(-Math.PI / 2);
     this.mesh = new THREE.Mesh(geometry, this.material);
@@ -64,12 +106,30 @@ export class Ground {
   }
 
   public setLook(id: GroundId, snow: number, wet: number): void {
-    const { color, second } = LAB.grounds[id];
+    this.look = { id, snow, wet };
+    const paved = id === 'cobble';
+    const { town } = this;
+    const { color, second } = LAB.grounds[paved && town ? town.land : id];
     this.first.value.set(color);
     this.second.value.set(second);
-    this.cobbled.value = id === 'cobble' ? 1 : 0;
+    this.cobbled.value = paved ? 1 : 0;
+    const felt = paved ? town?.paving : town?.earth;
+    this.reliefMap.value = felt?.normal ?? this.flat;
+    this.reliefScale.value = 1 / (felt?.metres ?? 1);
     this.snow.value = snow;
     this.wet.value = wet;
+  }
+
+  /** Dresses the ground for a town, or for none. */
+  public setTown(town: TownGround | null): void {
+    this.town = town;
+    this.laid.value = town ? 1 : 0;
+    this.pavedTo.value = town?.reach ?? EVERYWHERE;
+    this.earthMap.value = town?.earth.color ?? this.blank;
+    this.earthScale.value = 1 / (town?.earth.metres ?? 1);
+    this.pavingMap.value = town?.paving.color ?? this.cobbles;
+    this.pavingScale.value = 1 / (town?.paving.metres ?? COBBLES);
+    this.setLook(this.look.id, this.look.snow, this.look.wet);
   }
 
   /** Wears the ground down afresh. */
@@ -91,5 +151,7 @@ export class Ground {
     this.material.dispose();
     this.wear.dispose();
     this.cobbles.dispose();
+    this.flat.dispose();
+    this.blank.dispose();
   }
 }

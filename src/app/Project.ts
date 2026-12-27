@@ -1,4 +1,4 @@
-import { LAB, type GroundId, type PeopleId, type TimeId } from '../config/labConfig';
+import { LAB, type Climate, type GroundId, type PeopleId, type TimeId } from '../config/labConfig';
 import {
   HOUSE_RESHAPE_LIMITS, normalizeHouseRecipe, reshapeHouse, withLastingEdits,
   type HouseLevel, type HouseRecipe, type HouseRecipeInput, type HouseReshape
@@ -23,6 +23,8 @@ export interface SceneLook {
   /** How dusty the air indoors is, where sunbeams fall in. */
   readonly rays: number;
   readonly snow: number;
+  /** Snow that falls. */
+  readonly flakes: number;
   readonly wet: number;
   readonly moss: number;
   readonly grime: number;
@@ -38,6 +40,9 @@ export interface VillageLook {
   readonly houses: number;
   readonly spacing: number;
   readonly props: number;
+  /** How many people are out, and 0 to 1 for the trees and rocks of the land. */
+  readonly folk: number;
+  readonly greenery: number;
   readonly seed: number;
 }
 
@@ -63,10 +68,10 @@ export function lookOf(time: TimeId): Pick<SceneLook, 'time' | 'sun' | 'turn' | 
 }
 
 const SCENE: SceneLook = {
-  look: 'designed', ...lookOf('morning'), rays: 0.5, snow: 0, wet: 0, moss: 1, grime: 1, wear: 1,
+  look: 'designed', ...lookOf('morning'), rays: 0.5, snow: 0, flakes: 0, wet: 0, moss: 1, grime: 1, wear: 1,
   ground: 'grass', blades: 0.7, figure: true, wireframe: false
 };
-const VILLAGE: VillageLook = { people: 'village', houses: 16, spacing: 1, props: 0.6, seed: 3 };
+const VILLAGE: VillageLook = { people: 'village', houses: 16, spacing: 1, props: 0.6, folk: 24, greenery: 0.6, seed: 3 };
 
 export function startProject(preset: string = LAB.app.startPreset): Project {
   return {
@@ -76,17 +81,26 @@ export function startProject(preset: string = LAB.app.startPreset): Project {
 }
 
 /** The snow of the land a design comes from: its name begins with its people's. */
-const snowOf = (preset: string): number => LAB.peoples[preset.split('-')[0] as PeopleId]?.snow ?? 0;
+const snowOf = (preset: string): Climate => ({ snow: LAB.peoples[preset.split('-')[0] as PeopleId]?.climate?.snow ?? SCENE.snow });
 
-/** Snow comes and goes with the land, unless somebody has set it themselves. */
-const travel = (scene: SceneLook, from: number, to: number): SceneLook => (scene.snow === from ? { ...scene, snow: to } : scene);
+/** Weather comes and goes with the land, unless somebody has set it themselves. */
+function travel(scene: SceneLook, from: Climate = {}, to: Climate = {}): SceneLook {
+  const { snow, flakes, time } = SCENE;
+  const [old, next] = [{ snow, flakes, time, ...from }, { snow, flakes, time, ...to }];
+  return {
+    ...scene,
+    ...(scene.snow === old.snow ? { snow: next.snow } : {}),
+    ...(scene.flakes === old.flakes ? { flakes: next.flakes } : {}),
+    ...(scene.time === old.time && old.time !== next.time ? lookOf(next.time) : {})
+  };
+}
 
 /** Another people's village, on their ground and in their weather. */
 export function withPeople(project: Project, people: PeopleId): Project {
-  const { ground, snow = 0 } = LAB.peoples[people];
+  const { ground, climate } = LAB.peoples[people];
   return {
     ...project, village: { ...project.village, people },
-    scene: { ...travel(project.scene, LAB.peoples[project.village.people].snow ?? 0, snow), ground }
+    scene: { ...travel(project.scene, LAB.peoples[project.village.people].climate, climate), ground }
   };
 }
 
@@ -170,14 +184,17 @@ export function normalizeProject(data: unknown): Project {
       power: clamp(scene.power, 0, 3),
       exposure: clamp(scene.exposure, 0.2, 3),
       fog: clamp(scene.fog, 0, 1),
-      rays: clamp(scene.rays, 0, 1)
+      rays: clamp(scene.rays, 0, 1),
+      flakes: clamp(scene.flakes, 0, 1)
     },
     village: {
       ...village,
       people: village.people in LAB.peoples ? village.people : VILLAGE.people,
       houses: Math.round(clamp(village.houses, 4, 40)),
       spacing: clamp(village.spacing, 0.6, 2),
-      props: clamp(village.props, 0, 1)
+      props: clamp(village.props, 0, 1),
+      folk: Math.round(clamp(village.folk, 0, 80)),
+      greenery: clamp(village.greenery, 0, 1)
     },
     walls: normalizeWalls(data.walls)
   };

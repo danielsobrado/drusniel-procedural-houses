@@ -2,6 +2,7 @@ import { placeShapePoint } from './ShapePaths.js';
 import { shapeRandom } from './ShapeMesh.js';
 import { buildShapeRoofCap } from './ShapeRoofCap.js';
 import { buildShapeRoofHeads } from './ShapeRoofHeads.js';
+import { buildShapeRoofPoles } from './ShapeRoofPoles.js';
 import { buildShapeRoofChimney } from './ShapeChimneyBuilder.js';
 import { shapeStoneTint } from './ShapeMasonryCourses.js';
 
@@ -89,6 +90,7 @@ export function buildShapeRoofCraft(plan, meshes, recipe, surface, hidden) {
     }, hidden);
   }
   buildVergeTrim(plan, meshes, recipe, surface, hidden);
+  if (recipe.detail >= 2 && meshes.shakes) buildShapeRoofPoles(plan, meshes.shakes, recipe, surface, hidden);
   if (recipe.detail >= 2 && meshes.inserts) buildShapeRoofHeads(plan, meshes.inserts, recipe, surface, hidden);
   if (['cone', 'bell', 'spire'].includes(p.roof.family) && meshes.metal) {
     const top = surface.point(0, 0);

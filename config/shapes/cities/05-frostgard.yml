@@ -26,7 +26,7 @@ style:
   corner: 0
   storey: 2.7
   thickness: 0.34
-  roof: { family: gable, pitch: 0.72, overhang: 0.75, sweep: 0.25, sag: 0.06, cover: boards, heads: crossed }
+  roof: { family: gable, pitch: 0.72, overhang: 0.75, sweep: 0.25, sag: 0.06, cover: boards, heads: crossed, poles: laid }
   door: square
   window: square
   shutters: true
@@ -79,7 +79,7 @@ presets:
         label: Great longhall
         footprint: { family: rounded, width: 22, depth: 8.4, cornerRadius: 0 }
         height: 3.4
-        roof: { family: gable, rise: 5.4, overhang: 0.9, sweep: 0.3, sag: 0.16, cover: boards, heads: crossed }
+        roof: { family: gable, rise: 5.4, overhang: 0.9, sweep: 0.3, sag: 0.16, cover: boards, heads: crossed, poles: laid }
         openings:
           - { id: great-door, role: door, profile: square, side: right, along: 0, bottom: 0, width: 2, height: 2.6 }
           - { id: side-door, role: door, profile: square, side: front, along: [-6, 6], bottom: 0, width: 1.2, height: 2.2 }
@@ -109,7 +109,7 @@ presets:
         chimney: false
         footprint: { family: rounded, width: 7, depth: 14, cornerRadius: 0 }
         height: 3.2
-        roof: { family: gable, axis: depth, rise: 4, overhang: 0.7, sweep: 0.3, sag: 0.08, cover: boards, heads: crossed }
+        roof: { family: gable, axis: depth, rise: 4, overhang: 0.7, sweep: 0.3, sag: 0.08, cover: boards, heads: crossed, poles: laid }
         openings:
           - { id: boat-doors, role: arch, profile: square, side: front, along: 0, bottom: 0, width: 5, height: 3 }
           - { id: loft-door, role: door, profile: square, side: back, along: 0, bottom: 1.4, width: 1.2, height: 1.6 }

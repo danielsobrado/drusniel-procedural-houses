@@ -20,6 +20,8 @@ The headings V0.2 and V0.1 mark stages of the Lab, newest first. Each picture wa
 - **Faster:** copies of a design are drawn together, so a village of 40 houses takes 79 draw calls instead of 287. Finished houses are kept between visits.
 - **Pictures on request:** an [MCP server](#improving-it-with-an-assistant) lets an assistant see what it changes.
 
+![Frostgard by day and by night, with its people, trees and snow](docs/images/v0-2-frostgard.jpg)
+
 ![A village street in the morning, and a tavern in its grass](docs/images/v0-2-ground.jpg)
 
 ## V0.1 houses, villages and walls
@@ -37,7 +39,8 @@ npm run dev
   give single walls and roofs a material of their own, and compare two versions.
 - **Resize** a house by pulling its walls, eaves or ridge. A clay model follows the finger, and everything you did not touch keeps its
   stones, timbers and paint.
-- **Village:** the designs of ten peoples set out round a square, as many houses as you like.
+- **Village:** the designs of ten peoples set out round a square, as many houses as you like. Townsfolk of that land walk its streets, its own
+  trees and rocks stand round it, and in Frostgard it snows. All of that comes from the [other Drusniel projects](#other-drusniel-projects).
 - **Walls:** draw a wall with one stroke and it stands there in stone while you draw.
   - *Draw* freehand, in lines or circles. End where you began to close it.
   - *Carve* an arch, door, gate or window with a tap, or with a stroke across the wall.

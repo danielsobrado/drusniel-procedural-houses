@@ -111,7 +111,7 @@ export class HouseScene {
       if (signal.aborted || !mesh?.interior?.rooms.length) return;
       const object = createHouseObject(house.recipe, [mesh], { shafts: this.shafts });
       const furnished = { object, source: { interior: mesh.interior, walk: createHouseWalkMap(mesh), x: 0, z: 0, yaw: 0 } };
-      await stage.renderer.compileAsync(object.object, stage.camera, stage.scene);
+      await stage.prepare(object.object);
       if (signal.aborted) {
         object.dispose();
         return;

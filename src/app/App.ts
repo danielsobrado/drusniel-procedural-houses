@@ -140,8 +140,13 @@ export class App {
     return this.jobs === 0 && this.furnishing === 0 && this.pending === 0 && this.stage.settled;
   }
 
-  public get tools(): { readonly stage: LabStage; readonly house: HouseScene; readonly walls: WallScene; readonly store: ProjectStore; readonly walk: Walk | null; readonly resizer: ResizeEditor; pick(id: string): void } {
-    return { stage: this.stage, house: this.house, walls: this.walls, store: this.store, walk: this.walker, resizer: this.resizer, pick: (id) => this.pickPreset(id) };
+  /** Everything asked for is there, though it may go on moving. */
+  public get filled(): boolean {
+    return this.jobs === 0 && this.furnishing === 0 && this.pending === 0;
+  }
+
+  public get tools(): { readonly stage: LabStage; readonly house: HouseScene; readonly walls: WallScene; readonly village: VillageScene; readonly store: ProjectStore; readonly walk: Walk | null; readonly resizer: ResizeEditor; pick(id: string): void } {
+    return { stage: this.stage, house: this.house, walls: this.walls, village: this.village, store: this.store, walk: this.walker, resizer: this.resizer, pick: (id) => this.pickPreset(id) };
   }
 
   /** Turns to a mode, as the buttons at the top do. */
@@ -284,6 +289,7 @@ export class App {
       this.stage.setLook(project.scene);
       this.walker?.relight();
       this.house.relight();
+      this.village.setWeather();
       if (project.scene.wireframe !== before.scene.wireframe) this.house.setLook(project.scene);
     }
     if (this.walker && (project.mode !== before.mode || project.walls !== before.walls || houseKey(project) !== houseKey(before) || villageKey(project) !== villageKey(before))) this.leaveWalk();
@@ -434,10 +440,21 @@ export class App {
     this.setStage('village');
     this.village.settle();
     this.describe();
+    void this.attempt(() => this.populate(project));
     if (!this.framed.startsWith('village')) {
       const first = this.framed === '';
       this.framed = 'village';
       this.frame(!first);
+    }
+  }
+
+  /** People, trees and ground come when the houses stand. */
+  private async populate(project: Project): Promise<void> {
+    this.furnishing += 1;
+    try {
+      await this.village.fill(project.village);
+    } finally {
+      this.furnishing -= 1;
     }
   }
 

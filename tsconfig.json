@@ -16,7 +16,11 @@
     "isolatedModules": true,
     "noEmit": true,
     "types": ["vite/client"],
+    "paths": {
+      "three": ["./node_modules/@types/three"],
+      "three/*": ["./node_modules/@types/three/*"]
+    },
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["src", "tests/**/*.ts"]
+  "include": ["src", "town/*.ts", "town/tests/*.ts", "tests/**/*.ts"]
 }
