@@ -268,6 +268,29 @@ object.update(next, await builder.build(next, { known: object.known() }));
 | `withWallLook` | `style`, `height`, `thickness`, `top`, `growth` and `material` |
 | `serializeWalls`, `parseWalls` | Text to keep |
 
+A path opens the walls it goes through. It is a record of its own, and the gates are worked out from walls and paths, so they go and move
+with them:
+
+```ts
+import { drawPath, pathCrossings, pinCrossing, wallsWithGates } from '@drusniel/procedural-house/walls';
+
+const path = drawPath([{ x: 4, z: -6 }, { x: 4, z: 6 }], { id: 'way', width: 1.6 });
+if (!path) throw new Error('Too short to be a path.');
+const crossings = pathCrossings([wall], [path]);
+const [built] = wallsWithGates([wall], crossings);   // build this one, keep `wall`
+```
+
+| Function | What it does |
+|---|---|
+| `pathCrossings` | Every place where a path meets a wall: `open`, `pinned`, `own` (it goes through an opening that was there), `shut`, or `refused` with a `reason` (`slant`, `wide`, `end`, `height`, `taken`, `touch`) |
+| `pinCrossing`, `shutCrossing`, `restoreCrossing` | Makes a gate an opening of the wall, walls it up, or leaves it to the path again. Each takes and returns `{ walls, paths }` |
+| `followCrossings` | After lines were changed: keeps each decision with its own crossing |
+| `distanceToPaths` | Metres to the nearest path's edge, to keep grass and stones off it |
+| `pathLine`, `withPathLine` | The path as a line that `moveWallPoint`, `bendWall` and the others take, and back |
+
+Openings made by hand always win. A wall lower than 2.6 m opens to the sky; a higher one gets an arch. The rule is the one that castle walls
+of a composition use for their roads (`PathCrossingRule.js`).
+
 Pass `ground` to `builder.build` (from `sampleWallGround`) to let a wall follow a landscape; without it walls stand on
 y = 0. For collision give
 `wallParts(mesh)` to `createHouseWallSegments` or `createHouseCollision`.

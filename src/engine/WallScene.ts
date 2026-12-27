@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { createHouseWalkMap } from '../library/collision';
 import { createFootprint, type Footprint, type HouseMesh } from '../library/index';
 import { createGroundContact, createWallObject, wallIdOf, wallTriangles, type GroundContact, type WallBuilder, type WallObject } from '../library/three/index';
-import { pointOnWall, wallParts, type GroundPoint, type Wall, type WallMesh } from '../library/walls/index';
+import { distanceToPaths, pathLine, pointOnWall, wallLine, wallParts, type GroundPoint, type Wall, type WallMesh, type WallPath } from '../library/walls/index';
 import { seededRandom } from '../app/villageLayout';
 import { distanceToFeet, placesAtFeet, wearFeet, type Standing } from './feet';
 import { boxOf } from './HouseScene';
@@ -11,6 +11,8 @@ import type { Obstacle } from './walkGround';
 
 const RISE_SECONDS = 0.28;
 const SMALLEST_REACH = 9;
+/** Metres of worn grass beside a path, where the earth fades out. */
+const PATH_EDGE = 0.35;
 
 interface Entry {
   wanted: Wall;
@@ -87,20 +89,22 @@ export class WallScene {
   }
 
   /** Lets the ground, the grass, the figure and the shadows fit. */
-  public settle(house: HouseMesh | null, houseFeet: readonly Standing[]): void {
+  public settle(house: HouseMesh | null, houseFeet: readonly Standing[], paths: readonly WallPath[]): void {
     const { stage } = this;
     const walls = this.objects.map(({ wall }) => wall);
     const box = this.box(house);
     this.joinGround();
     const feet = [...houseFeet, ...[...this.feet.values()].map(({ footprint }) => ({ footprint, x: 0, z: 0, yaw: 0 }))];
     const away = distanceToFeet(feet);
-    const gates = walls.flatMap((wall) => wall.features.filter(({ sill }) => sill < 0.3).map((opening) => ({ wall, opening })));
+    const beside = distanceToPaths(paths);
+    // People have trodden a way to every gate, unless a path already leads there.
+    const gates = walls.flatMap((wall) => wall.features.filter(({ sill }) => sill < 0.3).map((opening) => ({ opening, place: pointOnWall(wall, opening) })))
+      .filter(({ place }) => beside(place.x, place.z) > 0);
     stage.ground.paint((context) => {
       context.filter = 'blur(2px)';
       wearFeet(context, feet, 0.42);
       const door: GroundPoint = house ? { x: (house.bounds.min[0] + house.bounds.max[0]) / 2, z: house.bounds.max[2] + 0.6 } : { x: 0, z: 0 };
-      for (const { wall, opening } of gates) {
-        const { x, z, normalX: outX, normalZ: outZ } = pointOnWall(wall, opening);
+      for (const { opening, place: { x, z, normalX: outX, normalZ: outZ } } of gates) {
         const out = Math.sign((x - door.x) * outX + (z - door.z) * outZ) || 1;
         context.lineWidth = Math.min(1.7, opening.width * 0.8);
         context.beginPath();
@@ -109,12 +113,21 @@ export class WallScene {
         if (house && Math.hypot(x - door.x, z - door.z) < 26 && z > house.bounds.max[2]) context.quadraticCurveTo(door.x, door.z + 3, door.x, door.z);
         context.stroke();
       }
+      context.filter = 'blur(1px)';
+      for (const path of paths) {
+        context.lineWidth = path.width + PATH_EDGE;
+        context.beginPath();
+        for (const { x, z } of wallLine(pathLine(path))) context.lineTo(x, z);
+        // Twice: a narrow line loses half its strength to the soft edge.
+        context.stroke();
+        context.stroke();
+      }
       context.filter = 'none';
     });
     const size = box.getSize(new THREE.Vector3());
     const centre = box.getCenter(new THREE.Vector3());
     const reach = Math.max(SMALLEST_REACH, Math.hypot(size.x, size.z) / 2 + Math.max(Math.abs(centre.x), Math.abs(centre.z)));
-    stage.grass.plant(Math.max(34, reach + 14), 1, (x, z) => away(x, z) < 0.12, placesAtFeet(feet, 5000, seededRandom(4)));
+    stage.grass.plant(Math.max(34, reach + 14), 1, (x, z) => away(x, z) < 0.12 || beside(x, z) < 0, placesAtFeet(feet, 5000, seededRandom(4)));
     if (house) stage.figure.position.set(house.bounds.max[0] + 0.8, 0, house.bounds.max[2] + 0.4);
     else stage.figure.position.set(1.4, 0, 3.4);
     stage.figure.rotation.y = 0.35;

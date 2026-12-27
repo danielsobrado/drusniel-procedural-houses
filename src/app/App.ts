@@ -3,6 +3,7 @@ import type { HouseMesh } from '../library/index';
 import { createHouseBuilder, createWallBuilder } from '../library/three/index';
 import { HouseScene, boxOf } from '../engine/HouseScene';
 import { LabStage } from '../engine/LabStage';
+import type { ViewInsets } from '../engine/view';
 import { VillageScene } from '../engine/VillageScene';
 import { Walk, type WalkPlan } from '../engine/Walk';
 import { WallScene } from '../engine/WallScene';
@@ -29,6 +30,7 @@ import { isPainted, paintAll, paintFace, partOf, titleOf } from './surfaces';
 import { SurfaceTool } from './SurfaceTool';
 import { UiPreferences } from './UiPreferences';
 import { WallEditor } from './WallEditor';
+import { builtWalls } from './walls';
 
 /** A drag asks for many houses; only the last of a burst is built. */
 const BURST_MS = 60;
@@ -79,6 +81,9 @@ export class App {
   private jobs = 0;
   /** Rooms being filled behind an open arch. Nothing has to wait for them but a picture. */
   private furnishing = 0;
+  private panels: ViewInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+  /** Pixels at the foot of the stage under the tools of the walls. It is taken when the scene is framed, so that a picked tool moves nothing. */
+  private under = 0;
 
   private constructor(project: Project, private readonly stage: LabStage, shell: Shell) {
     this.shell = shell;
@@ -89,9 +94,9 @@ export class App {
       createWorker: () => new Worker(new URL('../library/walls/worker.ts', import.meta.url), { type: 'module' })
     }), (error) => this.report(error));
     this.wallEditor = new WallEditor(shell.viewport, stage, this.walls, {
-      walls: () => this.store.project.walls.list,
-      next: () => this.store.project.walls.next,
-      change: (list, commit) => this.store.update({ ...this.store.project, walls: { ...this.store.project.walls, list } }, commit),
+      plan: () => this.store.project.walls,
+      doors: () => (this.store.project.walls.house ? this.house.doors : []),
+      change: ({ list, paths }, commit) => this.store.update({ ...this.store.project, walls: { ...this.store.project.walls, list, paths } }, commit),
       select: () => this.inspector.render(),
       say: (message) => shell.toast(message)
     });
@@ -148,7 +153,10 @@ export class App {
     project ??= ProjectStore.stored();
     const shell = new Shell(host);
     const app = new App(project, await LabStage.open(shell.viewport), shell);
-    shell.onInsets((insets) => app.stage.setInsets(insets));
+    shell.onInsets((insets) => {
+      app.panels = insets;
+      app.clearView();
+    });
     app.stage.setLook(project.scene);
     app.draw();
     // A village takes seconds, and says so on the stage.
@@ -331,7 +339,7 @@ export class App {
     if (project.mode !== 'house') this.setResizing(false);
     this.draw();
     // Walls are built while they are drawn; the rest waits for a pause.
-    if (project.mode === 'walls') this.walls.show(project.walls.list);
+    if (project.mode === 'walls') this.walls.show(builtWalls(project.walls));
     window.clearTimeout(this.pending);
     this.pending = window.setTimeout(() => {
       this.pending = 0;
@@ -372,9 +380,9 @@ export class App {
       return;
     }
     if (project.mode === 'walls') {
-      const { list } = project.walls;
+      const { list, paths } = project.walls;
       const metres = list.reduce((sum, wall) => sum + wallLength(wall), 0);
-      this.shell.setLabel(`${list.length === 0 ? 'No' : list.length} ${list.length === 1 ? 'wall' : 'walls'}`, `${this.walls.triangles.toLocaleString('en')} triangles · ${metres.toFixed(0)} m long${this.walls.overBudget ? ' · one is too long for all its stones' : ''}`);
+      this.shell.setLabel(`${list.length === 0 ? 'No' : list.length} ${list.length === 1 ? 'wall' : 'walls'}${paths.length === 0 ? '' : ` · ${paths.length} ${paths.length === 1 ? 'path' : 'paths'}`}`, `${this.walls.triangles.toLocaleString('en')} triangles · ${metres.toFixed(0)} m long${this.walls.overBudget ? ' · one is too long for all its stones' : ''}`);
       return;
     }
     const mesh = this.house.mesh;
@@ -442,14 +450,15 @@ export class App {
   }
 
   private async refreshWalls(project: Project): Promise<void> {
-    this.walls.show(project.walls.list);
+    this.walls.show(builtWalls(project.walls));
     if (project.walls.house && !(await this.buildHouse(project))) return;
     await this.walls.ready();
     const { mode, walls } = this.store.project;
     // While somebody still draws, the ground can wait.
     if (mode !== 'walls' || walls !== project.walls) return;
     this.setStage('walls');
-    this.walls.settle(this.houseAmongWalls(), this.houseAmongWalls() ? this.house.standing() : []);
+    this.walls.settle(this.houseAmongWalls(), this.houseAmongWalls() ? this.house.standing() : [], walls.paths);
+    if (walls.house) void this.attempt(() => this.house.findDoors());
     this.describe();
     if (this.framed !== 'walls') {
       const first = this.framed === '';
@@ -505,13 +514,20 @@ export class App {
     this.stage.invalidate();
   }
 
+  /** The middle of the picture lies in what panels and the tools of the walls leave free. */
+  private clearView(): void {
+    this.stage.setInsets({ ...this.panels, bottom: Math.max(this.panels.bottom, this.under) });
+  }
+
   private frame(fly: boolean): void {
     this.leaveWalk();
+    this.under = this.wallEditor.covers;
+    this.clearView();
     const { mode } = this.store.project;
     const { mesh } = this.house;
     if (mode === 'house' && !mesh) return;
     const view = mode === 'village' ? this.stage.viewOf(this.village.box(), 0.5, 0.38)
-      : mode === 'walls' ? this.stage.viewOf(this.walls.box(this.houseAmongWalls()), 0.45, 0.5)
+      : mode === 'walls' ? this.stage.viewOf(this.walls.box(this.houseAmongWalls()), 0.45, 0.5, true)
         : this.stage.viewOf(boxOf(mesh as HouseMesh));
     if (fly) this.stage.rig.fly(view);
     else this.stage.rig.set(view);

@@ -1,12 +1,14 @@
 import * as THREE from 'three/webgpu';
-import { pointOnWall, wallHeightAt, wallLine, nearestOnWall, type GroundPoint, type Wall } from '../library/walls/index';
+import { crossingNote, crossingWords } from '../ui/crossingWords';
+import { pointOnWall, wallHeightAt, wallLine, nearestOnWall, type GroundPoint, type PathCrossing, type Wall } from '../library/walls/index';
 import type { LabStage } from './LabStage';
 
 export type WallHandle =
   | { readonly kind: 'point'; readonly id: string }
   | { readonly kind: 'opening'; readonly id: string }
   | { readonly kind: 'bend'; readonly id: string; readonly end: 'start' | 'end' }
-  | { readonly kind: 'add'; readonly id: string };
+  | { readonly kind: 'add'; readonly id: string }
+  | { readonly kind: 'crossing'; readonly id: string };
 
 export interface WallOverlayState {
   /** The line under the finger. */
@@ -14,6 +16,8 @@ export interface WallOverlayState {
   readonly bad: boolean;
   readonly wall: Wall | null;
   readonly handles: boolean;
+  /** Where paths meet walls, to be marked. */
+  readonly crossings: readonly PathCrossing[];
   readonly picked: WallHandle | null;
 }
 
@@ -25,7 +29,7 @@ interface Pin {
 /** Segments shorter than this on screen show no button to add a point. */
 const ROOM_FOR_ADD = 90;
 const LIFT = 0.04;
-const LABELS = { point: 'Point of the wall', opening: 'Opening', bend: 'Bend the wall', add: 'Add a point' } as const;
+const LABELS = { point: 'Point of the wall', opening: 'Opening', bend: 'Bend the wall', add: 'Add a point', crossing: 'Gate of a path' } as const;
 
 /** Lines and handles over the stage. They are page elements, so fingers and screen readers find them. */
 export class WallOverlay {
@@ -33,11 +37,11 @@ export class WallOverlay {
   private readonly stroke: SVGPolylineElement;
   private readonly outline: SVGPolylineElement;
   private readonly arms: SVGPolylineElement;
-  private state: WallOverlayState = { stroke: [], bad: false, wall: null, handles: false, picked: null };
+  private state: WallOverlayState = { stroke: [], bad: false, wall: null, handles: false, crossings: [], picked: null };
   private pins: Pin[] = [];
   private view = '';
 
-  public constructor(parent: HTMLElement, private readonly stage: LabStage, onGrab: (handle: WallHandle, event: PointerEvent) => void) {
+  public constructor(parent: HTMLElement, private readonly stage: LabStage, onGrab: (handle: WallHandle, event: PointerEvent) => void, onPick: (handle: WallHandle) => void) {
     this.root.className = 'wall-overlay';
     this.root.innerHTML = '<svg aria-hidden="true"><polyline class="wall-outline"/><polyline class="wall-arms"/><polyline class="wall-stroke"/></svg>';
     [this.outline, this.arms, this.stroke] = this.root.querySelectorAll('polyline') as unknown as [SVGPolylineElement, SVGPolylineElement, SVGPolylineElement];
@@ -49,21 +53,32 @@ export class WallOverlay {
       event.stopPropagation();
       onGrab(JSON.parse(handle) as WallHandle, event);
     });
+    // Enter and Space click without a pointer.
+    this.root.addEventListener('click', ({ target, detail }) => {
+      const handle = (target as HTMLElement).dataset.handle;
+      if (handle !== undefined && detail === 0) onPick(JSON.parse(handle) as WallHandle);
+    });
     stage.tasks.add(() => this.follow());
   }
 
   public set(state: WallOverlayState): void {
-    const { wall, handles, picked, bad } = state;
+    const { wall, handles, crossings, picked, bad } = state;
     this.state = state;
     this.stroke.classList.toggle('is-bad', bad);
     // Handles stay the same elements while one of them is dragged.
-    const wanted = wall && handles ? this.wanted(wall, picked) : [];
+    const wanted: { handle: WallHandle; at: THREE.Vector3; crossing?: PathCrossing }[] = wall && handles ? this.wanted(wall, picked) : [];
+    for (const crossing of crossings) wanted.push({ handle: { kind: 'crossing', id: crossing.id }, at: new THREE.Vector3(crossing.x, crossing.opening ? Math.min(1.1, crossing.opening.height / 2) : LIFT, crossing.z), crossing });
     const kept = new Map(this.pins.map(({ element }) => [element.dataset.handle, element]));
-    this.pins = wanted.map(({ handle, at }) => {
+    this.pins = wanted.map(({ handle, at, crossing }) => {
       const key = JSON.stringify(handle);
       const element = kept.get(key) ?? this.pin(handle, key);
       kept.delete(key);
       element.classList.toggle('is-picked', picked !== null && handle.kind === picked.kind && handle.id === picked.id);
+      if (crossing) {
+        element.dataset.state = crossing.state;
+        element.dataset.note = crossingNote(crossing);
+        element.setAttribute('aria-label', crossingWords(crossing));
+      }
       return { element, at };
     });
     for (const element of kept.values()) element.remove();

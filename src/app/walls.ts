@@ -1,9 +1,14 @@
 import { LAB, type WallExample } from '../config/labConfig';
-import { drawWall, normalizeWall, openWall, WALL_LIMITS, WALL_STYLES, type Wall, type WallLook } from '../library/walls/index';
+import {
+  drawPath, drawWall, normalizePath, normalizeWall, openWall, pathCrossings, wallsWithGates, WALL_LIMITS, WALL_STYLES,
+  type PathCrossing, type Wall, type WallLook, type WallPath
+} from '../library/walls/index';
 
 /** The walls of a project, and what the next one will look like. */
 export interface WallsLook {
   readonly list: readonly Wall[];
+  /** They open gates in the walls they cross. The walls of the list are without these. */
+  readonly paths: readonly WallPath[];
   readonly next: WallLook;
   /** Whether the house stands among them. */
   readonly house: boolean;
@@ -11,14 +16,31 @@ export interface WallsLook {
 
 const TOPS = ['flat', 'irregular', 'crenellated', 'ruined'];
 
-export function nextWallId(walls: readonly Wall[]): string {
-  const used = new Set(walls.map(({ id }) => id));
+function nextId(kind: 'wall' | 'path', used: readonly { readonly id: string }[]): string {
+  const ids = new Set(used.map(({ id }) => id));
   let number = 1;
-  while (used.has(`wall-${number}`)) number += 1;
-  return `wall-${number}`;
+  while (ids.has(`${kind}-${number}`)) number += 1;
+  return `${kind}-${number}`;
 }
 
-export function wallsOfExample({ walls, house }: WallExample): WallsLook {
+export const nextWallId = (walls: readonly Wall[]): string => nextId('wall', walls);
+export const nextPathId = (paths: readonly WallPath[]): string => nextId('path', paths);
+
+const crossed = new WeakMap<readonly Wall[], WeakMap<readonly WallPath[], readonly PathCrossing[]>>();
+
+/** Where the paths of a project meet its walls. The same lists give the same answer, so everyone may ask. */
+export function crossingsOf({ list, paths }: Pick<WallsLook, 'list' | 'paths'>): readonly PathCrossing[] {
+  let known = crossed.get(list);
+  if (!known) crossed.set(list, known = new WeakMap());
+  let found = known.get(paths);
+  if (!found) known.set(paths, found = pathCrossings(list, paths));
+  return found;
+}
+
+/** The walls as they are built, with the gates of the paths. */
+export const builtWalls = (look: Pick<WallsLook, 'list' | 'paths'>): readonly Wall[] => wallsWithGates(look.list, crossingsOf(look));
+
+export function wallsOfExample({ walls, house, paths = [] }: WallExample): WallsLook {
   const list: Wall[] = [];
   for (const { points, shape, look, openings } of walls) {
     const drawn = drawWall(points.map(([x, z]) => ({ x, z })), {
@@ -30,7 +52,13 @@ export function wallsOfExample({ walls, house }: WallExample): WallsLook {
     if (!drawn) throw new Error('An example wall is too short.');
     list.push(openings.reduce((wall, { at: [x, z], y, ...opening }) => openWall(wall, { x, z, ...(y === undefined ? {} : { y }) }, opening), drawn));
   }
-  return { list, house, next: LAB.walls.look };
+  const trodden: WallPath[] = [];
+  for (const { points, width } of paths) {
+    const drawn = drawPath(points.map(([x, z]) => ({ x, z })), { id: nextPathId(trodden), width });
+    if (!drawn) throw new Error('An example path is too short.');
+    trodden.push(drawn);
+  }
+  return { list, paths: trodden, house, next: LAB.walls.look };
 }
 
 let first: WallsLook | null = null;
@@ -59,6 +87,6 @@ function normalizeLook(data: unknown): WallLook {
 /** Walls from a file or a link. Older projects have none. Throws when one of them cannot be built. */
 export function normalizeWalls(data: unknown): WallsLook {
   if (typeof data !== 'object' || data === null) return exampleWalls();
-  const { list, next, house } = data as Partial<Record<keyof WallsLook, unknown>>;
-  return { list: Array.isArray(list) ? list.map(normalizeWall) : [], next: normalizeLook(next), house: house !== false };
+  const { list, paths, next, house } = data as Partial<Record<keyof WallsLook, unknown>>;
+  return { list: Array.isArray(list) ? list.map(normalizeWall) : [], paths: Array.isArray(paths) ? paths.map(normalizePath) : [], next: normalizeLook(next), house: house !== false };
 }

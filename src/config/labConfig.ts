@@ -78,6 +78,7 @@ export interface WallExample {
     readonly look: Partial<WallLook>;
     readonly openings: readonly { readonly at: readonly [number, number]; readonly kind: WallOpeningKind; readonly profile?: WallOpeningProfile; readonly y?: number }[];
   }[];
+  readonly paths?: readonly { readonly points: readonly (readonly [number, number])[]; readonly width: number }[];
 }
 
 interface LabConfig {

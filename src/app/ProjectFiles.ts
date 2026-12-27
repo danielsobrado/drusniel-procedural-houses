@@ -5,6 +5,7 @@ import { parseWalls, serializeWalls } from '../library/walls/index';
 import { downloadBlob, downloadJson, readFileAsText } from '../utils/download';
 import { normalizeProject, presetLabel, recipeOf, withCustom, withPreset, type Project } from './Project';
 import { createShareLink } from './ShareLink';
+import { builtWalls } from './walls';
 
 const json = (text: string): Blob => new Blob([text], { type: 'application/json' });
 
@@ -39,7 +40,7 @@ export class ProjectFiles {
 
   public saveRecipe(): void {
     const project = this.project();
-    if (project.mode === 'walls') downloadBlob(json(serializeWalls(project.walls.list)), `${this.name()}.walls.json`);
+    if (project.mode === 'walls') downloadBlob(json(serializeWalls(builtWalls(project.walls))), `${this.name()}.walls.json`);
     else downloadBlob(json(serializeHouseRecipe(recipeOf(project))), `${this.name()}.house.json`);
   }
 
@@ -65,7 +66,7 @@ export class ProjectFiles {
     const present = this.project();
     const { format } = JSON.parse(text) as { format?: unknown };
     if (format === undefined) return normalizeProject(JSON.parse(text));
-    if (format === 'drusniel-walls') return { ...present, mode: 'walls', walls: { ...present.walls, list: parseWalls(text) } };
+    if (format === 'drusniel-walls') return { ...present, mode: 'walls', walls: { ...present.walls, list: parseWalls(text), paths: [] } };
     return withCustom(withPreset({ ...present, mode: 'house' }, LAB.app.startPreset), normalizeHouseRecipe(parseHouseRecipe(text)));
   }
 }

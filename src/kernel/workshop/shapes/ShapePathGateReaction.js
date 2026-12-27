@@ -1,6 +1,6 @@
 import { intersectCurvePaths } from '../curves/CurveIntersections.js';
 import { projectPointToCurvePath } from '../curves/CurveProjection.js';
-import { WORKSHOP_GEOMETRY_TOLERANCE as tolerance } from '../curves/GeometryTolerancePolicy.js';
+import { openingsClash, pathCrossingGate } from './PathCrossingRule.js';
 import { placeShapePoint } from './ShapePaths.js';
 import { shapeOpeningPortal } from './ShapeOpenings.js';
 import { shapeTraversalHeight } from './ShapeTraversalSurface.js';
@@ -44,30 +44,26 @@ function proposeGates(wall, path, wallPath, pathCurve) {
   for (let i = 0; i < crossings.length; i++) {
     const a = projectPointToCurvePath(wallPath, crossings[i].point),
       b = projectPointToCurvePath(pathCurve, crossings[i].point);
-    const angle = Math.abs(a.tangent[0] * b.tangent[1] - a.tangent[1] * b.tangent[0]);
-    if (angle < Math.max(0.3, tolerance.angle)) continue; // Parallel/tangent contact does not imply a doorway.
-    const width = path.primitive.width / angle + 0.22;
-    const distance = a.pathDistance,
-      half = width / 2;
-    if (
-      width > 5 ||
-      (!wall.curve.closed && (distance - half < 0.2 || distance + half > wall.curve.length - 0.2))
-    )
-      continue;
-    const deck = routeHeight(path, b.pathDistance);
-    if (deck < p.elevation - 0.2 || deck > p.elevation + p.height - 0.6) continue;
-    const bottom = Math.max(0, deck - p.elevation - 0.15);
-    const available = p.height - bottom;
-    const arched = available >= 2.6;
+    const distance = a.pathDistance;
+    const gate = pathCrossingGate({
+      slant: Math.abs(a.tangent[0] * b.tangent[1] - a.tangent[1] * b.tangent[0]),
+      pathWidth: path.primitive.width,
+      along: distance,
+      wallLength: wall.curve.length,
+      closed: wall.curve.closed,
+      wallHeight: p.height,
+      deck: routeHeight(path, b.pathDistance) - p.elevation,
+    });
+    if (gate.reason) continue;
     const key = `gate:${wall.id}:${path.id}:${i}`;
     proposals.push({
       id: `auto-gate-${path.id}-${i}`,
       role: 'arch',
-      profile: arched ? 'arched' : 'square',
+      profile: gate.arched ? 'arched' : 'square',
       at: distance / wall.curve.length,
-      bottom,
-      width,
-      height: arched ? Math.min(2.8, available - 0.22) : available,
+      bottom: gate.bottom,
+      width: gate.width,
+      height: gate.height,
       derivationKey: key,
       provenance: {
         source: 'auto',
@@ -82,9 +78,12 @@ function proposeGates(wall, path, wallPath, pathCurve) {
 }
 
 function overlaps(a, b, length, closed) {
-  let distance = Math.abs(a.at - b.at) * length;
-  if (closed) distance = Math.min(distance, length - distance);
-  return distance < (a.width + b.width) / 2 + 0.15;
+  return openingsClash(
+    { along: a.at * length, width: a.width },
+    { along: b.at * length, width: b.width },
+    length,
+    closed,
+  );
 }
 
 /** Detect once, prefer explicit openings, resolve conflicts, then publish shared masks/gameplay. */

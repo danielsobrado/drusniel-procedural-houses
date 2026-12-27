@@ -14,3 +14,10 @@ export {
   generateWall, sampleWallGround, wallParts,
   type GenerateWallOptions, type WallGround, type WallMesh, type WallPiece, type WallStats
 } from './generateWall';
+export {
+  drawPath, normalizePath, pathLine, withPathLine, WALL_PATH_LIMITS, type PinnedCrossing, type ShutCrossing, type WallPath
+} from './wallPath';
+export {
+  distanceToPaths, followCrossings, pathCrossings, pinCrossing, restoreCrossing, shutCrossing, wallsWithGates,
+  type CrossingReason, type CrossingState, type PathCrossing, type WallPlan
+} from './pathGates';

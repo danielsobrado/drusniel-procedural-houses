@@ -13,10 +13,12 @@ const SWATCHES: Readonly<Record<WallStyle, string>> = {
 
 const EXAMPLES = new Map<string, string>();
 
+const keyOf = ({ list, paths }: Project['walls']): string => JSON.stringify([list, paths]);
+
 /** The example that stands untouched, if one does. */
-function exampleOf(walls: readonly Wall[]): string {
-  if (EXAMPLES.size === 0) for (const example of LAB.walls.examples) EXAMPLES.set(JSON.stringify(wallsOfExample(example).list), example.id);
-  return EXAMPLES.get(JSON.stringify(walls)) ?? '';
+function exampleOf(walls: Project['walls']): string {
+  if (EXAMPLES.size === 0) for (const example of LAB.walls.examples) EXAMPLES.set(keyOf(wallsOfExample(example)), example.id);
+  return EXAMPLES.get(keyOf(walls)) ?? '';
 }
 
 const withWalls = (project: Project, walls: Partial<Project['walls']>): Project => ({ ...project, walls: { ...project.walls, ...walls } });
@@ -47,7 +49,7 @@ export function wallGroups(project: Project, selected: string | null): ControlGr
         {
           type: 'chips', id: 'wall-example', label: 'Start from', words: 'example castle ruin arcade clear', fixed: true,
           options: LAB.walls.examples.map(({ id, label }) => ({ id, label })),
-          read: ({ walls }) => exampleOf(walls.list),
+          read: ({ walls }) => exampleOf(walls),
           write: (to, value) => {
             const found = LAB.walls.examples.find(({ id }) => id === value);
             return found ? { ...to, walls: wallsOfExample(found) } : to;

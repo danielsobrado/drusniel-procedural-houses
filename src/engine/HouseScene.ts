@@ -1,9 +1,11 @@
 import * as THREE from 'three/webgpu';
+import type { DoorPlace } from '../app/pathStroke';
 import type { SceneLook } from '../app/Project';
 import { createFootprint, type Footprint, type HouseBounds, type HouseLevel, type HouseMesh, type HouseRecipe, type HouseSketch } from '../library/index';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
 import { createGroundContact, createHouseObject, createSunShafts, type GroundContact, type HouseBuilder, type HouseObject, type ShaftSource } from '../library/three/index';
 import { seededRandom } from '../app/villageLayout';
+import { doorsOf } from './doorsOf';
 import { hasOpenArch } from './openArch';
 import { distanceToFeet, placesAtFeet, wearFeet, type Standing } from './feet';
 import type { LabStage } from './LabStage';
@@ -27,6 +29,9 @@ export class HouseScene {
   /** Colours those rooms with the day; beams are for who walks in. */
   private readonly shafts = createSunShafts();
   private walk: HouseWalkMap | null = null;
+  private known: readonly DoorPlace[] = [];
+  /** The house whose doors were looked for. */
+  private asked: HouseObject | null = null;
   private foot: { readonly footprint: Footprint; readonly contact: GroundContact } | null = null;
   private readonly clay = new SketchView();
   /** A grip is held: what is finished meanwhile does not end the sketch. */
@@ -174,6 +179,29 @@ export class HouseScene {
     return this.foot ? [{ footprint: this.foot.footprint, x: 0, z: 0, yaw: 0 }] : [];
   }
 
+  /** The doors at the foot of the house, as far as they are known; `findDoors` looks for them. */
+  public get doors(): readonly DoorPlace[] {
+    return this.known;
+  }
+
+  /** Learns where the doors are. Some houses only tell when they are built with their rooms, which takes a moment once. */
+  public async findDoors(): Promise<void> {
+    const { house, building } = this;
+    if (!house || !building || this.asked === house) return;
+    this.asked = house;
+    const named = doorsOf(house.meshes[0] as HouseMesh);
+    if (named) {
+      this.known = named;
+      return;
+    }
+    try {
+      const [mesh] = await this.builder.build(house.recipe, { interior: true, signal: building.signal });
+      if (this.house === house && mesh) this.known = doorsOf(mesh) ?? [];
+    } catch (error) {
+      if (!building.signal.aborted) throw error;
+    }
+  }
+
   public setVisible(visible: boolean): void {
     this.group.visible = visible;
   }
@@ -201,6 +229,7 @@ export class HouseScene {
     this.furnished?.object.dispose();
     this.furnished = null;
     this.foot?.contact.dispose();
+    this.known = [];
     this.walk = null;
     this.house = next;
     this.front.add(next.object);

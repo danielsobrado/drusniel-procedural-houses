@@ -49,6 +49,8 @@ npm run dev
   trees and rocks stand round it, the ground rises and falls under its houses, chimneys smoke, and in Frostgard it snows, with ice on the eaves and fires burning in braziers. All of that comes from the [other Drusniel projects](#other-drusniel-projects).
 - **Walls:** draw a wall with one stroke and it stands there in stone while you draw.
   - *Draw* freehand, in lines or circles. End where you began to close it.
+  - *Path* lays a way over the ground. It cuts its own gate into every wall it goes through, arched or open to the sky, says why when
+    none fits, and goes to the door when it ends near one. Keep a gate, wall it up, or let it follow the path.
   - *Carve* an arch, door, gate or window with a tap, or with a stroke across the wall.
   - *Raise* it by pulling: steep stretches climb in whole blocks.
   - *Edit* its points, bends and openings, or move it.

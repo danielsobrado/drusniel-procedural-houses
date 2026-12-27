@@ -128,6 +128,19 @@ walls:
         - points: [[-2, 8.6], [-8, 7.6], [-10, 0], [-8.6, -6.6], [0, -7.6], [8.6, -6.8], [10.4, 0], [8.4, 7.8], [-2, 8.6]]
           look: { height: 1.9 }
           openings: [{ at: [1.6, 9], kind: gate }, { at: [-10, 1], kind: window }, { at: [10.3, 1], kind: window }]
+    - id: ways
+      label: Paths and gates
+      house: true
+      walls:
+        - points: [[-9, 8], [0, 9], [9, 8]]
+          look: { height: 3.2, thickness: 0.8, top: crenellated }
+          openings: []
+        - points: [[-9, 8], [-10.5, 0], [-8, -8], [0, -9], [8, -8], [10.5, 0], [9, 8]]
+          look: { height: 1.8 }
+          openings: []
+      paths:
+        - { points: [[1.5, 17], [0.4, 12], [1, 7], [1, 1.4]], width: 1.6 }
+        - { points: [[-17, 3], [-10, 1.5], [-4, 5], [0.9, 5.4]], width: 1 }
     - id: courtyard
       label: Castle court
       house: true
@@ -195,11 +208,14 @@ help:
   - title: Walls
     rows:
       - [Draw a wall, 'Drag on the ground. End where you began to close it']
+      - [Lay a path, 'Path, then drag through walls. It cuts its own gates']
+      - [Keep or wall up a gate, 'Path, then tap its mark']
+      - [Leave out joining a door, 'Hold Shift while drawing']
       - [Carve, 'Draw across a wall or up to it, or tap the wall']
       - [Raise or lower, 'Press on a wall and drag up or down']
       - [Reshape, 'Edit, tap a wall, then drag its points. Drag the wall to move it']
       - [Turn while drawing, 'Right-drag, or two fingers']
-      - [Tools, '1 to 4']
+      - [Tools, '1 to 5']
       - [Delete what is selected, 'Delete']
   - title: Walk
     rows:

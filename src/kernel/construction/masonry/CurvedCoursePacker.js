@@ -9,6 +9,7 @@ import {
   openingHalfWidthOverBand,
   openingTopOverSpan,
   openingVerticalSpan,
+  survivingIntervals,
   survivingIntervalsOverBand,
 } from './OpeningLayout.js';
 import {
@@ -263,6 +264,8 @@ function isSteep(topHeightAt, s, [start, end]) {
   return to > from && Math.abs(topHeightAt(to) - topHeightAt(from)) / (to - from) > STEEP_RISE;
 }
 
+/** Metres of a cut cap that are still worth laying. */
+const SMALLEST_CAP = 0.12;
 /** Height differences below this are one step for a merlon to stand on. */
 const STEP_LEVEL = 0.12;
 
@@ -848,27 +851,34 @@ export function packCurvedWall({
       forbiddenJoints: previousJoints.map((joint) => joint - copingMidpoint),
     });
     for (const stone of packed.stones) {
-      const s = copingMidpoint + stone.center;
+      const centre = copingMidpoint + stone.center;
       const index = copingIndex;
       copingIndex += 1;
       // A ruined stretch has no crown to cap.
-      if (ruinFactorAt(s) > 0.55 || steepAt(s)) continue;
+      if (ruinFactorAt(centre) > 0.55 || steepAt(centre)) continue;
       // Nor does a stretch the void reaches all the way through — an opening
       // tall enough to break the crown would otherwise leave coping floating
       // over thin air, which is exactly what a standalone arcade produces.
-      const crownY = topHeightAt(s) - copingHeight / 2;
-      const pierced = openings.some((opening) => (
-        Math.abs(opening.s - s) <= openingHalfWidthAt(opening, crownY)
-      ));
-      if (pierced) continue;
+      // A cap that reaches over the gap ends at it, and shows its end there.
+      const crownY = topHeightAt(centre) - copingHeight / 2;
+      const range = [centre - stone.width / 2, centre + stone.width / 2];
+      const [largest] = survivingIntervals(range, openings, crownY).sort(([a, b], [c, d]) => (d - c) - (b - a));
+      if (!largest || (largest[1] - largest[0] < stone.width && largest[1] - largest[0] < SMALLEST_CAP)) continue;
+      const [from, to] = largest;
+      const open = (a, b) => survivingIntervals([a, b], openings, crownY).every(([c, d]) => d - c < b - a);
+      const exposure = { top: false, start: open(from - 0.02, from), end: open(to, to + 0.02) };
+      const whole = from === range[0] && to === range[1];
+      const s = whole ? centre : (from + to) / 2;
+      const capWidth = whole ? stone.width : to - from;
       const inset = 0.01 + hashLane(shapeSeed, index, 0) * 0.012;
       // Vary the exposed crown, keeping each cap's bed at the solved body top.
       // Downward-only wear preserves the authored wall-height envelope.
       const crownDrop = copingHeight * (coping.crownVariation ?? 0) * hashLane(shapeSeed, index, 1);
       emitUnit('coping', s, topHeightAt(s) - (copingHeight + crownDrop) / 2, index, {
-        packedWidth: stone.width,
-        width: Math.max(0.12, stone.width - inset),
+        packedWidth: capWidth,
+        width: Math.max(0.12, capWidth - inset),
         height: copingHeight - crownDrop,
+        ...(exposure.start || exposure.end ? { exposure: Object.freeze(exposure) } : {}),
         // Coping oversails the face, which is what throws the shadow line that
         // reads as a finished top.
         depth: thickness * coping.oversail,
@@ -890,6 +900,9 @@ export function packCurvedWall({
       merlonOrdinal += 1;
       const merlon = steepAt(tooth.s) ? standOnSteps(tooth, stones) : tooth;
       if (!merlon) continue;
+      // Where a gap reaches the sky there is nothing to stand on.
+      const crown = topHeightAt(merlon.s) - 0.05;
+      if (openings.some((opening) => Math.abs(opening.s - merlon.s) < openingHalfWidthAt(opening, crown) + merlon.width / 2)) continue;
       // Shaped stones rather than a plain packed block: tapered, bridged back to
       // the crown, sometimes pierced by an arrow loop, sometimes carrying a
       // corbel.

@@ -195,7 +195,8 @@ export class LabStage {
   }
 
   /** Where to stand to see a box whole, from a bearing, in what the panels leave free. */
-  public viewOf(box: THREE.Box3, bearing = 0.62, lift = 0.24): { position: [number, number, number]; target: [number, number, number] } {
+  /** With `ground` the land between its feet has to be in sight as well, not only what rises from it. */
+  public viewOf(box: THREE.Box3, bearing = 0.62, lift = 0.24, ground = false): { position: [number, number, number]; target: [number, number, number] } {
     const centre = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     const free = this.free();
@@ -203,9 +204,9 @@ export class LabStage {
     const across = Math.hypot(size.x * Math.cos(bearing), size.z * Math.sin(bearing)) / 2;
     const deep = Math.hypot(size.x * Math.sin(bearing), size.z * Math.cos(bearing)) / 2;
     const distance = Math.max(
-      (size.y / 2 / tall) * (this.size.height / free.height),
+      ((ground ? size.y * Math.cos(lift) + 2 * deep * Math.sin(lift) : size.y) / 2 / tall) * (this.size.height / free.height),
       (across / tall) * (this.size.height / free.width)
-    ) * 1.24 + deep;
+    ) * (ground ? 1.06 : 1.24) + deep;
     const target: [number, number, number] = [centre.x, centre.y * 0.94, centre.z];
     return {
       target,

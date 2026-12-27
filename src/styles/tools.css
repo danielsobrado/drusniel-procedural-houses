@@ -226,7 +226,29 @@
 .wall-handle.is-opening::before { border-radius: 3px; background: var(--changed); rotate: 45deg; }
 .wall-handle.is-bend::before { width: 10px; height: 10px; background: var(--accent); }
 .wall-handle.is-add::before { width: 18px; height: 18px; border: 0; background: rgb(143 193 212 / 0.85); }
-.wall-handle.is-picked::before { background: var(--accent); outline: 2px solid #fff; }
+.wall-handle.is-crossing { cursor: pointer; }
+.wall-handle.is-crossing::before { border-radius: 8px 8px 2px 2px; width: 16px; height: 18px; background: var(--changed); }
+.wall-handle.is-crossing[data-state="pinned"]::before { background: var(--accent); }
+.wall-handle.is-crossing[data-state="own"]::before { background: #fff; }
+.wall-handle.is-crossing[data-state="shut"]::before { border-color: #fff; background: rgb(30 30 30 / 0.7); }
+.wall-handle.is-crossing[data-state="refused"]::before { border-radius: 50%; width: 18px; height: 18px; background: var(--danger); }
+.wall-handle.is-crossing[data-state="refused"]::after {
+  position: absolute;
+  top: calc(50% + 13px);
+  left: 50%;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--overlay);
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: 500;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  content: attr(data-note);
+  pointer-events: none;
+}
+.wall-handle.is-crossing.is-picked::before { outline: 3px solid var(--accent); }
+.wall-handle.is-picked:not(.is-crossing)::before { background: var(--accent); outline: 2px solid #fff; }
 
 .wall-bar {
   position: absolute;
@@ -247,7 +269,8 @@
 .wall-options .chips { flex: none; flex-wrap: nowrap; }
 .wall-options .chip { flex: none; }
 .wall-hint { flex: none; padding-left: 6px; color: var(--ink-soft); font-size: var(--text-small); }
-.wall-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.wall-hint.is-said { flex: 1 1 auto; color: var(--ink); }
+.wall-tools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .wall-tools button {
   display: flex;
   min-width: 92px;
@@ -269,7 +292,11 @@
 
 @media (max-width: 1023px), (max-height: 499px) {
   .wall-bar { bottom: calc(var(--tabs-bar) + 8px); width: calc(100% - 16px); }
-  .wall-tools button { min-width: 0; min-height: 42px; }
+  .wall-tools button { min-width: 0; min-height: 44px; }
+  .wall-bar .chip { min-height: 44px; }
+  /* What is said of a gate has a line of its own, so that the choices stay in sight. */
+  .wall-options:has(.is-said) { flex-wrap: wrap; gap: 4px 8px; }
+  .wall-hint.is-said { flex: 1 0 100%; }
   .wall-handle { top: -22px; left: -22px; width: 44px; height: 44px; }
   .wall-handle::before { width: 18px; height: 18px; }
   .wall-handle.is-add::before { width: 22px; height: 22px; }

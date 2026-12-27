@@ -640,6 +640,115 @@
         ]
       },
       {
+        "id": "ways",
+        "label": "Paths and gates",
+        "house": true,
+        "walls": [
+          {
+            "points": [
+              [
+                -9,
+                8
+              ],
+              [
+                0,
+                9
+              ],
+              [
+                9,
+                8
+              ]
+            ],
+            "look": {
+              "height": 3.2,
+              "thickness": 0.8,
+              "top": "crenellated"
+            },
+            "openings": []
+          },
+          {
+            "points": [
+              [
+                -9,
+                8
+              ],
+              [
+                -10.5,
+                0
+              ],
+              [
+                -8,
+                -8
+              ],
+              [
+                0,
+                -9
+              ],
+              [
+                8,
+                -8
+              ],
+              [
+                10.5,
+                0
+              ],
+              [
+                9,
+                8
+              ]
+            ],
+            "look": {
+              "height": 1.8
+            },
+            "openings": []
+          }
+        ],
+        "paths": [
+          {
+            "points": [
+              [
+                1.5,
+                17
+              ],
+              [
+                0.4,
+                12
+              ],
+              [
+                1,
+                7
+              ],
+              [
+                1,
+                1.4
+              ]
+            ],
+            "width": 1.6
+          },
+          {
+            "points": [
+              [
+                -17,
+                3
+              ],
+              [
+                -10,
+                1.5
+              ],
+              [
+                -4,
+                5
+              ],
+              [
+                0.9,
+                5.4
+              ]
+            ],
+            "width": 1
+          }
+        ]
+      },
+      {
         "id": "courtyard",
         "label": "Castle court",
         "house": true,
@@ -1040,6 +1149,18 @@
           "Drag on the ground. End where you began to close it"
         ],
         [
+          "Lay a path",
+          "Path, then drag through walls. It cuts its own gates"
+        ],
+        [
+          "Keep or wall up a gate",
+          "Path, then tap its mark"
+        ],
+        [
+          "Leave out joining a door",
+          "Hold Shift while drawing"
+        ],
+        [
           "Carve",
           "Draw across a wall or up to it, or tap the wall"
         ],
@@ -1057,7 +1178,7 @@
         ],
         [
           "Tools",
-          "1 to 4"
+          "1 to 5"
         ],
         [
           "Delete what is selected",
