@@ -1,0 +1,76 @@
+{
+  "shot": {
+    "mode": "village",
+    "village": {
+      "people": "frostgard"
+    },
+    "time": "night",
+    "scene": {
+      "snow": 0.8,
+      "flakes": 0.5
+    },
+    "camera": {
+      "street": 1.65
+    }
+  },
+  "triangles": 1969412,
+  "drawCalls": 141,
+  "generator": "48379985f218026d",
+  "recipe": "3b4ce5bda199",
+  "seed": 7,
+  "time": "night",
+  "scene": {
+    "look": "designed",
+    "time": "night",
+    "sun": 38,
+    "turn": -58,
+    "power": 1,
+    "exposure": 1,
+    "fog": 0.3,
+    "dusk": 1,
+    "rays": 0.5,
+    "snow": 0.8,
+    "flakes": 0.5,
+    "wet": 0,
+    "moss": 1,
+    "grime": 1,
+    "wear": 1,
+    "ground": "dirt",
+    "blades": 0.7,
+    "figure": false,
+    "wireframe": false
+  },
+  "camera": {
+    "position": [
+      -33.039,
+      3.102,
+      20.684
+    ],
+    "target": [
+      -22.84,
+      2.989,
+      14.298
+    ],
+    "fieldOfView": 40
+  },
+  "backend": "WebGPU",
+  "pixels": [
+    1280,
+    800
+  ],
+  "scale": 1,
+  "pixelRatio": 1,
+  "browser": "Chrome/159.0.0.0 Safari/537.36",
+  "buildSteps": {
+    "shape": 192,
+    "weld": 25,
+    "occlusion": 38,
+    "eaves": 27
+  },
+  "commit": "3d4c85a",
+  "cache": "same page",
+  "window": [
+    1280,
+    800
+  ]
+}

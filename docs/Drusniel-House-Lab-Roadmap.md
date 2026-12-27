@@ -2,6 +2,8 @@
 
 **Review date** 26 December 2026  |  **Source** [main at d16af79](https://github.com/danielsobrado/drusniel-procedural-houses/tree/d16af79a8e8c860603f6489ac6676f515219953b)  |  **Package** 0.2.0-beta.1
 
+**Pictures** of each version, with their weak points, are in [docs/review](review/README.md).
+
 **The visual target** is a place that feels inhabited. A visitor should be able to guess the region from the roofline, the trade from the doorway and what happened this morning from the room. A cosy home can have a cracked sill, old walls and a clean, carefully scrubbed table. Preserve the care its occupants take. Reserve obvious damage for the places that have earned it.
 
 **Start with three complete, walkable scenes.** Use the same high standard at the end of a lane, on the doorstep, inside the door and close to a work surface. Develop exterior and interior together. Start this work as soon as the baseline cameras are fixed, before the general editor rollout.

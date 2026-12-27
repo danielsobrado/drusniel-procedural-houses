@@ -1,0 +1,70 @@
+{
+  "shot": {
+    "design": "frostgard-inn-tavern",
+    "time": "noon",
+    "inside": {}
+  },
+  "triangles": 469034,
+  "drawCalls": 29,
+  "generator": "48379985f218026d",
+  "recipe": "3ae02dbd0994",
+  "seed": 1,
+  "time": "noon",
+  "scene": {
+    "look": "designed",
+    "time": "noon",
+    "sun": 52,
+    "turn": -40,
+    "power": 1,
+    "exposure": 1,
+    "fog": 0.12,
+    "dusk": 0,
+    "rays": 0.5,
+    "snow": 0.7,
+    "flakes": 0,
+    "wet": 0,
+    "moss": 1,
+    "grime": 1,
+    "wear": 1,
+    "ground": "grass",
+    "blades": 0.7,
+    "figure": false,
+    "wireframe": false
+  },
+  "camera": {
+    "position": [
+      -0.861,
+      1.69,
+      -0.925
+    ],
+    "target": [
+      -0.262,
+      5.006,
+      2.681
+    ],
+    "fieldOfView": 64
+  },
+  "backend": "WebGPU",
+  "pixels": [
+    1280,
+    800
+  ],
+  "scale": 1,
+  "pixelRatio": 1,
+  "browser": "Chrome/159.0.0.0 Safari/537.36",
+  "buildSteps": {
+    "shape": 663,
+    "weld": 38,
+    "rooms": 71,
+    "furnish": 46,
+    "light": 431,
+    "occlusion": 47,
+    "eaves": 30
+  },
+  "commit": "3d4c85a",
+  "cache": "same page",
+  "window": [
+    1280,
+    800
+  ]
+}

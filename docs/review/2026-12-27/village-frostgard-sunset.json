@@ -1,0 +1,73 @@
+{
+  "shot": {
+    "mode": "village",
+    "village": {
+      "people": "frostgard"
+    },
+    "time": "sunset",
+    "scene": {
+      "snow": 0.8,
+      "flakes": 0.5
+    }
+  },
+  "triangles": 2006736,
+  "drawCalls": 133,
+  "generator": "48379985f218026d",
+  "recipe": "3b4ce5bda199",
+  "seed": 7,
+  "time": "sunset",
+  "scene": {
+    "look": "designed",
+    "time": "sunset",
+    "sun": 9,
+    "turn": -62,
+    "power": 1,
+    "exposure": 1,
+    "fog": 0.3,
+    "dusk": 0.65,
+    "rays": 0.5,
+    "snow": 0.8,
+    "flakes": 0.5,
+    "wet": 0,
+    "moss": 1,
+    "grime": 1,
+    "wear": 1,
+    "ground": "dirt",
+    "blades": 0.7,
+    "figure": false,
+    "wireframe": false
+  },
+  "camera": {
+    "position": [
+      62.654,
+      30.807,
+      86.236
+    ],
+    "target": [
+      0,
+      4.23,
+      0
+    ],
+    "fieldOfView": 40
+  },
+  "backend": "WebGPU",
+  "pixels": [
+    1280,
+    800
+  ],
+  "scale": 1,
+  "pixelRatio": 1,
+  "browser": "Chrome/159.0.0.0 Safari/537.36",
+  "buildSteps": {
+    "shape": 192,
+    "weld": 25,
+    "occlusion": 38,
+    "eaves": 27
+  },
+  "commit": "3d4c85a",
+  "cache": "new page",
+  "window": [
+    1280,
+    800
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "shot": {
+    "design": "grukmar-goblin-inn-tavern",
+    "time": "morning",
+    "scene": {
+      "wet": 0.5
+    }
+  },
+  "triangles": 107576,
+  "drawCalls": 15,
+  "generator": "48379985f218026d",
+  "recipe": "a926fc7d5619",
+  "seed": 1,
+  "time": "morning",
+  "scene": {
+    "look": "designed",
+    "time": "morning",
+    "sun": 32,
+    "turn": -28,
+    "power": 1,
+    "exposure": 1,
+    "fog": 0.24,
+    "dusk": 0,
+    "rays": 0.5,
+    "snow": 0,
+    "flakes": 0,
+    "wet": 0.5,
+    "moss": 1,
+    "grime": 1,
+    "wear": 1,
+    "ground": "grass",
+    "blades": 0.7,
+    "figure": false,
+    "wireframe": false
+  },
+  "camera": {
+    "position": [
+      12.664,
+      10.303,
+      18.951
+    ],
+    "target": [
+      -0.304,
+      4.802,
+      1.101
+    ],
+    "fieldOfView": 40
+  },
+  "backend": "WebGPU",
+  "pixels": [
+    1280,
+    800
+  ],
+  "scale": 1,
+  "pixelRatio": 1,
+  "browser": "Chrome/159.0.0.0 Safari/537.36",
+  "buildSteps": {
+    "shape": 260,
+    "weld": 12,
+    "occlusion": 17,
+    "eaves": 6
+  },
+  "commit": "3d4c85a",
+  "cache": "same page",
+  "window": [
+    1280,
+    800
+  ]
+}

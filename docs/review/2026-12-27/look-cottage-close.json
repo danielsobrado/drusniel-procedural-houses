@@ -1,0 +1,71 @@
+{
+  "shot": {
+    "design": "house-cottage",
+    "time": "morning",
+    "camera": {
+      "bearing": 20,
+      "lift": 8,
+      "closer": 2.6
+    }
+  },
+  "triangles": 147355,
+  "drawCalls": 15,
+  "generator": "48379985f218026d",
+  "recipe": "452cae66b0a8",
+  "seed": 1,
+  "time": "morning",
+  "scene": {
+    "look": "designed",
+    "time": "morning",
+    "sun": 32,
+    "turn": -28,
+    "power": 1,
+    "exposure": 1,
+    "fog": 0.24,
+    "dusk": 0,
+    "rays": 0.5,
+    "snow": 0,
+    "flakes": 0,
+    "wet": 0,
+    "moss": 1,
+    "grime": 1,
+    "wear": 1,
+    "ground": "grass",
+    "blades": 0.7,
+    "figure": false,
+    "wireframe": false
+  },
+  "camera": {
+    "position": [
+      2.784,
+      5.26,
+      7.65
+    ],
+    "target": [
+      0,
+      4.116,
+      0
+    ],
+    "fieldOfView": 40
+  },
+  "backend": "WebGPU",
+  "pixels": [
+    1280,
+    800
+  ],
+  "scale": 1,
+  "pixelRatio": 1,
+  "browser": "Chrome/159.0.0.0 Safari/537.36",
+  "buildSteps": {
+    "shape": 1292,
+    "weld": 112,
+    "occlusion": 231,
+    "eaves": 47
+  },
+  "commit": "3d4c85a",
+  "cache": "same page",
+  "window": [
+    1280,
+    800
+  ]
+}
