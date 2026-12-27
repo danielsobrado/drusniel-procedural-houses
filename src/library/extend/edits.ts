@@ -22,6 +22,8 @@ export interface HouseExtension {
   readonly storeys: number;
   /** The low wall of a lean-to. */
   readonly height: number;
+  /** Its lowest storey is open and stands on posts: a roof to walk under, or rooms above a passage. */
+  readonly posts?: true;
 }
 
 /** How far the walls of a part are pulled out, and how much higher its ridge is. */
@@ -61,7 +63,8 @@ export const RULES: {
   readonly under: number;
   readonly ridge: number;
   readonly bay: { readonly room: number; readonly gap: number };
-  readonly kinds: { readonly wing: ExtensionRules; readonly 'lean-to': ExtensionRules & { readonly wall: number } };
+  readonly kinds: { readonly wing: ExtensionRules; readonly 'lean-to': ExtensionRules & { readonly wall: number; readonly open: number } };
+  readonly porch: { readonly width: number; readonly depth: number };
   readonly stretch: { readonly least: number; readonly most: number; readonly ridge: Range };
   readonly wing: { readonly width: Range; readonly depth: Range; readonly ridge: Range };
 } = rules;

@@ -5,6 +5,7 @@ import { JAMB_PROUD, shapeOpeningRise } from './ShapeOpenings.js';
 import { shapeStoneTint, shapeStoneTone } from './ShapeMasonryCourses.js';
 import { isHouseOpen } from '../OpenHouseMode.js';
 import { buildShapeOpenDoor, noteShapeOpening } from './ShapeOpenDoor.js';
+import { sharedSides, windowGroups } from './ShapeWindowPairs.js';
 import { isMonumentalGate, buildMonumentalGateArch, buildMonumentalGateDoors } from './ShapeGateArch.js';
 
 function buildArchVoussoirs(plan, meshes, recipe, surface, o, dress) {
@@ -105,7 +106,9 @@ export function buildShapeOpenings(plan, meshes, recipe, surface) {
       );
     }
   };
+  const groups = p.kind === 'curved-volume' ? windowGroups(plan, surface) : [], shared = sharedSides(groups), ALONE = { before: false, after: false };
   for (const o of plan.openings ?? p.openings ?? []) {
+    const beside = shared.get(o.id) ?? ALONE, joined = beside.before || beside.after;
     const center = o.at * surface.length;
     const half = o.width / 2;
     const ceil = surface.ceiling ? surface.ceiling(center) : p.height;
@@ -121,8 +124,8 @@ export function buildShapeOpenings(plan, meshes, recipe, surface) {
       const jambTop = Math.min(ceil, o.bottom + o.height - radius);
       const jambW = o.role === 'slit' ? 0.08 : 0.14;
       if (jambTop > o.bottom + 0.02) {
-        trim(center - half - jambW, center - half + JAMB_PROUD, o.bottom, jambTop, p.thickness / 2 + 0.08, fullDepth, dress);
-        trim(center + half - JAMB_PROUD, center + half + jambW, o.bottom, jambTop, p.thickness / 2 + 0.08, fullDepth, dress);
+        if (!beside.before) trim(center - half - jambW, center - half + JAMB_PROUD, o.bottom, jambTop, p.thickness / 2 + 0.08, fullDepth, dress);
+        if (!beside.after) trim(center + half - JAMB_PROUD, center + half + jambW, o.bottom, jambTop, p.thickness / 2 + 0.08, fullDepth, dress);
       }
       const steps = o.role === 'door' ? Math.max(8, Math.ceil(o.width / 0.12)) : o.role === 'slit' ? 4 : 24;
       for (let i = 0; i < steps; i++) {
@@ -166,7 +169,7 @@ export function buildShapeOpenings(plan, meshes, recipe, surface) {
           );
         }
       }
-      if (recipe.detail >= 2 && o.profile === 'square' && o.bottom + o.height < ceil - 0.18 && ['window', 'door', 'slit'].includes(o.role)) {
+      if (!joined && recipe.detail >= 2 && o.profile === 'square' && o.bottom + o.height < ceil - 0.18 && ['window', 'door', 'slit'].includes(o.role)) {
         const hoodY = Math.min(ceil, o.bottom + o.height + 0.13);
         trim(center - half - 0.13, center + half + 0.13, hoodY - 0.04, hoodY + 0.04, p.thickness / 2 + 0.135, 0.16, dress.map((c) => c * 1.04));
       }
@@ -193,7 +196,7 @@ export function buildShapeOpenings(plan, meshes, recipe, surface) {
         trim(center - half - 0.1, center + half + 0.1, 0, 0.065, p.thickness / 2 + 0.28, p.thickness + 0.3, dress.map((c) => c * 0.94));
       }
     }
-    if (o.role === 'window' || o.role === 'slit') {
+    if (!joined && (o.role === 'window' || o.role === 'slit')) {
       const sillPad = o.role === 'slit' ? 0.1 : 0.16;
       trim(
         center - half - sillPad,
@@ -224,4 +227,25 @@ export function buildShapeOpenings(plan, meshes, recipe, surface) {
       }
     }
   }
+  for (const group of groups) buildSharedSurround(group, { p, surface, trim, dress, detail: recipe.detail });
+}
+
+/** One sill, one lintel and a mullion between, for windows that stand side by side. Their jambs at both ends are their own. */
+function buildSharedSurround(group, { p, surface, trim, dress, detail }) {
+  const first = group[0], last = group.at(-1), { opening } = first, out = p.thickness / 2;
+  const [from, to] = [first.u - first.opening.width / 2, last.u + last.opening.width / 2];
+  const top = opening.bottom + opening.height, ceiling = Math.min(...group.map(({ u }) => surface.ceiling?.(u) ?? p.height)), spring = Math.min(ceiling, top - shapeOpeningRise(opening));
+  const square = opening.profile === 'square';
+  group.slice(1).forEach(({ opening: next, u }, index) => {
+    const before = group[index], a = before.u + before.opening.width / 2 - JAMB_PROUD, b = u - next.width / 2 + JAMB_PROUD;
+    trim(a, b, opening.bottom, spring, out + 0.1, p.thickness + 0.16, dress);
+    // Below an arch it ends in a small capital, under a lintel it runs up to it.
+    if (square) { if (top < ceiling) trim(a, b, top, Math.min(ceiling, top + 0.14), out + 0.085, p.thickness + 0.14, dress); }
+    else trim(a - 0.03, b + 0.03, spring - 0.02, Math.min(ceiling, spring + 0.08), out + 0.13, 0.2, dress.map((v) => v * 1.05));
+  });
+  if (detail >= 2 && square && top < ceiling - 0.18) {
+    const hood = Math.min(ceiling, top + 0.13);
+    trim(from - 0.13, to + 0.13, hood - 0.04, hood + 0.04, out + 0.135, 0.16, dress.map((v) => v * 1.04));
+  }
+  trim(from - 0.16, to + 0.16, opening.bottom - 0.09, opening.bottom + 0.02, out + 0.18, 0.26, dress);
 }

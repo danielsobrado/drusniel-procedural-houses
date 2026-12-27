@@ -174,6 +174,11 @@ help:
       - [Move across, 'Right-drag, or two fingers']
       - [Closer or farther, 'Wheel, or pinch']
       - [Frame the scene, 'F']
+  - title: A house
+    rows:
+      - [Choose a wall or a roof, 'Tap it, or pick it from the list']
+      - [Work on it, 'Shape, Paint or Walk']
+      - [Back to the design, 'The round arrow at the side']
   - title: Settings
     rows:
       - [Change a value, 'Drag across its bar']
@@ -183,8 +188,8 @@ help:
   - title: Keys
     rows:
       - [Next seed, 'R']
-      - [Resize the house, 'S, then pull a grip. Escape puts it back']
-      - [Paint parts, 'P']
+      - [Shape the house, 'S, then pull a grip. Escape puts it back']
+      - [Paint, 'P, then tap a surface']
       - [Compare, 'C']
       - [Undo and redo, 'Ctrl Z, Ctrl Shift Z']
   - title: Walls

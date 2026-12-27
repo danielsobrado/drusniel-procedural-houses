@@ -29,7 +29,7 @@ export { withLastingEdits } from './lastingEdits';
 export { houseSizeLimits, resizedHouse, type HouseDimension, type HouseSize } from './houseSize';
 export { sketchHouse, type HouseSketch, type SketchSlot } from './sketchHouse';
 export {
-  addExtension, editableParts, editHouse, isEdited, NO_EDITS, normalizeHouseEdits, raiseExtension, removeExtension, turnExtension,
+  addExtension, editableParts, editHouse, isEdited, NO_EDITS, normalizeHouseEdits, raiseExtension, removeExtension, standOnPosts, turnExtension,
   type EditablePart, type ExtensionKind, type HouseEdits, type HouseEditsInput, type HouseExtension, type HouseSide, type HouseStretch,
   type PartGrip, type PartMeasure, type Pulled, type Tried
 } from './extend/index';

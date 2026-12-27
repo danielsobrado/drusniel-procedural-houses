@@ -970,6 +970,23 @@
       ]
     },
     {
+      "title": "A house",
+      "rows": [
+        [
+          "Choose a wall or a roof",
+          "Tap it, or pick it from the list"
+        ],
+        [
+          "Work on it",
+          "Shape, Paint or Walk"
+        ],
+        [
+          "Back to the design",
+          "The round arrow at the side"
+        ]
+      ]
+    },
+    {
       "title": "Settings",
       "rows": [
         [
@@ -998,12 +1015,12 @@
           "R"
         ],
         [
-          "Resize the house",
+          "Shape the house",
           "S, then pull a grip. Escape puts it back"
         ],
         [
-          "Paint parts",
-          "P"
+          "Paint",
+          "P, then tap a surface"
         ],
         [
           "Compare",

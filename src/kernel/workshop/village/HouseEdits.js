@@ -42,6 +42,8 @@ function extension(input) {
     /** The low wall of a lean-to. A wing has the walls of its house. */
     height: number(source.height ?? 2, `${id}: height`, 1.6, 4),
     storeys: number(source.storeys ?? 1, `${id}: storeys`, 1, 4),
+    /** Its lowest storey is open and stands on posts. */
+    ...(source.posts === true ? { posts: true } : {}),
   });
 }
 

@@ -1,6 +1,8 @@
 import type { BufferGeometry } from 'three';
 import { sketchVillageHouse } from '../kernel/workshop/village/HouseGenerator.js';
+import { sketchBody } from '../kernel/workshop/village/BuiltBodies.js';
 import { withGeometryOnly } from '../kernel/workshop/WorkshopGeometryMode.js';
+import { manorFront } from './extend/hosts';
 import type { HouseBounds } from './HouseMesh';
 import type { HouseRecipe } from './HouseRecipe';
 import { sketchShapes } from './sketchShapes';
@@ -52,17 +54,19 @@ function ridgeOf(positions: Float32Array | undefined): [number, number, number] 
 
 type SketchPart = HouseSketch['parts'][number];
 
-/** Null for a building that has no sketch: towers, manors, gates, walls and props. */
+/** Null for a building that has no sketch: gates, walls and props, and towers and manors that nothing was built on to. */
 export function sketchHouse(recipe: HouseRecipe): HouseSketch | null {
   if (recipe.composition.primitives.length > 0) {
     const shapes = sketchShapes(recipe);
     return shapes && assembled([...shapes].map(([slot, positions]) => ({ slot, positions: Float32Array.from(positions) })));
   }
-  return recipe.archetype === 'house' ? assembled(villageParts(recipe)) : null;
+  if (recipe.archetype === 'house') return assembled(villageParts(recipe));
+  // A tower or a manor is sketched for what was built on to it.
+  return recipe.edits?.extensions.length ? assembled(villageParts(recipe)) : null;
 }
 
 function villageParts(recipe: HouseRecipe): SketchPart[] {
-  const sets = withGeometryOnly(() => sketchVillageHouse(recipe)) as unknown as Record<string, BufferGeometry[]>;
+  const sets = withGeometryOnly(() => (recipe.archetype === 'house' ? sketchVillageHouse(recipe) : sketchBody(recipe, manorFront(recipe)))) as unknown as Record<string, BufferGeometry[]>;
   const slots = new Map<SketchSlot, BufferGeometry[]>();
   for (const [set, geometries] of Object.entries(sets)) {
     if (geometries.length === 0) continue;

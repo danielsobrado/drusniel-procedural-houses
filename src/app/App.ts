@@ -11,24 +11,25 @@ import { ExportDialog } from '../ui/ExportDialog';
 import { Inspector } from '../ui/Inspector';
 import { LibraryPanel } from '../ui/LibraryPanel';
 import { PaintBar } from '../ui/PaintBar';
+import { QuickBar, type QuickAction } from '../ui/QuickBar';
 import { PartBar, type PartAction } from '../ui/PartBar';
 import { wallLength } from '../library/walls/index';
 import type { ControlGroup } from '../ui/controls';
 import { controlGroups } from '../ui/parameters';
 import { Shell, type ShownMode } from '../ui/Shell';
 import { downloadBlob } from '../utils/download';
-import { presetLabel, recipeOf, startProject, withPreset, type Project, type StageMode } from './Project';
+import { baseRecipe, isAltered, presetLabel, recipeOf, resetHouse, startProject, withPreset, type Project, type StageMode } from './Project';
 import { FLAT_LAND } from './land';
 import { ProjectStore } from './ProjectStore';
 import { ProjectFiles } from './ProjectFiles';
 import { ResizeEditor } from './ResizeEditor';
 import { withPartAction } from './partActions';
 import { readShareLink } from './ShareLink';
+import { isPainted, paintAll, paintFace, partOf, titleOf } from './surfaces';
+import { SurfaceTool } from './SurfaceTool';
 import { UiPreferences } from './UiPreferences';
 import { WallEditor } from './WallEditor';
 
-const TAP_REACH = 7;
-const TAP_MS = 450;
 /** A drag asks for many houses; only the last of a burst is built. */
 const BURST_MS = 60;
 /** Megabytes of finished houses kept for undo and for coming back. */
@@ -63,6 +64,9 @@ export class App {
   private readonly inspector: Inspector;
   private readonly libraryPanel: LibraryPanel;
   private readonly paint: PaintBar;
+  private readonly quick: QuickBar;
+  private readonly surfaces: SurfaceTool;
+  private readonly preferences = new UiPreferences();
   private readonly exports: ExportDialog;
   private walker: Walk | null = null;
   private painting = false;
@@ -97,30 +101,39 @@ export class App {
       pulling: () => this.draw(),
       refused: (reason) => this.parts.say(reason)
     });
-    this.parts = new PartBar(shell.viewport, { select: (id) => this.choosePart(id), act: (action) => this.actOnPart(action) });
+    this.parts = new PartBar(shell.viewport, { select: (id) => this.choosePart(id), act: (action) => this.actOnPart(action), close: () => this.setResizing(false) });
     this.files = new ProjectFiles(this.builder, () => this.store.project, async () => {
       await this.walls.ready();
       return this.walls.objects;
     });
-    const preferences = new UiPreferences();
     this.inspector = new Inspector(shell.inspector, {
       project: () => this.store.project,
       groups: () => this.groups(),
       change: (next, commit) => this.store.update(next, commit),
       cancel: () => this.store.cancel()
-    }, preferences);
+    }, this.preferences);
     this.libraryPanel = new LibraryPanel(shell.library, (id) => this.pickPreset(id));
-    this.paint = new PaintBar(shell.viewport, (region, material) => {
-      const overrides: Record<string, string | null> = { ...recipeOf(this.store.project).materialAreaOverrides };
-      if (material) overrides[region.id] = material;
-      else {
-        const designed = recipeOf({ ...this.store.project, changes: {} }).materialAreaOverrides[region.id];
-        if (designed) overrides[region.id] = designed;
-        else delete overrides[region.id];
-      }
-      this.store.update({ ...this.store.project, changes: { ...this.store.project.changes, materialAreaOverrides: overrides } });
-      this.paint.show(region, recipeOf(this.store.project));
-    }, () => this.setPainting(false));
+    this.surfaces = new SurfaceTool(shell.viewport, stage, this.house, this.builder, {
+      project: () => this.store.project,
+      purpose: () => (this.store.project.mode !== 'house' || this.walker || this.resizing ? null : this.painting ? 'paint' : 'choose'),
+      changed: () => this.drawSurface(),
+      advise: () => !this.preferences.answer('hinted', false),
+      advised: () => this.preferences.decide('hinted', true),
+      report: (error) => this.report(error)
+    });
+    this.quick = new QuickBar(shell.viewport, {
+      act: (action) => this.actQuickly(action),
+      choose: (id) => this.surfaces.choose(id),
+      list: () => void this.surfaces.ready()
+    });
+    this.paint = new PaintBar(shell.viewport, {
+      pick: (scope, material) => {
+        const { chosen, all } = this.surfaces;
+        const { project } = this.store;
+        if (chosen) this.store.update(scope === 'face' ? paintFace(project, chosen, material) : paintAll(project, all, chosen.family, material));
+      },
+      close: () => this.setPainting(false)
+    });
     this.exports = new ExportDialog(shell.root, (level, options) => this.attempt(() => this.files.saveHouse(level, options)));
     this.bind();
   }
@@ -155,8 +168,8 @@ export class App {
     return this.jobs === 0 && this.furnishing === 0 && this.pending === 0;
   }
 
-  public get tools(): { readonly stage: LabStage; readonly house: HouseScene; readonly walls: WallScene; readonly village: VillageScene; readonly store: ProjectStore; readonly walk: Walk | null; readonly resizer: ResizeEditor; pick(id: string): void } {
-    return { stage: this.stage, house: this.house, walls: this.walls, village: this.village, store: this.store, walk: this.walker, resizer: this.resizer, pick: (id) => this.pickPreset(id) };
+  public get tools(): { readonly stage: LabStage; readonly house: HouseScene; readonly walls: WallScene; readonly village: VillageScene; readonly store: ProjectStore; readonly walk: Walk | null; readonly resizer: ResizeEditor; readonly surfaces: SurfaceTool; pick(id: string): void } {
+    return { stage: this.stage, house: this.house, walls: this.walls, village: this.village, store: this.store, walk: this.walker, resizer: this.resizer, surfaces: this.surfaces, pick: (id) => this.pickPreset(id) };
   }
 
   /** Turns to a mode, as the buttons at the top do. */
@@ -181,6 +194,9 @@ export class App {
 
   private bind(): void {
     const { shell, stage, store } = this;
+    // Who comes for the first time sees the house and three things to do with it.
+    this.preferences.decide('panels', this.preferences.answer('panels', ProjectStore.used));
+    shell.setPanels(this.preferences.answer('panels', true));
     store.onChange((project, before) => this.follow(project, before));
     stage.onStatsChange((stats) => shell.setStats(stats));
     shell.onTab((tab) => this.inspector.show(tab));
@@ -194,8 +210,15 @@ export class App {
       undo: () => store.undo(),
       redo: () => store.redo(),
       reroll: () => this.reroll(),
-      resize: () => this.setResizing(!this.resizing),
-      paint: () => this.setPainting(!this.painting),
+      reset: () => {
+        store.update(resetHouse(store.project));
+        shell.toast('As it was designed. Undo brings your changes back.');
+      },
+      panels: () => {
+        const shown = !this.preferences.answer('panels', true);
+        this.preferences.decide('panels', shown);
+        shell.setPanels(shown);
+      },
       camera: () => shell.toggleCameraMenu(),
       frame: () => this.frame(true),
       turntable: () => {
@@ -237,7 +260,6 @@ export class App {
         });
       }
     });
-    this.bindTaps();
     window.addEventListener('keydown', (event) => this.handleKey(event));
   }
 
@@ -275,24 +297,25 @@ export class App {
     else if (key === 'f') this.frame(true);
   }
 
-  /** A tap picks a part to paint; a drag still turns the camera. */
-  private bindTaps(): void {
-    const canvas = this.stage.renderer.domElement;
-    let from: { x: number; y: number; at: number; id: number } | null = null;
-    canvas.addEventListener('pointerdown', ({ clientX: x, clientY: y, timeStamp: at, pointerId: id, isPrimary }) => {
-      from = isPrimary ? { x, y, at, id } : null;
-    });
-    canvas.addEventListener('pointerup', (event) => {
-      const start = from;
-      from = null;
-      if (!this.painting || !start || start.id !== event.pointerId) return;
-      if (event.timeStamp - start.at > TAP_MS || Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_REACH) return;
-      const { left, top, width, height } = canvas.getBoundingClientRect();
-      const region = this.house.pick(new THREE.Vector2(((event.clientX - left) / width) * 2 - 1, 1 - ((event.clientY - top) / height) * 2))?.region;
-      if (!region) return;
-      this.paint.show(region, recipeOf(this.store.project));
-      this.house.flash(region.id);
-    });
+  /** What is said of the chosen surface, wherever it is said. */
+  private drawSurface(): void {
+    const { chosen, all } = this.surfaces;
+    const { project } = this.store;
+    if (this.painting) this.paint.show({ surface: chosen, recipe: baseRecipe(project), painted: chosen !== null && isPainted(project, chosen) });
+    this.quick.setVisible(project.mode === 'house' && !this.painting && !this.resizing);
+    this.quick.render({ walking: this.walker !== null, chosen: chosen?.id ?? null, surfaces: all.map((surface) => ({ id: surface.id, title: titleOf(surface) })) });
+  }
+
+  private actQuickly(action: QuickAction): void {
+    if (action === 'walk') this.setMode('walk');
+    else if (action === 'leave') this.leaveWalk();
+    else if (action === 'paint') this.setPainting(true);
+    else {
+      const { chosen } = this.surfaces;
+      const part = chosen && partOf(this.store.project, chosen);
+      this.setResizing(true);
+      if (part && this.resizing) this.choosePart(part);
+    }
   }
 
   private follow(project: Project, before: Project): void {
@@ -325,17 +348,18 @@ export class App {
     const { pulling } = this.resizer;
     shell.setEnabled('undo', canUndo && !pulling);
     shell.setEnabled('redo', canRedo && !pulling);
-    shell.setEnabled('resize', project.mode === 'house' && !this.walker);
-    shell.setEnabled('paint', project.mode === 'house' && !this.walker);
+    shell.setEnabled('reset', project.mode === 'house' && !this.walker && !pulling && isAltered(project));
     // What is on stage during a pull is a sketch of a house that is not decided yet.
     for (const id of ['export', 'export-recipe', 'save', 'share', 'snapshot']) shell.setEnabled(id, !pulling && (project.mode !== 'village' || !id.startsWith('export')));
     this.wallEditor.setActive(project.mode === 'walls' && !this.walker);
     this.wallEditor.render();
     this.resizer.render();
     this.parts.setVisible(this.resizing && !pulling);
-    if (this.resizing) this.parts.render(this.resizer.choices(), this.resizer.selected);
+    if (this.resizing) this.parts.render(this.resizer.choices(), this.resizer.selected, this.resizer.hasGrips);
     // It hides while a grip is held; the grips do not jump for that.
     if (!pulling) this.resizer.setCovered(this.parts.covers);
+    this.surfaces.refresh();
+    this.drawSurface();
     this.inspector.render();
     this.libraryPanel.render(project);
     this.describe();
@@ -376,11 +400,11 @@ export class App {
   /** Builds the house if it is not there yet. False when a newer order overtook it. */
   private async buildHouse(project: Project): Promise<boolean> {
     this.village.cancel();
-    const key = `${houseKey(project)}${this.painting}`;
+    const key = houseKey(project);
     if (key !== this.shownHouse) {
       this.shownHouse = key;
       try {
-        if (!(await this.house.show(recipeOf(project), project.level, this.painting && project.level === 'near'))) return false;
+        if (!(await this.house.show(recipeOf(project), project.level))) return false;
       } catch (error) {
         this.shownHouse = '';
         this.house.endSketch();
@@ -405,9 +429,10 @@ export class App {
     if (!(await this.buildHouse(project)) || this.store.project.mode !== 'house') return;
     this.setStage('house');
     this.house.settle();
+    this.surfaces.refresh();
     this.resizer.render();
     this.describe();
-    if (!this.painting && project.level === 'near') void this.attempt(() => this.furnish());
+    if (project.level === 'near') void this.attempt(() => this.furnish());
     const framed = `house ${project.preset} ${project.custom ? 'custom' : ''}`;
     if (framed !== this.framed) {
       const first = this.framed === '';
@@ -494,6 +519,7 @@ export class App {
 
   private pickPreset(id: string): void {
     this.leaveWalk();
+    this.surfaces.choose(null);
     if (this.painting) this.setPainting(false);
     this.store.update(withPreset(this.store.project, id));
   }
@@ -560,10 +586,9 @@ export class App {
     this.shell.setPainting(on);
     if (on) {
       this.shell.openPanel(null);
-      this.paint.open();
       if (this.store.project.level !== 'near') this.store.update({ ...this.store.project, level: 'near' });
     } else this.paint.close();
-    void this.attempt(() => this.refresh());
+    this.draw();
   }
 
   /** Grips to pull the house by. */

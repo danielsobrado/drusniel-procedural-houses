@@ -1,7 +1,8 @@
 import { clamp, RULES, type HouseExtension, type HouseSide, type HouseStretch } from './edits';
 import { before, intoHost, isAcross, outer, outOfHost, type Host, type Volume } from './hosts';
 import { placeOf, shareAt, straight } from './perimeter';
-import { groundOf, labelOf, topOf } from './rules';
+import { layPosts, postBeams } from '../../kernel/workshop/village/PostLayout.js';
+import { groundOf, hasRoom, labelOf, overWall, postsOf, topOf } from './rules';
 
 /** The least width of a wall's middle line that the generator builds. */
 const LEAST = 2.01;
@@ -111,25 +112,56 @@ function runIn(host: Host, { side, at }: HouseExtension, ridge: number): number 
 export function extensionVolume(volume: Volume, host: Host, extension: HouseExtension): Volume {
   const { id, kind, side, width, depth, rise, storeys, at } = extension;
   const leans = kind === 'lean-to';
-  const thickness = leans ? 0.2 : Math.min(volume.thickness, Math.floor((width * 100) / (1 + 1 / THICKEST)) / 100);
+  const thickness = leans ? 0.2 : Math.min(volume.thickness, Math.floor((width * 100 - 0.5) / (1 + 1 / THICKEST)) / 100);
   const top = topOf(host, extension);
-  const bite = Math.max((volume.thickness + thickness) / 2 + BITE, Math.max(LEAST, thickness / THICKEST + 0.01) + thickness - depth, leans ? 0 : runIn(host, extension, top + rise) + 0.1);
+  const drawn = host.setBack(side, at - width / 2, at + width / 2, top + (leans ? rise : 0));
+  const bite = Math.max(drawn + (volume.thickness + thickness) / 2 + BITE, Math.max(LEAST, thickness / THICKEST + 0.01) + thickness - depth, leans ? 0 : runIn(host, extension, top + rise) + 0.1);
   const { x0, x1, z0, z1 } = groundOf(host, { ...extension, depth });
   const inside = before(host, side, at - width / 2, at + width / 2, -bite);
   const [low, high] = [[Math.min(x0, inside.x0), Math.min(z0, inside.z0)], [Math.max(x1, inside.x1), Math.max(z1, inside.z1)]] as const;
   const position = outOfHost(host, (low[0]! + high[0]!) / 2, (low[1]! + high[1]!) / 2).map((value) => Number(value.toFixed(4))) as [number, number];
   // A shed roof is high at the back or the left of its volume.
   const turned = leans && (side === 'back' || side === 'left');
-  const footprint = { family: 'rounded', width: high[0]! - low[0]! - thickness, depth: high[1]! - low[1]! - thickness, cornerRadius: Math.min(volume.footprint.cornerRadius, leans ? 0.12 : 0.6) };
+  const footprint = { family: 'rounded', width: high[0]! - low[0]! - thickness, depth: high[1]! - low[1]! - thickness, cornerRadius: Math.min(volume.footprint.cornerRadius ?? 0.12, leans ? 0.12 : 0.6) };
   const made = {
     ...volume, id, label: labelOf(extension), position, rotation: volume.rotation + (turned ? (volume.rotation > 0 ? -180 : 180) : 0), footprint, thickness,
-    height: top, levels: leans ? 1 : storeys, taper: 1, chimney: false, features: [], openings: [], detailOverrides: [], suppressed: [], crown: { style: 'none' },
+    height: top, levels: leans ? 1 : storeys, taper: 1, stages: [], ruin: undefined, chimney: false, features: [], openings: [], detailOverrides: [], suppressed: [], crown: { style: 'none' },
     roof: leans
       ? { family: 'shed', axis: isAcross(side) ? 'width' as const : 'depth' as const, rise: (rise * (depth + bite)) / depth, overhang: Math.min(0.35, volume.roof.overhang), sweep: 0, sag: 0.02, ...cover(volume) }
       : { ...volume.roof, family: 'gable', axis: isAcross(side) ? 'depth' as const : 'width' as const, rise, overhang: Math.min(0.5, volume.roof.overhang) },
     ...(leans ? { surface: 'planks', boarding: 'upright', facade: 'plain', base: { style: 'none' }, windowBoxes: false, quoins: false, beltCourses: false } : {})
   } as unknown as Volume;
-  return { ...made, openings: windows(made, extension, volume, turned) };
+  if (host.floor > 0) return { ...onStilts(host, extension, made), openings: windows(made, extension, volume, turned) };
+  if (!extension.posts) return { ...made, openings: windows(made, extension, volume, turned) };
+  return onPosts(volume, host, extension, made, turned);
+}
+
+/** Posts of an extension, from the frame of its wall to its own. */
+function carriedBy(host: Host, { side, at, width, depth }: HouseExtension, made: Volume, feet: readonly (readonly [number, number])[]): Volume['posts'] {
+  const face = (isAcross(side) ? host.depth : host.width) / 2;
+  const out = side === 'front' || side === 'right' ? 1 : -1;
+  const place = ([u, v]: readonly [number, number]): [number, number] => {
+    const [along, away] = [at - width / 2 + u, out * (face + v)];
+    const point = outOfHost(host, isAcross(side) ? along : away, isAcross(side) ? away : along);
+    return intoHost({ at: made.position, turn: made.rotation }, ...point).map((value) => Number(value.toFixed(4))) as [number, number];
+  };
+  return { feet: feet.map(place), beams: (postBeams(width, depth) as [[number, number], [number, number]][]).map(([from, to]) => [...place(from), ...place(to)]) };
+}
+
+/** An extension of a house that stands above the ground: at the height of its floor, on posts of its own. */
+const onStilts = (host: Host, extension: HouseExtension, made: Volume): Volume => ({
+  ...made, elevation: host.floor, base: { style: 'none' }, terrace: 0, ivyDensity: 0,
+  posts: carriedBy(host, extension, made, (layPosts(extension.width, extension.depth) ?? []) as [number, number][])
+} as Volume);
+
+/** The same volume on posts: open below its roof, or with its rooms lifted over a passage. */
+function onPosts(volume: Volume, host: Host, extension: HouseExtension, made: Volume, turned: boolean): Volume {
+  const { storeys } = extension;
+  const posts = carriedBy(host, extension, made, postsOf(host, extension) ?? []);
+  if (!hasRoom(extension)) return { ...made, posts, ivyDensity: 0, facade: 'plain', interior: 'none', base: { style: 'none' }, stages: [] } as Volume;
+  const floor = host.tops[0]!;
+  const raised = { ...made, posts, elevation: volume.elevation + floor, height: made.height - floor, levels: storeys - 1, base: { style: 'none' }, terrace: 0, ivyDensity: 0 } as Volume;
+  return { ...raised, openings: windows(raised, { ...extension, storeys: storeys - 1 }, volume, turned) };
 }
 
 const cover = (volume: Volume): object => {
@@ -166,7 +198,7 @@ function windows(made: Volume, { kind, side, depth, storeys }: HouseExtension, h
 export function uncovered(volume: Volume, host: Host, extensions: readonly HouseExtension[]): Volume {
   const covers = extensions.filter((entry) => entry.host === volume.id);
   if (covers.length === 0) return volume;
-  const hidden = new Set(host.openings.filter((opening) => covers.some((entry) => entry.side === opening.side && opening.y0 < topOf(host, entry) + (entry.kind === 'wing' ? entry.rise * 0.6 : 0)
+  const hidden = new Set(host.openings.filter((opening) => covers.some((entry) => entry.side === opening.side && opening.y1 > overWall(host, entry) && opening.y0 < topOf(host, entry) + (entry.kind === 'wing' ? entry.rise * 0.6 : 0)
     && Math.abs(entry.at - opening.along) < (entry.width + opening.width) / 2 + 0.15)).map(({ id }) => id));
   return hidden.size === 0 ? volume : { ...volume, openings: volume.openings.filter(({ id }) => !hidden.has(id)) };
 }

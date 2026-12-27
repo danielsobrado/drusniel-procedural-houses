@@ -136,8 +136,10 @@ const house = editHouse(recipe, edits);
   after a pull, how far it came and what stopped it. Without parts it gives the reason.
 - `turnExtension` moves one to the next wall with room, `raiseExtension` gives a wing another storey, `removeExtension` takes it away and
   the wall behind it comes back.
-- Village houses on the ground and free-form buildings with straight walls and a pitched roof take extensions. Round, leaning or ruined
-  walls, jettied floors, houses on a plinth, towers and manors do not, and say so.
+- Houses, barns, towers and manors take extensions, and so do free-form buildings with round, leaning, jettied or raised walls. An
+  extension against a round wall reaches into it; one beside a plinth or stilts stands at the height of the floor. What has no room
+  inside, or is too low, takes none and says so. Walls that cannot be pulled are listed without grips.
+- An extension with `posts: true` stands on posts, and a lean-to on posts is an open porch.
 - Sizes and distances are in [`config/extensions.yaml`](../config/extensions.yaml).
 
 ## Materials

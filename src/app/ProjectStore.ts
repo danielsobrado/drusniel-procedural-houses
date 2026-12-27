@@ -99,6 +99,15 @@ export class ProjectStore {
     }
   }
 
+  /** Whether somebody has been here before. */
+  public static get used(): boolean {
+    try {
+      return window.localStorage.getItem(LAB.app.storageKey) !== null;
+    } catch {
+      return false;
+    }
+  }
+
   public static stored(): Project {
     try {
       const text = window.localStorage.getItem(LAB.app.storageKey);

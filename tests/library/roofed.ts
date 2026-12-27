@@ -1,5 +1,5 @@
 import type { HouseEdits, HouseMesh, HouseRecipe } from '../../src/library/index';
-import { stretched } from '../../src/library/extend/editHouse';
+import { editHouse, stretched } from '../../src/library/extend/editHouse';
 import { outOfHost } from '../../src/library/extend/hosts';
 import { groundOf, topOf } from '../../src/library/extend/rules';
 
@@ -29,6 +29,12 @@ function topOver({ parts }: HouseMesh, spots: readonly (readonly [number, number
   return tops;
 }
 
+/** How far an extension's outer corners are rounded off, on the outside of its walls. */
+function roundedBy(designed: HouseRecipe, edits: HouseEdits, id: string): number {
+  const made = (editHouse(designed, edits).composition.primitives as unknown as { id: string; thickness: number; footprint?: { family: string; cornerRadius: number } }[]).find((entry) => entry.id === id);
+  return made?.footprint?.family === 'rounded' ? made.footprint.cornerRadius + made.thickness / 2 : 0;
+}
+
 /** Spots on the extensions of a house, and just behind them in the house, where it would rain in. `designed` is the recipe before its edits. */
 export function rainsIn(designed: HouseRecipe, edits: HouseEdits, mesh: HouseMesh): string[] {
   const { hosts } = stretched(designed, edits);
@@ -39,7 +45,13 @@ export function rainsIn(designed: HouseRecipe, edits: HouseEdits, mesh: HouseMes
     // Half a metre of the house belongs to the joint.
     const [w, e, s, n] = [x0 - (extension.side === 'right' ? 0.5 : 0), x1 + (extension.side === 'left' ? 0.5 : 0), z0 - (extension.side === 'front' ? 0.5 : 0), z1 + (extension.side === 'back' ? 0.5 : 0)];
     const spots: [number, number][] = [];
-    for (let x = w + 0.15; x < e - 0.1; x += 0.13) for (let z = s + 0.15; z < n - 0.1; z += 0.13) spots.push(outOfHost(host, x, z));
+    const round = roundedBy(designed, edits, extension.id);
+    // Beyond a rounded corner there is no house to keep dry.
+    const beyond = (x: number, z: number): boolean => {
+      const [u, out] = across ? [Math.min(x - x0, x1 - x), extension.side === 'front' ? z1 - z : z - z0] : [Math.min(z - z0, z1 - z), extension.side === 'right' ? x1 - x : x - x0];
+      return u < round && out < round && Math.hypot(round - u, round - out) > round;
+    };
+    for (let x = w + 0.15; x < e - 0.1; x += 0.13) for (let z = s + 0.15; z < n - 0.1; z += 0.13) if (!beyond(x, z)) spots.push(outOfHost(host, x, z));
     const top = topOf(host, extension);
     const wet = topOver(mesh, spots).filter((y) => y < top - 0.12).length;
     return wet > 0 ? [`${extension.id} ${across ? 'across' : 'along'} ${extension.side}: ${wet} of ${spots.length} spots`] : [];

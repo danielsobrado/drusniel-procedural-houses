@@ -31,6 +31,7 @@ import {
 } from './ShapeRuin.js';
 import { offsetShapePolygon } from './ShapeEnvelope.js';
 import { createShapeRoofHeightField } from './ShapeRoofHeight.js';
+import { isOpenShape, normalizeShapePosts, openShapeSemantics } from './ShapePosts.js';
 
 export const SHAPE_ROOF_FAMILIES = Object.freeze(['hip', 'gable', 'shed', 'bell', 'cone', 'spire', 'flat']);
 
@@ -85,6 +86,7 @@ export function normalizeShapeVolume(source) {
     ...normalizeShapeProfile(source, height),
     crown: normalizeShapeCrown(source.crown),
     ...(ruin && ruin.amount > 0 ? { ruin } : {}),
+    ...normalizeShapePosts(source.posts),
     roof: Object.freeze({
       family: roofFamily,
       axis: shapeChoice(roof.axis, 'ridge direction', 'width', ['width', 'depth']),
@@ -193,7 +195,7 @@ export function planShapeVolume(primitive) {
               : family,
       connected: true,
     })),
-    rpg: {
+    rpg: isOpenShape(primitive) ? openShapeSemantics(primitive) : {
       // One slab per straight run of the profile, so collision follows batters and setbacks.
       collisionSlabs: sections.slice(0, -1).map((bottom, index) => ({
         id: index ? `${primitive.id}:shell-${index}` : `${primitive.id}:shell`,

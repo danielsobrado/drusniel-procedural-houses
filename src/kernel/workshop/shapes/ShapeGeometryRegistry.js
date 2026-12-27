@@ -12,6 +12,7 @@ import { buildShapeFeatures } from './ShapeFeatureBuilder.js';
 import { buildShapeGrounding } from './ShapeGrounding.js';
 import { clipShapeMeshSet } from './ShapeRoofOcclusion.js';
 import { buildShapeCrown } from './ShapeCrownBuilder.js';
+import { buildShapePosts } from './ShapePosts.js';
 
 const builders = new Map([
   [
@@ -26,6 +27,7 @@ const builders = new Map([
   ['facade', (plan, meshes, recipe) => buildShapeFacade(plan, clipShapeMeshSet(meshes, plan, { roofs: false }), recipe)],
   ['ivy', buildShapeIvy],
   ['supports', (plan, meshes) => buildShapeSupports(plan, meshes.supports)],
+  ['posts', buildShapePosts],
   ['traversal', buildShapeTraversal],
   ['features', buildShapeFeatures],
   ['ground', buildShapeGrounding],

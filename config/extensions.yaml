@@ -33,8 +33,11 @@ kinds:
     starts: { width: 3.4, depth: 1.8 }
     # Rise over the whole depth.
     pitch: 0.36
-    # Its low wall.
+    # Its low wall, and the low side of its roof when it stands open on posts.
     wall: 2
+    open: 2.2
+# The size of a new porch: a gabled roof on posts, before the door where there is room.
+porch: { width: 3, depth: 1.8 }
 # How far a wall of the house itself may be pulled, and its ridge.
 stretch: { least: 3, most: 16, ridge: [0.5, 6] }
 # The front wing that the L-shaped cottage is designed with.

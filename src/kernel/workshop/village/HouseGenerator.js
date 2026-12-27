@@ -87,7 +87,7 @@ const emptySets = () => ({ stone: [], mortar: [], wood: [], roof: [], metal: [],
  */
 export function buildVillageHouse(recipe, sets, kit = new HouseKit(recipe, sets)) {
   const { house, added } = extendDesign(designFor(recipe), recipe);
-  const hosts = [...house.hosts, ...added.flatMap(({ storeys }) => storeys.flatMap((storey) => Object.values(storeyHosts(storey))))];
+  const hosts = [...house.hosts, ...added.flatMap(({ storeys }) => storeys.filter(({ open }) => !open).flatMap((storey) => Object.values(storeyHosts(storey))))];
   const resolved = resolveWorkshopOpeningLayout(recipe, house.openings, hosts);
   const facades = new Map(house.storeys.map((storey) => [storey.id, (kit.sketch ? blockStorey : buildStorey)(kit, storey, resolved)]));
   house.build(kit, { resolved, facades });

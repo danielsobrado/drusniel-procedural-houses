@@ -73,9 +73,13 @@ test('the wall follows the finger', () => {
 
 test('a design that has no walls to pull says why', () => {
   const nowhere = { recipe: recipeOf(start), bounds: { min: [0, 0, 0], max: [1, 1, 1] } } as const;
-  const { handles, reason } = sizeHandles(withPreset(start, 'elenoria-house-round'), nowhere);
-  expect(handles).toHaveLength(0);
-  expect(reason).toMatch(/curved walls|leaning/u);
+  const keep = sizeHandles(withPreset(start, 'castle-keep'), nowhere);
+  expect(keep.handles).toHaveLength(0);
+  expect(keep.reason).toContain('no room inside');
+  // Round walls stay where they are, and still can be built against.
+  const round = withPreset(start, 'elenoria-house-round');
+  expect(sizeHandles(round, nowhere)).toEqual({ handles: [], reason: null });
+  expect(withPartAction(round, null, 'wing').part).not.toBeNull();
 });
 
 const COTTAGES = ['house-cottage', 'zuraldi-house-cottage'] as const;
@@ -155,7 +159,9 @@ test('what is built on can be turned, raised and taken away, and says why not', 
   const zuraldi = winged('zuraldi-house-cottage');
   expect(withPartAction(zuraldi.project, zuraldi.part, 'raise').message).toContain('one storey');
   const tower = withPartAction(withPreset(start, HOUSE_PRESETS.find(({ id }) => createHouseRecipe(id).archetype === 'tower')?.id as string), null, 'wing');
-  expect(tower.message).toContain('Only houses');
+  expect([tower.message, tower.project.edits.extensions.length]).toEqual([null, 1]);
+  const gate = withPartAction(withPreset(start, HOUSE_PRESETS.find(({ id }) => createHouseRecipe(id).archetype === 'gatehouse')?.id as string), null, 'wing');
+  expect(gate.message).toContain('no room inside');
 });
 
 test('paint kept under a number is carried over when a project is opened', () => {

@@ -164,13 +164,21 @@ export function findRooms(parts: readonly OpenPart[], bounds: HouseBounds, walk:
   const outdoors: { readonly floor: number; readonly cell: number }[] = [];
   for (const door of openings) {
     if (door.kind === 'window' || door.height < WAY_IN) continue;
-    const [x, z] = insideOf(door);
+    let [x, z] = insideOf(door);
     const floor = Math.max(0, walk.floorUnder(x, z, door.centre[1] + DOORSTEP) ?? 0);
     if (rooms.some((room) => Math.abs(room.floor - floor) < 0.55 && room.has(x, z))) continue;
     const level = Math.round(floor * 20);
     let walls = wallsAt.get(level);
     if (!walls) wallsAt.set(level, walls = wallsOver(parts, openings, floor, grid));
-    const start = Math.floor((z - grid.z0) / ROOM_CELL) * grid.columns + Math.floor((x - grid.x0) / ROOM_CELL);
+    const cellAt = (): number => Math.floor((z - grid.z0) / ROOM_CELL) * grid.columns + Math.floor((x - grid.x0) / ROOM_CELL);
+    let start = cellAt();
+    // A door post may stand a little into the room.
+    for (const by of [0.5, 0.7]) {
+      if (walls[start] === 0) break;
+      [x, z] = insideOf(door, by);
+      start = cellAt();
+    }
+    if (rooms.some((room) => Math.abs(room.floor - floor) < 0.55 && room.has(x, z))) continue;
     if (walls[start] !== 0 || outdoors.some((spot) => spot.floor === level && spot.cell === start)) continue;
     const found = flood(walls, grid, start);
     if (!found) {

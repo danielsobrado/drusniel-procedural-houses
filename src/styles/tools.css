@@ -54,7 +54,10 @@
 }
 
 .paint-bar header { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 4px 14px; }
-.paint-bar header span { color: var(--ink-soft); }
+.paint-bar header { flex-wrap: wrap; gap: 4px 10px; }
+.paint-bar header p { flex: 1; min-width: 180px; }
+.paint-bar header .segmented button { white-space: nowrap; }
+.paint-bar header p span { color: var(--ink-soft); }
 .paint-materials { display: flex; gap: 8px; overflow-x: auto; padding: 4px 14px 12px; scrollbar-width: thin; scrollbar-color: var(--raised-strong) transparent; }
 .paint-materials .swatch { flex: 0 0 84px; }
 .paint-materials .swatch i { height: 46px; }
@@ -64,11 +67,71 @@
 
 @media (max-width: 1023px), (max-height: 499px) {
   .paint-bar { bottom: calc(var(--tabs-bar) + 8px); width: calc(100% - 16px); }
-  [data-open="library"] .paint-bar, [data-open="inspector"] .paint-bar { display: none; }
+  .paint-bar .icon-button, .paint-bar .segmented button { min-width: 44px; min-height: 44px; }
+  [data-open="library"] :is(.paint-bar, .quick-bar), [data-open="inspector"] :is(.paint-bar, .quick-bar) { display: none; }
 }
 
 @media (max-height: 499px) and (orientation: landscape) {
   .paint-bar { bottom: 8px; left: calc((100% + var(--side)) / 2); width: min(560px, calc(100% - var(--side) - 16px)); }
+}
+
+/* What to do with the house, and the surface it is done to */
+.quick-bar {
+  position: absolute;
+  z-index: 4;
+  bottom: 14px;
+  left: 50%;
+  display: grid;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  gap: 6px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--overlay);
+  transform: translateX(-50%);
+}
+.quick-surface { display: flex; align-items: center; gap: 4px; }
+.quick-surface select { flex: 1; min-width: 0; height: 36px; padding: 0 8px; border: 0; border-radius: 9px; background: var(--raised); }
+.quick-surface .icon-button { visibility: hidden; }
+.has-surface .quick-surface .icon-button { visibility: visible; }
+.has-surface .quick-surface select { font-weight: 620; }
+.quick-actions { display: flex; gap: 6px; }
+.quick-action {
+  display: flex;
+  flex: 1;
+  min-width: 96px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: var(--raised);
+  font-size: var(--text-title);
+  font-weight: 600;
+}
+.quick-action[data-quick="leave"], .is-walking .quick-surface, .is-walking .quick-action { display: none; }
+.is-walking .quick-action[data-quick="leave"] { display: flex; }
+@media (hover: hover) { .quick-action:hover { background: var(--raised-strong); } }
+[data-on-stage="house"] .toast { bottom: 128px; }
+
+.lab-canvas.is-pointing { cursor: pointer; }
+.surface-label, .surface-hint { position: absolute; z-index: 2; top: 0; left: 0; border-radius: 8px; background: var(--overlay); color: var(--ink); white-space: nowrap; }
+.surface-label { padding: 4px 9px; margin: 14px 0 0 14px; font-size: var(--text-small); pointer-events: none; }
+.surface-label.is-left { margin-left: -14px; translate: -100% 0; }
+.surface-hint { display: flex; align-items: center; padding-left: 12px; margin-top: -18px; translate: -50% -100%; }
+.surface-hint::after { position: absolute; bottom: -6px; left: calc(50% - 6px); border: 6px solid transparent; border-bottom: 0; border-top-color: var(--overlay); content: ""; }
+
+@media (max-width: 1023px), (max-height: 499px) {
+  .quick-bar { bottom: calc(var(--tabs-bar) + 8px); }
+  :is(.quick-surface, .surface-hint, .part-bar header) .icon-button, .quick-surface select { min-width: 44px; min-height: 44px; }
+  [data-on-stage="house"] .toast { bottom: calc(var(--tabs-bar) + 122px); }
+}
+
+@media (max-height: 499px) and (orientation: landscape) {
+  .quick-bar { bottom: 8px; left: calc((100% + var(--side)) / 2); grid-auto-flow: column; align-items: center; }
+  .quick-surface select { max-width: 200px; }
+  [data-on-stage="house"] .toast { bottom: 76px; }
 }
 
 /* Sizes. The button is a finger wide; what is seen of it is the ::before. */
@@ -222,10 +285,11 @@
 }
 
 /* What can be built on to a house, in the bar of the walls */
-.part-bar .wall-hint { max-width: 60ch; margin: 0; }
+.part-bar header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.part-bar .wall-hint { flex: 1; max-width: 60ch; margin: 0; }
 .part-bar.is-refused .wall-hint { color: var(--ink); font-weight: 600; }
 .part-rows { display: flex; flex-wrap: wrap; gap: 6px 20px; }
 .part-rows .wall-options { max-width: 100%; }
 @media (max-width: 1023px), (max-height: 499px) {
-  .part-bar .chip { min-height: 40px; }
+  .part-bar .chip { min-height: 44px; }
 }

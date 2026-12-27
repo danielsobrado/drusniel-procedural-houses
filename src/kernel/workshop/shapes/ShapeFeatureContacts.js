@@ -1,3 +1,4 @@
+import { isOpenShape } from './ShapePosts.js';
 import { WorkshopSpatialIndex } from '../spatial/WorkshopSpatialIndex.js';
 import { resolveShapeRoofJunctions } from './ShapeRoofJunctions.js';
 
@@ -16,7 +17,7 @@ export function resolveShapeFeatureContacts(plans) {
   const entries = new Map();
   for (const plan of plans) {
     if (plan.primitive.kind !== 'curved-volume') continue;
-    entries.set(plan.id, { plan, ownerId: plan.id, roofOnly: false });
+    entries.set(plan.id, { plan, ownerId: plan.id, roofOnly: isOpenShape(plan.primitive) });
     for (const feature of plan.features ?? []) if (feature.child) {
       entries.set(feature.child.id, { plan: feature.child, ownerId: plan.id, roofOnly: Boolean(feature.openSides) });
     }

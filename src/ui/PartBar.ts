@@ -1,4 +1,5 @@
 import type { ExtensionKind } from '../library/index';
+import { icon } from './icons';
 
 /** A part that can be taken hold of. */
 export interface PartChoice {
@@ -6,16 +7,20 @@ export interface PartChoice {
   readonly label: string;
   /** `house` for what was designed: that can be pulled, not taken away. */
   readonly kind: 'house' | ExtensionKind;
+  /** It stands open on posts. */
+  readonly posts?: boolean;
 }
 
-export type PartAction = 'wing' | 'lean-to' | 'turn' | 'raise' | 'remove';
+export type PartAction = 'wing' | 'lean-to' | 'porch' | 'turn' | 'raise' | 'posts' | 'remove';
 
 export interface PartBarHost {
   select(id: string): void;
   act(action: PartAction): void;
+  close(): void;
 }
 
 const HINT = 'Drag a grip';
+const NO_GRIPS = 'These walls stay as they are. Build on to them.';
 
 /** Parts of the house and what can be built on it, below the stage while it is pulled. */
 export class PartBar {
@@ -23,6 +28,8 @@ export class PartBar {
   private readonly message = document.createElement('p');
   private readonly rows = document.createElement('div');
   private shown = '';
+  private hint = HINT;
+  private refusal: string | null = null;
 
   public constructor(parent: HTMLElement, host: PartBarHost) {
     this.bar.className = 'wall-bar part-bar';
@@ -31,11 +38,15 @@ export class PartBar {
     this.message.className = 'wall-hint';
     this.message.setAttribute('role', 'status');
     this.rows.className = 'part-rows';
-    this.bar.append(this.message, this.rows);
+    const head = document.createElement('header');
+    head.innerHTML = `<button class="icon-button" type="button" data-close aria-label="Done" title="Done (Escape)">${icon('check')}</button>`;
+    head.prepend(this.message);
+    this.bar.append(head, this.rows);
     parent.append(this.bar);
     this.bar.addEventListener('click', ({ target }) => {
-      const { part, act } = (target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
-      if (part !== undefined) host.select(part);
+      const { part, act, close } = (target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
+      if (close !== undefined) host.close();
+      else if (part !== undefined) host.select(part);
       else if (act !== undefined) host.act(act as PartAction);
     });
   }
@@ -52,16 +63,19 @@ export class PartBar {
 
   /** Says what stood in the way, until the next thing works. */
   public say(message: string | null): void {
-    this.message.textContent = message ?? HINT;
+    this.refusal = message;
+    this.message.textContent = message ?? this.hint;
     this.bar.classList.toggle('is-refused', message !== null);
   }
 
-  public render(parts: readonly PartChoice[], selected: string | null): void {
-    const kind = parts.find(({ id }) => id === selected)?.kind;
-    const chip = (act: PartAction, label: string): string => `<button class="chip" type="button" data-act="${act}">${label}</button>`;
+  public render(parts: readonly PartChoice[], selected: string | null, grips: boolean): void {
+    this.hint = grips ? HINT : NO_GRIPS;
+    this.say(this.refusal);
+    const { kind, posts = false } = parts.find(({ id }) => id === selected) ?? {};
+    const chip = (act: PartAction, label: string, more = ''): string => `<button class="chip" type="button" data-act="${act}"${more}>${label}</button>`;
     const html = `
       <div class="wall-options"><div class="chips" role="radiogroup" aria-label="Part">${parts.map(({ id, label }) => `<button class="chip" type="button" role="radio" data-part="${id}" aria-checked="${id === selected}">${label}</button>`).join('')}</div></div>
-      <div class="wall-options"><div class="chips">${chip('wing', '+ Wing')}${chip('lean-to', '+ Lean-to')}${kind && kind !== 'house' ? chip('turn', 'Other side') + (kind === 'wing' ? chip('raise', 'Storeys') : '') + chip('remove', 'Remove') : ''}</div></div>`;
+      <div class="wall-options"><div class="chips">${chip('wing', '+ Wing')}${chip('lean-to', '+ Lean-to')}${chip('porch', '+ Porch')}${kind && kind !== 'house' ? chip('turn', 'Other side') + (kind === 'wing' ? chip('raise', 'Storeys') : '') + chip('posts', 'On posts', ` aria-pressed="${posts}"`) + chip('remove', 'Remove') : ''}</div></div>`;
     if (html === this.shown) return;
     // The button that was pressed keeps the focus of the keyboard.
     const { part, act } = (document.activeElement as HTMLElement | null)?.dataset ?? {};

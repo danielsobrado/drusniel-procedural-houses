@@ -10,6 +10,7 @@ import { resolveShapeFeatures } from './ShapeFeatures.js';
 import { resolveShapeGroundings } from './ShapeGrounding.js';
 import { resolveShapeFeatureContacts } from './ShapeFeatureContacts.js';
 import { resolveShapeInterior } from './ShapeInterior.js';
+import { isOpenShape } from './ShapePosts.js';
 
 export function resolveShapeChemistry(plans) {
   const contacts = [],
@@ -53,6 +54,7 @@ export function resolveShapeChemistry(plans) {
           topBoundary: other.topBoundary,
           curve: other.curve,
           primitive: other.primitive,
+          ...(isOpenShape(other.primitive) ? { roofOnly: true } : {}),
         });
         if (plan.id < other.id)
           contacts.push({
@@ -64,7 +66,7 @@ export function resolveShapeChemistry(plans) {
             derivationKey: `join:${plan.id}:${other.id}`,
           });
       }
-      if (plan.primitive.elevation > tolerance.position) {
+      if (plan.primitive.elevation > tolerance.position && !plan.primitive.posts) {
         const boundary = plan.boundary;
         const stride = Math.max(1, Math.floor(boundary.length / 4));
         const belowCandidates = index
@@ -112,7 +114,7 @@ export function resolveShapeChemistry(plans) {
     if (plan.primitive.kind === 'curved-wall') {
       for (const id of index.queryBounds(plan.bounds, { excludeIds: [plan.id] })) {
         const other = byId.get(id), a = plan.primitive, b = other.primitive;
-        if (b.kind !== 'curved-volume' || a.elevation + a.height <= b.elevation || b.elevation + b.height <= a.elevation) continue;
+        if (b.kind !== 'curved-volume' || isOpenShape(b) || a.elevation + a.height <= b.elevation || b.elevation + b.height <= a.elevation) continue;
         // A wall can pass clean through a tower with every sample outside it, so test edge crossings
         // against the shell at the bottom, middle and top of the shared height band.
         const bottom = Math.max(a.elevation, b.elevation), top = Math.min(a.elevation + a.height, b.elevation + b.height);

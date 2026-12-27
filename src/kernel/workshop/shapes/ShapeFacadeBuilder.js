@@ -4,6 +4,7 @@ import { createShapeRoofSurface } from './ShapeRoofSurface.js';
 import { shapeRandom } from './ShapeMesh.js';
 import { buildShapeWindowBoxes } from './ShapeWindowBoxes.js';
 import { shapeAgingSurface } from './ShapeWeathering.js';
+import { windowGroups } from './ShapeWindowPairs.js';
 import { buildShapeShutters } from './ShapeShutterBuilder.js';
 
 const SURROUND = 0.16;
@@ -19,6 +20,9 @@ export function buildShapeFacade(plan, meshes, recipe) {
     const v = 0.72 + shapeRandom(recipe.seed, p.id, 'timber-frame', key) * 0.22;
     return [v, v, v];
   };
+  const posts = windowGroups(plan, surface).flatMap((run) => run.slice(1).map(({ opening, u }, index) => ({ from: run[index].u, to: u, bottom: opening.bottom, top: opening.bottom + opening.height })));
+  /** A stud between two windows in one frame ends below and above them. */
+  const inFrame = (u, y) => posts.find(({ from, to, bottom, top }) => [0, surface.length].some((round) => u + round > from && u + round < to) && y > bottom - 0.1 && y < top + 0.14);
   function patch(u0, u1, y0, y1, color, along = false) {
     const steps = Math.max(1, Math.ceil((u1 - u0) / 0.18));
     for (let i = 0; i < steps; i++) {
@@ -51,7 +55,11 @@ export function buildShapeFacade(plan, meshes, recipe) {
     const bays = Math.max(4, Math.round(surface.length / 2));
     for (let bay = 0; bay < bays; bay++) {
       const u = (surface.length * bay) / bays;
-      patch(u - 0.065, u + 0.065, sill - 0.1, p.height, tint(`post:${bay}`));
+      const frame = posts.find(({ bottom, top }) => inFrame(u, (bottom + top) / 2));
+      if (frame) {
+        patch(u - 0.065, u + 0.065, sill - 0.1, frame.bottom - 0.09, tint(`post:${bay}`));
+        patch(u - 0.065, u + 0.065, frame.top + 0.17, p.height, tint(`post:${bay}`));
+      } else patch(u - 0.065, u + 0.065, sill - 0.1, p.height, tint(`post:${bay}`));
       const end = (surface.length * (bay + 1)) / bays;
       const startY = p.height - Math.min(1.15, p.height * 0.3),
         endY = p.height - 0.2;

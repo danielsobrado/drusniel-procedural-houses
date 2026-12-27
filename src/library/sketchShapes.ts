@@ -2,7 +2,7 @@ import { planRegisteredShape, shapeCapability } from '../kernel/workshop/shapes/
 import { createShapeRoofHeightField } from '../kernel/workshop/shapes/ShapeRoofHeight.js';
 import { createShapeRoofSurface } from '../kernel/workshop/shapes/ShapeRoofSurface.js';
 import { createShapeWallSurface } from '../kernel/workshop/shapes/ShapeWallSurface.js';
-import { volumesOf, type Volume } from './extend/hosts';
+import { outOfHost, volumesOf, type Volume } from './extend/hosts';
 import type { HouseRecipe } from './HouseRecipe';
 import type { SketchSlot } from './sketchHouse';
 
@@ -73,6 +73,20 @@ function sketchWalls(clay: Clay, plan: Plan, slot: SketchSlot): void {
   }
 }
 
+/** What a volume stands on, or its roof when it has no walls. */
+function sketchPosts(clay: Clay, volume: Volume): void {
+  const top = volume.elevation > 0.05 ? volume.elevation : volume.height;
+  const at = ([x, z]: readonly number[], dx: number, y: number, dz = 0): Point => {
+    const [wx, wz] = outOfHost({ at: volume.position, turn: volume.rotation }, x! + dx, z! + dz);
+    return [wx, y, wz];
+  };
+  for (const foot of volume.posts!.feet) {
+    clay.quad('wall', at(foot, -0.1, 0), at(foot, 0.1, 0), at(foot, 0.1, top), at(foot, -0.1, top));
+    clay.quad('wall', at(foot, 0, 0, -0.1), at(foot, 0, 0, 0.1), at(foot, 0, top, 0.1), at(foot, 0, top, -0.1));
+  }
+  for (const [ax, az, bx, bz] of volume.posts!.beams) clay.quad('wall', at([ax!, az!], 0, top - 0.2), at([bx!, bz!], 0, top - 0.2), at([bx!, bz!], 0, top), at([ax!, az!], 0, top));
+}
+
 /** A roof over a rectangle, cut along its ridge and across its slopes. */
 function sketchPitched(clay: Clay, { position, rotation, thickness, roof }: Volume, field: RoofField): void {
   const [cos, sin] = [Math.cos((rotation * Math.PI) / 180), Math.sin((rotation * Math.PI) / 180)];
@@ -137,7 +151,8 @@ export function sketchShapes(recipe: HouseRecipe): SketchParts | null {
       sketchPath(clay, plan);
       continue;
     }
-    sketchWalls(clay, plan, volume.kind === 'curved-wall' ? 'detail' : 'wall');
+    if (volume.posts) sketchPosts(clay, volume);
+    if (!volume.posts || volume.elevation > 0.05) sketchWalls(clay, plan, volume.kind === 'curved-wall' ? 'detail' : 'wall');
     if (volume.kind !== 'curved-volume' || !volume.roof) continue;
     const field = createShapeRoofHeightField(volume as never) as unknown as RoofField | null;
     if (field) sketchPitched(clay, volume, field);

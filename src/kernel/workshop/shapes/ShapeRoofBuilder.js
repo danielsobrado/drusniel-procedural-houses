@@ -14,6 +14,7 @@ import {
 import { buildShapeProfileRail } from './ShapeProfileRail.js';
 import { addWallPatch, wallSolidBands } from './ShapeWallSurface.js';
 import { hasShapeRuin } from './ShapeRuin.js';
+import { isOpenShape } from './ShapePosts.js';
 
 // Overhangs show boarded sarking from below; bare slate there reads as a hole in the roof.
 const SOFFIT_TONE = Object.freeze([0.78, 0.74, 0.7]);
@@ -92,6 +93,8 @@ export function buildShapeRoof(plan, sourceMeshes, recipe) {
       const d = [a[0], Math.max(a[1], surface.heightAt(a[0], a[2]) - gableTopDrop), a[2]];
       if (surface.wall.clockwise) core.quad(a, b, c, d, coreTone);
       else core.quad(d, c, b, a, coreTone);
+      // Under an open roof the back of its gable is seen too.
+      if (isOpenShape(p)) core.quad(...(surface.wall.clockwise ? [d, c, b, a] : [a, b, c, d]), coreTone.map((v) => v * 0.8));
       continue;
     }
     const maxH = Math.max(h0, h1);

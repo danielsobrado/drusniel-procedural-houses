@@ -29,8 +29,7 @@ const MODES: readonly { readonly id: ShownMode; readonly label: string; readonly
 
 const TOOLS: readonly Command[] = [
   { id: 'reroll', label: 'Next seed', icon: 'dice', title: 'Next seed (R)' },
-  { id: 'resize', label: 'Resize', icon: 'resize', title: 'Pull the house to another size (S)' },
-  { id: 'paint', label: 'Paint', icon: 'paint', title: 'Give one part its own material (P)' },
+  { id: 'reset', label: 'Back to the design', icon: 'reset', title: 'Undo every change to this house' },
   { id: 'camera', label: 'Camera', icon: 'camera', title: 'Views and turntable' },
   { id: 'compare', label: 'Compare', icon: 'compare', title: 'Compare two versions (C)' }
 ];
@@ -108,6 +107,7 @@ export class Shell {
           <div class="segmented mode-switch" role="group" aria-label="What is on stage">
             ${MODES.map(({ id, label, title }) => `<button type="button" data-mode="${id}" title="${title}">${label}</button>`).join('')}
           </div>
+          <button class="button wide-only" type="button" data-command="panels" title="Every design and every setting">${icon('library')}Library and settings</button>
           <button class="button wide-only" type="button" data-command="share">${icon('link')}Share</button>
           <button class="button wide-only" type="button" data-command="export">${icon('cube')}Export</button>
           <button class="icon-button" type="button" popovertarget="lab-menu" aria-label="Menu" title="Menu">${icon('more')}</button>
@@ -168,7 +168,7 @@ export class Shell {
   public onInsets(callback: (insets: ViewInsets) => void): void {
     const report = (): void => callback(this.insets());
     const observer = new ResizeObserver(report);
-    for (const element of this.root.querySelectorAll('.viewport, .topbar, .tabs, .sheet, .paint-bar, .wall-bar')) observer.observe(element);
+    for (const element of this.root.querySelectorAll('.viewport, .topbar, .tabs, .sheet, .paint-bar, .wall-bar, .quick-bar')) observer.observe(element);
     report();
   }
 
@@ -206,9 +206,14 @@ export class Shell {
     this.root.setAttribute('aria-busy', String(busy));
   }
 
+  /** On wide screens the library and the settings can make room for the stage. */
+  public setPanels(shown: boolean): void {
+    this.root.dataset.panels = shown ? 'shown' : 'hidden';
+    this.setPressed('panels', shown);
+  }
+
   public setPainting(painting: boolean): void {
     this.root.classList.toggle('is-painting', painting);
-    this.setPressed('paint', painting);
   }
 
   public setPressed(command: string, pressed: boolean): void {
@@ -289,7 +294,7 @@ export class Shell {
     const { open } = this.root.dataset;
     const sheet = open === 'none' ? undefined : size(`.${open}-sheet`);
     const top = size('.topbar').height;
-    const paint = Math.max(...[...this.root.querySelectorAll('.paint-bar, .wall-bar')].map((bar) => bar.getBoundingClientRect().height), 0);
+    const paint = Math.max(...[...this.root.querySelectorAll('.paint-bar, .wall-bar, .quick-bar')].map((bar) => bar.getBoundingClientRect().height), 0);
     return this.low.matches
       ? { top, right: sheet?.width ?? 0, bottom: paint, left: tabs.width }
       : { top, right: 0, bottom: Math.max(tabs.height + paint, sheet?.height ?? 0), left: 0 };

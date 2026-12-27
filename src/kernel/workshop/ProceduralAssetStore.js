@@ -155,12 +155,14 @@ function normalizeVariant(source, archetype) {
   return { variant };
 }
 
+const EDITED = new Set(['house', 'tower', 'square-tower', 'manor']);
+
 /** Extensions and pulled walls belong to the recipe of a house of one archetype. In a free-form house they become volumes. */
 function normalizeEdits(source, archetype) {
   if (source.edits == null) return {};
   const edits = normalizeHouseEdits(source.edits);
   if (!edits) return {};
-  if (archetype !== 'house' || source.composition?.primitives?.length) throw new Error('Only a house of one archetype keeps edits in its recipe. For a free-form house, use editHouse.');
+  if (!EDITED.has(archetype) || source.composition?.primitives?.length) throw new Error('Only a house, tower or manor of one archetype keeps edits in its recipe. For a free-form house, use editHouse.');
   return { edits };
 }
 

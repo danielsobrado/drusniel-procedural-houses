@@ -39,9 +39,11 @@ npm run dev
 
 - **House:** 424 designs to start from. Change the shape, roofs, materials, age and seed, shuffle with locks on what should stay,
   give single walls and roofs a material of their own, and compare two versions.
-- **Resize** a house by pulling its walls, eaves or ridge. A clay model follows the finger, and everything you did not touch keeps its
+- **Tap a roof, a wall or a window** and it says whose it is. Shape, Paint and Walk then start from there, and it stays chosen when the house is built again.
+- **Paint** that surface alone or every one of its kind, and give it back what it had.
+- **Shape** a house by pulling its walls, eaves or ridge. A clay model follows the finger, and everything you did not touch keeps its
   stones, timbers and paint.
-- **Build on to it:** while you resize, add a wing or a lean-to and pull it longer, wider, higher or along its wall. Roofs join by
+- **Build on to it:** while you shape it, add a wing, a lean-to or a porch on posts to a house, a barn, a tower or a manor, and pull it longer, wider, higher or along its wall. Roofs join by
   themselves, the new rooms have doors and windows, and whatever is in the way is named.
 - **Village:** the designs of ten peoples set out round a square, as many houses as you like. Townsfolk of that land walk its streets, its own
   trees and rocks stand round it, the ground rises and falls under its houses, chimneys smoke, and in Frostgard it snows, with ice on the eaves and fires burning in braziers. All of that comes from the [other Drusniel projects](#other-drusniel-projects).

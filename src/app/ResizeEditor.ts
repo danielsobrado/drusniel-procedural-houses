@@ -96,6 +96,11 @@ export class ResizeEditor {
     return (choices.find(({ id }) => id === this.part) ?? choices[0])?.id ?? null;
   }
 
+  /** Whether the chosen part can be pulled, and not only built on to. */
+  public get hasGrips(): boolean {
+    return this.handles.length > 0;
+  }
+
   /** Pixels at the bottom of the stage where no grip can be reached. */
   public setCovered(pixels: number): void {
     this.overlay.setCovered(pixels);

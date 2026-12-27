@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import type { SceneLook } from '../app/Project';
-import { createFootprint, type Footprint, type HouseBounds, type HouseLevel, type HouseMesh, type HousePart, type HouseRecipe, type HouseSketch } from '../library/index';
+import { createFootprint, type Footprint, type HouseBounds, type HouseLevel, type HouseMesh, type HouseRecipe, type HouseSketch } from '../library/index';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
-import { createGroundContact, createHouseObject, createSunShafts, housePartOf, type GroundContact, type HouseBuilder, type HouseObject, type ShaftSource } from '../library/three/index';
+import { createGroundContact, createHouseObject, createSunShafts, type GroundContact, type HouseBuilder, type HouseObject, type ShaftSource } from '../library/three/index';
 import { seededRandom } from '../app/villageLayout';
 import { hasOpenArch } from './openArch';
 import { distanceToFeet, placesAtFeet, wearFeet, type Standing } from './feet';
@@ -11,7 +11,6 @@ import type { Visitable } from './OpenHouses';
 import { SketchView } from './SketchView';
 
 const GRASS_REACH = 34;
-const HIGHLIGHT_SECONDS = 0.9;
 
 export function boxOf({ bounds }: HouseMesh): THREE.Box3 {
   return new THREE.Box3(new THREE.Vector3(...bounds.min), new THREE.Vector3(...bounds.max));
@@ -27,7 +26,6 @@ export class HouseScene {
   private furnished: { readonly object: HouseObject; readonly source: ShaftSource } | null = null;
   /** Colours those rooms with the day; beams are for who walks in. */
   private readonly shafts = createSunShafts();
-  private highlight: THREE.Mesh | null = null;
   private walk: HouseWalkMap | null = null;
   private foot: { readonly footprint: Footprint; readonly contact: GroundContact } | null = null;
   private readonly clay = new SketchView();
@@ -86,12 +84,12 @@ export class HouseScene {
   }
 
   /** Builds and shows a recipe. False when a newer one overtook it. */
-  public async show(recipe: HouseRecipe, level: HouseLevel, regions: boolean): Promise<boolean> {
+  public async show(recipe: HouseRecipe, level: HouseLevel): Promise<boolean> {
     this.building?.abort();
     const building = new AbortController();
     this.building = building;
     try {
-      const meshes = await this.builder.build(recipe, { levels: [level], components: regions, signal: building.signal });
+      const meshes = await this.builder.build(recipe, { levels: [level], signal: building.signal });
       if (building.signal.aborted) return false;
       this.replace(createHouseObject(recipe, meshes));
       return true;
@@ -186,38 +184,6 @@ export class HouseScene {
     this.stage.invalidate();
   }
 
-  /** The part under a point of the canvas, in -1..1. */
-  public pick(pointer: THREE.Vector2): HousePart | undefined {
-    const caster = new THREE.Raycaster();
-    caster.setFromCamera(pointer, this.stage.camera);
-    const [hit] = caster.intersectObjects(this.group.children, true).filter(({ object }) => object !== this.highlight);
-    return hit && housePartOf(hit.object);
-  }
-
-  /** Lights a painted region up for a moment. */
-  public flash(region: string): void {
-    this.clearFlash();
-    const found = this.house?.object.children.filter((child) => housePartOf(child)?.region?.id === region) as THREE.Mesh[] | undefined;
-    if (!found?.length) return;
-    const material = new THREE.MeshBasicNodeMaterial({ color: '#8fc1d4', transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    const highlight = new THREE.Mesh(undefined, material);
-    highlight.geometry.dispose();
-    highlight.geometry = (found[0] as THREE.Mesh).geometry;
-    for (const other of found.slice(1)) highlight.add(new THREE.Mesh(other.geometry, material));
-    this.group.add(highlight);
-    this.highlight = highlight;
-    let left = HIGHLIGHT_SECONDS;
-    const fade = (seconds: number): boolean => {
-      left -= seconds;
-      material.opacity = Math.max(0, 0.6 * (left / HIGHLIGHT_SECONDS));
-      if (left > 0 && this.highlight === highlight) return true;
-      this.stage.tasks.delete(fade);
-      if (this.highlight === highlight) this.clearFlash();
-      return false;
-    };
-    this.stage.tasks.add(fade);
-  }
-
   /** The house for a walk, which opens it. */
   public visitables(): Visitable[] {
     const { mesh, house } = this;
@@ -231,7 +197,6 @@ export class HouseScene {
   }
 
   private replace(next: HouseObject): void {
-    this.clearFlash();
     this.house?.dispose();
     this.furnished?.object.dispose();
     this.furnished = null;
@@ -251,13 +216,5 @@ export class HouseScene {
 
   private applyWireframe({ materials }: HouseObject): void {
     for (const material of materials) (material as THREE.MeshStandardNodeMaterial).wireframe = this.wireframe;
-  }
-
-  private clearFlash(): void {
-    if (!this.highlight) return;
-    this.highlight.removeFromParent();
-    (this.highlight.material as THREE.Material).dispose();
-    this.highlight = null;
-    this.stage.invalidate();
   }
 }

@@ -31,6 +31,7 @@ import { isHouseOpen, noteOpening } from './OpenHouseMode.js';
 import { wornMerlon } from './ProceduralWorkshopMerlonWear.js';
 import { tagOpeningGeometry, tagStructureGeometry } from './ProceduralWorkshopSemantics.js';
 import { buildArchetypeSets, hasArchetypeGenerator } from './ProceduralWorkshopArchetypes.js';
+import { buildBodyExtensions } from './village/BuiltBodies.js';
 import { gatehouseTowerDimensions, roundTowerDimensions } from './ProceduralWorkshopTowerDimensions.js';
 import { createGradedWorkshopMaterials } from './ProceduralWorkshopGradedMaterials.js';
 
@@ -1286,6 +1287,9 @@ function addFlowerBox(sets, recipe, {
   }
 }
 
+/** The openings of a manor's front as designed. */
+export const manorOpenings = (recipe) => createManorFacadeOpenings(recipe, recipe.width, recipe.height, recipe.towerSide !== 'none');
+
 /** The lasting name of every numbered window of a manor's front and tower; for edits saved under the number. */
 export function manorOpeningKeys(recipe) {
   const hasTower = recipe.towerSide !== 'none';
@@ -1550,9 +1554,9 @@ function createGeometrySets(recipe) {
     return buildArchetypeSets(recipe, createEmptySets());
   }
   if (recipe.archetype === 'wall') return buildWall(recipe);
-  if (recipe.archetype === 'tower') return buildTower(recipe);
-  if (recipe.archetype === 'square-tower') return buildSquareTower(recipe);
-  if (recipe.archetype === 'manor') return buildManor(recipe);
+  if (recipe.archetype === 'tower') return buildBodyExtensions(recipe, buildTower(recipe));
+  if (recipe.archetype === 'square-tower') return buildBodyExtensions(recipe, buildSquareTower(recipe));
+  if (recipe.archetype === 'manor') return buildBodyExtensions(recipe, buildManor(recipe), manorOpenings(recipe));
   return buildGatehouse(recipe);
 }
 

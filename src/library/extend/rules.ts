@@ -1,4 +1,5 @@
 import { clamp, RULES, snap, type ExtensionKind, type HouseExtension, type HouseSide } from './edits';
+import { layPosts, POST, underBeams, waysOut } from '../../kernel/workshop/village/PostLayout.js';
 import { before, isAcross, wallLength, type Block, type Host } from './hosts';
 
 /** What an edit came to: as it was asked for, or the nearest that can be built and why. */
@@ -14,6 +15,31 @@ const ROOF = 0.14;
 const SLACK = 1e-6;
 
 export const topOf = (host: Host, { kind, storeys, height }: HouseExtension): number => (kind === 'lean-to' ? height : host.tops[Math.min(storeys, host.tops.length) - 1]!);
+
+/** Whether an extension on posts has a room over them, and not just a roof. */
+export const hasRoom = ({ kind, storeys, posts }: HouseExtension): boolean => !posts || (kind === 'wing' && storeys > 1);
+
+/** The height its posts have to carry: the floor of the room over them, or the foot of the roof. */
+const carried = (host: Host, extension: HouseExtension): number => (extension.kind === 'lean-to' ? extension.height : host.tops[0]!);
+
+/** The lowest part of an extension over the wall it stands against: what is below is seen, and walked through. */
+export function overWall(host: Host, extension: HouseExtension): number {
+  if (!extension.posts) return 0;
+  return extension.kind === 'lean-to' ? extension.height + extension.rise - 0.25 : underBeams(carried(host, extension), hasRoom(extension));
+}
+
+/** Its posts from the left end of its wall and out from it, or null when they would stand in somebody's way. */
+export function postsOf(host: Host, extension: HouseExtension): [number, number][] | null {
+  const { side, at, width, depth } = extension;
+  const doors = host.openings.filter((opening) => opening.door && opening.side === side && opening.y0 < 0.6);
+  const face = (isAcross(side) ? host.depth : host.width) / 2;
+  const out = side === 'front' || side === 'right' ? 1 : -1;
+  const paths = host.blocks.filter(({ way, y1 }) => way && y1 < 0.6).map(({ x0, x1, z0, z1 }) => {
+    const [a0, a1, n0, n1] = isAcross(side) ? [x0, x1, z0, z1] : [z0, z1, x0, x1];
+    return { u0: a0 - at + width / 2, u1: a1 - at + width / 2, v0: Math.min(out * n0, out * n1) - face, v1: Math.max(out * n0, out * n1) - face };
+  });
+  return layPosts(width, depth, [...waysOut(doors, extension), ...paths]) as [number, number][] | null;
+}
 
 /** The ground an extension covers, in the frame of its host. */
 export const groundOf = (host: Pick<Host, 'width' | 'depth'>, { side, at, width, depth }: HouseExtension): Omit<Block, 'what' | 'y0' | 'y1'> => before(host, side, at - width / 2, at + width / 2, depth);
@@ -33,10 +59,14 @@ export function mostRise(host: Host, extension: HouseExtension): { readonly rise
   const under = (limit: number, reason: string): void => { if (limit < rise) [rise, why] = [limit, reason]; };
   const leans = kind === 'lean-to';
   if (!leans && top > eaves - 0.05) {
-    under(host.ridge - RULES.ridge - top, 'Its ridge stays under that of the house.');
+    under(host.ridge - RULES.ridge - top, host.ridge < eaves + 0.1 ? 'The house has a flat roof, and no ridge can run into it.' : 'Its ridge stays under that of the house.');
     return { rise, why };
   }
-  under(eaves - 0.05 - top, 'It stays under the eaves.');
+  // Where the wall draws back the roof runs on up to it.
+  const drawn = host.setBack(side, at - width / 2, at + width / 2, top + (leans ? rise : 0));
+  const slope = leans ? 1 + drawn / depth : 1;
+  under((eaves - 0.05 - top) / slope, 'It stays under the eaves.');
+  if (host.broken) under((host.broken(side, at - width / 2, at + width / 2) - 0.1 - top) / slope, 'The wall is broken there.');
   if (!host.merges) {
     for (let out = 0; out <= 1; out += 0.1) {
       const over = eaveAt(host, side, at, out);
@@ -68,20 +98,27 @@ function conflictOn(host: Host, extension: HouseExtension, others: readonly Hous
   if (depth < depths[0]! - SLACK) return `A ${label.toLowerCase()} is at least ${depths[0]} m deep.`;
   if (depth > depths[1]! + SLACK) return `A ${label.toLowerCase()} is at most ${depths[1]} m deep.`;
   if (storeys > host.tops.length) return 'It is no taller than the house.';
-  if (Math.abs(at) + width / 2 > wallLength(host, side) / 2 - RULES.corner + SLACK) return 'The wall ends there.';
+  if (Math.abs(at) + width / 2 > host.reach(side) + SLACK) return host.reach(side) < wallLength(host, side) / 2 - RULES.corner - SLACK ? 'The wall curves away there.' : 'The wall ends there.';
+  if (extension.posts && host.floor > 0) return 'The house stands above the ground: what is built on to it is carried already.';
   const ground = groundOf(host, extension);
   const top = topOf(host, extension) + extension.rise;
   // What stands on the roof is only in the way of a roof that runs up to it.
   const roof = kind === 'wing' && storeys === host.tops.length ? before(host, side, at - width / 2, at + width / 2, -Math.min(1.6, (isAcross(side) ? host.depth : host.width) / 3)) : null;
+  if (extension.posts && underBeams(carried(host, extension), hasRoom(extension)) < POST.head - SLACK) return 'Its beams would hang too low to walk under.';
+  const over = overWall(host, extension);
   for (const block of host.blocks) {
-    if (block.y0 < top && block.y1 > 0.02 && meets(ground, block)) return `${block.what} is in the way.`;
+    if (block.way && block.y1 <= over) continue;
+    // Below a raised floor there is only what the posts would run through.
+    const below = block.y1 <= 0.1 && host.floor > 0;
+    if (below ? !block.way && block.y1 < -0.3 && block.y1 > 0.3 - host.floor && meets(ground, block) : block.y0 < top && block.y1 > 0.02 && meets(ground, block)) return `${block.what} is in the way.`;
     if (roof && block.y0 >= host.tops.at(-1)! - 1.2 && meets(roof, block)) return `${block.what} is in the way.`;
   }
+  if (extension.posts && !postsOf(host, extension)) return `Its posts would stand in the way${host.blocks.some(({ way, y1, ...box }) => way && y1 < 0.6 && meets(ground, box)) ? ' on the path' : ' of the door'}.`;
   const near = others.find((other) => other.id !== extension.id && other.host === host.id && meets(ground, groundOf(host, other), RULES.corner));
   return near ? `${labelOf(near)} is in the way.` : null;
 }
 
-export const labelOf = ({ kind, id }: Pick<HouseExtension, 'kind' | 'id'>): string => `${RULES.kinds[kind].label} ${/\d+$/u.exec(id)?.[0] ?? ''}`.trim();
+export const labelOf = ({ kind, id, posts, storeys }: Pick<HouseExtension, 'kind' | 'id'> & Partial<HouseExtension>): string => `${posts && kind === 'wing' && storeys === 1 ? 'Porch' : RULES.kinds[kind].label} ${/\d+$/u.exec(id)?.[0] ?? ''}`.trim();
 
 /** The same extension with a roof that fits, or the reason why none does. */
 function roofed(host: Host, extension: HouseExtension): { readonly extension: HouseExtension | null; readonly why: string | null } {
@@ -104,7 +141,7 @@ export function fitExtension(host: Host, asked: HouseExtension, others: readonly
   if (!conflict) return { extension: asked, conflict: null };
   const { width: [, widest], depth: depths } = RULES.kinds[asked.kind];
   const narrow = narrowest(host, asked.kind);
-  const half = wallLength(host, asked.side) / 2;
+  const half = host.reach(asked.side);
   let best: HouseExtension | null = null;
   let least = Infinity;
   const [depth, width] = [clamp(asked.depth, depths), clamp(asked.width, [narrow, widest!])];
@@ -112,7 +149,7 @@ export function fitExtension(host: Host, asked: HouseExtension, others: readonly
     for (let w = width; w >= narrow - SLACK; w = snap(w - 2 * RULES.snap)) {
       const cost = Math.abs(d - asked.depth) + Math.abs(w - asked.width);
       if (cost >= least) break;
-      const reach = half - RULES.corner - w / 2;
+      const reach = half - w / 2;
       for (let off = 0; cost + off < least && off <= 2 * half; off = snap(off + RULES.snap)) {
         for (const at of off === 0 ? [asked.at] : [asked.at - off, asked.at + off]) {
           if (Math.abs(at) > reach + SLACK) continue;
@@ -152,7 +189,7 @@ export function pullExtension(host: Host, from: HouseExtension, change: (value: 
 /** An extension of the usual size in the middle of a wall. */
 export function plainExtension(host: Host, kind: ExtensionKind, side: HouseSide, id: string): HouseExtension {
   const rules = RULES.kinds[kind];
-  const width = Math.min(rules.starts.width, snap(wallLength(host, side) - 2 * RULES.corner - 0.05));
+  const width = Math.min(rules.starts.width, snap(2 * host.reach(side) - 0.05));
   const depth = rules.starts.depth;
   const rise = Math.round((kind === 'wing' ? (rules.pitch * width) / 2 : rules.pitch * depth) * 10) / 10;
   return { id, kind, host: host.id, side, at: 0, width: Math.max(width, narrowest(host, kind)), depth, rise, storeys: 1, height: RULES.kinds['lean-to'].wall };

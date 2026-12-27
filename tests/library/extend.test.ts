@@ -48,8 +48,8 @@ test('there is room for only so much, and the reason is said', () => {
 });
 
 test('a building that takes nothing says why', () => {
-  expect(editableParts(normalizeHouseRecipe({ archetype: 'tower' }), NO_EDITS)).toEqual({ parts: [], reason: 'Only houses take a wing or a lean-to.' });
-  expect(editableParts(designed('house-barn'), NO_EDITS).reason).toContain('plinth');
+  expect(editableParts(normalizeHouseRecipe({ archetype: 'gatehouse' }), NO_EDITS)).toEqual({ parts: [], reason: 'It has no room inside to add to.' });
+  expect(editableParts(designed('castle-keep'), NO_EDITS).reason).toContain('no room inside');
 });
 
 test('edits from elsewhere are checked by name', () => {

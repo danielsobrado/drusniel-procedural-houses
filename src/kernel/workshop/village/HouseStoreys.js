@@ -73,9 +73,11 @@ export function storeyRoot(storey) {
  * full length and the side walls butt between them, so corners are closed
  * without two walls occupying the same volume.
  */
-function wallSpan(facade, thickness) {
-  const inset = facade.side === 'left' || facade.side === 'right' ? thickness : 0;
-  return { start: inset, end: facade.length - inset };
+function wallSpan({ side, length }, thickness, skip = []) {
+  const ends = { right: ['front', 'back'], left: ['back', 'front'] }[side];
+  // Where a side is left out nothing closes the corner, and the wall runs to the end.
+  const inset = (end) => (ends && !skip.includes(ends[end]) ? thickness : 0);
+  return { start: inset(0), end: length - inset(1) };
 }
 
 /** Facade-centred opening → wall-centred opening, for the course packer. */
@@ -90,10 +92,10 @@ function openingsForSpan(openings, facade, span, baseShift) {
 }
 
 /** Packed field-stone courses along one facade, leaving real voids for its openings. */
-export function layStoneWall(kit, facade, { thickness, openings = [], ground = false }) {
+export function layStoneWall(kit, facade, { thickness, openings = [], ground = false, skip }) {
   const baseShift = ground ? GROUND_SINK : 0;
   const y0 = facade.y0 - baseShift;
-  const span = wallSpan(facade, thickness);
+  const span = wallSpan(facade, thickness, skip);
   const centre = facadePoint(facade, (span.start + span.end) / 2, 0, -thickness / 2);
   const bedding = [];
   const stones = buildWallCourses(kit.recipe, {
@@ -180,8 +182,8 @@ export function layQuoins(kit, facade, { thickness, ground = false, roofed = fal
 }
 
 /** One continuous plaster shell across a facade; openings are inserts standing proud of it. */
-export function layPlasterWall(kit, facade, { thickness, openings = [] }) {
-  const span = wallSpan(facade, thickness);
+export function layPlasterWall(kit, facade, { thickness, openings = [], skip }) {
+  const span = wallSpan(facade, thickness, skip);
   for (const sheet of wallShell(kit, facade, { ...span, depth: thickness, d: -thickness / 2, openings })) kit.add('mortar', sheet);
 }
 
@@ -189,8 +191,8 @@ export function layPlasterWall(kit, facade, { thickness, openings = [] }) {
  * Vertical board cladding: a backing panel with varied-width hand-sawn planks
  * and battens over the joints, broken around openings, and heavy corner columns.
  */
-export function layBoardWall(kit, facade, { thickness, openings = [] }) {
-  const span = wallSpan(facade, thickness);
+export function layBoardWall(kit, facade, { thickness, openings = [], skip }) {
+  const span = wallSpan(facade, thickness, skip);
   // The boards stand upright, so their grain does too.
   for (const sheet of wallShell(kit, facade, { ...span, depth: thickness, d: -thickness / 2, openings })) kit.add('wood', quarterTurnUv(sheet));
   const extents = openings.map((opening) => {
@@ -263,7 +265,7 @@ export function buildStorey(kit, storey, resolved) {
     const openings = resolved.get(host.id) ?? [];
     kit.within(host, () => kit.lane(host.id, () => {
       if (storey.wall === 'stone') {
-        kit.lane('wall', () => layStoneWall(kit, facade, { thickness, openings, ground: storey.ground }));
+        kit.lane('wall', () => layStoneWall(kit, facade, { thickness, openings, ground: storey.ground, skip: storey.skip }));
         if (storey.quoins !== false) {
           kit.lane('quoins', () => layQuoins(kit, facade, {
             thickness,
@@ -277,11 +279,11 @@ export function buildStorey(kit, storey, resolved) {
           roofed: storey.roofed ?? false,
         });
       } else if (storey.wall === 'boards') {
-        layBoardWall(kit, facade, { thickness, openings });
+        layBoardWall(kit, facade, { thickness, openings, skip: storey.skip });
       } else if (storey.wall === 'logs') {
         layLogWall(kit, facade, { thickness, openings, phase: side === 'front' || side === 'back' ? 0 : 1 });
       } else {
-        layPlasterWall(kit, facade, { thickness, openings });
+        layPlasterWall(kit, facade, { thickness, openings, skip: storey.skip });
         const { braces = 'none', spacing = 1.5, rails = [] } = frameFor(storey, side);
         timberFrame(kit, framing[side], { braces, spacing, rails, openings });
       }

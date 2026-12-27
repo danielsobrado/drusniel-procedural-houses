@@ -101,6 +101,12 @@
   scrollbar-color: var(--raised-strong) transparent;
 }
 
+@media (min-width: 1024px) and (min-height: 500px) {
+  [data-panels="hidden"].app-shell { grid-template-columns: 0 minmax(0, 1fr) 0; }
+  [data-panels="hidden"] :is(.tabs, .sheet) { display: none; }
+}
+.button[aria-pressed="true"] { background: var(--raised-strong); }
+
 /* Laid over the viewport */
 .stage-label {
   position: absolute;

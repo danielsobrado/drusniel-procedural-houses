@@ -1,5 +1,8 @@
+import { isOpenShape } from './ShapePosts.js';
+
 export function shapeProductDomains(plan, recipe) {
   if (plan.primitive.kind === 'traversal') return ['traversal'];
+  if (isOpenShape(plan.primitive)) return ['posts', 'roof'];
   return [
     'walls',
     'ground',
@@ -8,6 +11,7 @@ export function shapeProductDomains(plan, recipe) {
     ...(plan.crown ? ['crown'] : []),
     ...(plan.primitive.facade === 'timber' || plan.primitive.shutters || plan.decorations?.some((d) => d.role === 'window-box') ? ['facade'] : []),
     ...(plan.supports?.length ? ['supports'] : []),
+    ...(plan.primitive.posts ? ['posts'] : []),
     ...(recipe.ivy ? ['ivy'] : []),
   ];
 }
@@ -50,7 +54,9 @@ export function shapeProductKey(recipe, plan, domain) {
     primitive: body(n.primitive, false),
   }));
   const shape =
-    domain === 'supports'
+    domain === 'posts'
+      ? { primitive: body(p, false) }
+      : domain === 'supports'
       ? { id: p.id, label: p.label, supports: plan.supports }
       : domain === 'ground'
         ? { primitive: body(p), terrace: p.terrace, ground: plan.ground, neighbors }
@@ -85,6 +91,7 @@ export function shapeProductKey(recipe, plan, domain) {
               primitive: body(p, true, true),
               facade: p.facade,
               shutters: p.shutters,
+              apart: p.suppressed?.filter((key) => key.startsWith('pair:')),
               decorations: plan.decorations?.filter((d) => d.role === 'window-box'),
               roof: p.facade === 'timber' ? p.roof : null,
               neighbors,
@@ -101,6 +108,7 @@ export function shapeProductKey(recipe, plan, domain) {
                 neighbors,
                 flatCoping: p.roof?.family === 'flat',
                 interior: plan.interior,
+                apart: p.suppressed?.filter((key) => key.startsWith('pair:')),
                 // Masonry courses follow the roof underside, so they rebuild with the roof.
                 roof: p.surface === 'masonry' || p.boarding ? [p.roof, Boolean(plan.roofReplaced)] : null,
               };
@@ -108,6 +116,7 @@ export function shapeProductKey(recipe, plan, domain) {
     walls: ['walls', 'trim', 'deck', 'inserts', 'boards', 'glazing', 'metal', 'glow'],
     roof: ['roof', 'shakes', 'walls', 'trim', 'deck', 'inserts', 'metal', 'flashing'],
     supports: ['supports'],
+    posts: ['inserts', 'trim', 'deck'],
     crown: ['walls', 'trim', 'deck'],
     ivy: ['foliage'],
     traversal: ['deck', 'trim', 'supports', 'rails'],

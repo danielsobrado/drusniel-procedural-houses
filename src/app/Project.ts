@@ -115,6 +115,16 @@ export function withPreset(project: Project, preset: string): Project {
   return { ...project, scene, mode: project.mode === 'walls' && project.walls.house ? 'walls' : 'house', preset, custom: null, changes: {}, edits: NO_EDITS, reshape: AS_DESIGNED, level: 'near' };
 }
 
+const madeOf = ({ changes, edits, reshape, level }: Project): string => JSON.stringify([changes, edits, reshape, level]);
+
+/** The house as it was designed, in the light and the place it stands in. */
+export function resetHouse(project: Project): Project {
+  const { changes } = project.custom ? { changes: {} } : startProject(project.preset);
+  return { ...project, changes, edits: NO_EDITS, reshape: AS_DESIGNED, level: 'near' };
+}
+
+export const isAltered = (project: Project): boolean => madeOf(project) !== madeOf(resetHouse(project));
+
 /** Where the controls go back to on a double tap. */
 export function startingPoint(project: Project): Project {
   return { ...project, changes: {}, edits: NO_EDITS, reshape: AS_DESIGNED, level: 'near', scene: { ...SCENE, ...lookOf(project.scene.time) }, village: { ...VILLAGE, people: project.village.people, hills: LAB.peoples[project.village.people].hills }, walls: { ...project.walls, list: [], next: LAB.walls.look } };

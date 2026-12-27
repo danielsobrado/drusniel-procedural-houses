@@ -170,7 +170,6 @@ function houseGroups(project: Project): ControlGroup[] {
 }
 
 function materialGroups(project: Project): ControlGroup[] {
-  const present = recipe(project);
   const families: readonly (readonly [string, string])[] = [['walls', 'Walls'], ['stone', 'Dressed stone'], ['wood', 'Timber'], ['roof', 'Roof'], ['metal', 'Ironwork']];
   return [{
     id: 'materials', tab: 'material', label: 'Materials',
@@ -180,13 +179,13 @@ function materialGroups(project: Project): ControlGroup[] {
       const ownOf = (from: HouseRecipe): string | null => from.materialDefaults[family] ?? (family === 'walls' ? from.materialDefaults.mortar : null) ?? null;
       return {
         type: 'swatches', id: `material-${family}`, label, words: 'texture material plaster brick thatch',
-        options: [{ id: AS_DESIGNED, label: 'As designed' }, ...materialOptions(family, present)],
+        options: [{ id: AS_DESIGNED, label: 'As designed' }, ...materialOptions(family, base)],
         read: (current) => {
           const id = ownOf(recipe(current));
           return id === null || id === ownOf(base) ? AS_DESIGNED : id;
         },
         write: (current, value) => {
-          const next = withHouseMaterial(recipe(current), family, value === AS_DESIGNED ? ownOf(base) : value);
+          const next = withHouseMaterial({ ...recipe(current), materialLibrary: base.materialLibrary }, family, value === AS_DESIGNED ? ownOf(base) : value);
           return change(current, { materialDefaults: next.materialDefaults });
         }
       };

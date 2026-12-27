@@ -50,8 +50,13 @@
         "depth": 1.8
       },
       "pitch": 0.36,
-      "wall": 2
+      "wall": 2,
+      "open": 2.2
     }
+  },
+  "porch": {
+    "width": 3,
+    "depth": 1.8
   },
   "stretch": {
     "least": 3,
