@@ -343,7 +343,11 @@ function shedInfill(kit, surface, material) {
  * `gableEnds` maps 'start' (−a) and 'end' (+a) to 'plaster', 'boards' or null
  * (open — for an end that runs into another roof). Hipped roofs have no gables.
  */
-export function buildRoof(kit, spec, { gableEnds = { start: 'plaster', end: 'plaster' }, gableFrame = false, tiles = null } = {}) {
+export function buildRoof(kit, spec, options = {}) {
+  return kit.lane(`${kit.structure?.id ?? ''} roof`, () => layRoof(kit, spec, options));
+}
+
+function layRoof(kit, spec, { gableEnds = { start: 'plaster', end: 'plaster' }, gableFrame = false, tiles = null } = {}) {
   // A hand-built ridge is never quite straight: a few centimetres of settle
   // unless the design asks for its own sag.
   const sag = spec.sag ?? (0.04 + kit.random() * 0.08) * Math.min(1.5, (spec.x1 - spec.x0 + spec.z1 - spec.z0) / 12);
@@ -354,14 +358,7 @@ export function buildRoof(kit, spec, { gableEnds = { start: 'plaster', end: 'pla
     const columns = Math.max(2, Math.ceil(face.span(1) / 0.9));
     kit.addAll('roof', deckGeometries(face, rows, columns, gabled));
   }
-  if (!surface.shed) ridgeCaps(kit, surface);
-  const slantLength = surface.shed
-    ? Math.hypot(2 * surface.eaves, surface.rise * surface.eaves / surface.halfDepth)
-    : Math.hypot(surface.eaves, surface.rise * surface.eaves / surface.halfDepth);
-  const useTiles = tiles ?? kit.recipe.detail >= 3;
-  if (useTiles) addTiles(kit, faces, slantLength);
-  else addBattens(kit, faces, slantLength);
-  addRoofTrim(kit, surface, faces, { gabled, gableEnds, deck: DECK_THICKNESS });
+  if (!kit.sketch) dressRoof(kit, surface, faces, { gabled, gableEnds, tiles });
   if (surface.shed) {
     shedInfill(kit, surface, kit.recipe.walls === 'logs' || gableEnds.start === 'boards' ? 'boards' : 'plaster');
   } else if (gabled) {
@@ -370,8 +367,20 @@ export function buildRoof(kit, spec, { gableEnds = { start: 'plaster', end: 'pla
       const material = gableEnds[key] === 'plaster' && kit.recipe.walls === 'logs' ? 'boards' : gableEnds[key];
       if (!material) continue;
       gablePanel(kit, surface, end, material);
-      if (gableFrame && material === 'plaster') gableTimbers(kit, surface, end);
+      if (gableFrame && material === 'plaster' && !kit.sketch) gableTimbers(kit, surface, end);
     }
   }
   return surface;
+}
+
+/** Ridge, tiles or battens, and the timbers under the eaves. */
+function dressRoof(kit, surface, faces, { gabled, gableEnds, tiles }) {
+  if (!surface.shed) ridgeCaps(kit, surface);
+  const slantLength = surface.shed
+    ? Math.hypot(2 * surface.eaves, surface.rise * surface.eaves / surface.halfDepth)
+    : Math.hypot(surface.eaves, surface.rise * surface.eaves / surface.halfDepth);
+  const useTiles = tiles ?? kit.recipe.detail >= 3;
+  if (useTiles) addTiles(kit, faces, slantLength);
+  else addBattens(kit, faces, slantLength);
+  addRoofTrim(kit, surface, faces, { gabled, gableEnds, deck: DECK_THICKNESS });
 }

@@ -1286,6 +1286,14 @@ function addFlowerBox(sets, recipe, {
   }
 }
 
+/** The lasting name of every numbered window of a manor's front and tower; for edits saved under the number. */
+export function manorOpeningKeys(recipe) {
+  const hasTower = recipe.towerSide !== 'none';
+  const front = createManorFacadeOpenings(recipe, recipe.width, recipe.height, hasTower).filter(({ key }) => key);
+  return [...front.map(({ componentId, key }) => [componentId, key]),
+    ...(recipe.windows && hasTower ? [['window-1', 'structure-tower-window-1'], [`window-${front.length + 2}`, 'structure-tower-window-2']] : [])];
+}
+
 function createManorFacadeOpenings(recipe, width, height, hasTower, hostId = 'structure-main') {
   if (!recipe.windows) return [];
   const bayCount = Math.max(3, Math.min(6, Math.round(width / 1.8)));
@@ -1319,6 +1327,7 @@ function createManorFacadeOpenings(recipe, width, height, hasTower, hostId = 'st
         radius: openingWidth * 0.36,
         door: false,
         componentId: `window-${currentWindow}`,
+        key: `${hostId}-floor-${floor}-bay-${bay + 1}`,
         componentLabel: `Window ${currentWindow}`,
         hostId,
       });
@@ -1369,6 +1378,7 @@ function buildManor(recipe) {
         springHeight: 0.68,
         radius: 0.22,
         componentId: 'window-1',
+        key: 'structure-tower-window-1',
         componentLabel: 'Tower window 1',
         hostId: towerHostId,
       },
@@ -1379,6 +1389,7 @@ function buildManor(recipe) {
         springHeight: 0.64,
         radius: 0.2,
         componentId: `window-${mainWindowCount + 2}`,
+        key: 'structure-tower-window-2',
         componentLabel: 'Tower window 2',
         hostId: towerHostId,
       },

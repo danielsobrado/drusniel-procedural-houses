@@ -71,6 +71,57 @@
   .paint-bar { bottom: 8px; left: calc((100% + var(--side)) / 2); width: min(560px, calc(100% - var(--side) - 16px)); }
 }
 
+/* Sizes. The button is a finger wide; what is seen of it is the ::before. */
+.size-overlay { position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+.size-handle {
+  position: absolute;
+  top: -15px;
+  left: -15px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: none;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+.size-handle[hidden] { display: none; }
+.size-handle::before {
+  position: absolute;
+  inset: 6px;
+  border: 2px solid var(--accent-ink);
+  border-radius: 5px;
+  background: var(--accent);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  content: '';
+}
+.size-handle:focus-visible { outline: 2px solid #fff; border-radius: 8px; }
+.size-handle.is-pulled { cursor: grabbing; }
+.size-handle.is-pulled::before { background: #fff; }
+.size-handle span {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 2px);
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--overlay);
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.size-overlay.is-pulling .size-handle:not(.is-pulled) { visibility: hidden; }
+.size-handle.is-left span { right: calc(100% + 2px); left: auto; }
+
+@media (max-width: 1023px), (max-height: 499px) {
+  .size-handle { top: -22px; left: -22px; width: 44px; height: 44px; }
+  .size-handle::before { inset: 12px; }
+  /* Beside each other, labels would cover each other. */
+  .size-handle span, .size-handle.is-left span { top: calc(100% - 6px); right: auto; left: 50%; transform: translateX(-50%); }
+}
+
 /* Walls */
 .wall-overlay { position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
 .wall-overlay svg { position: absolute; width: 100%; height: 100%; }

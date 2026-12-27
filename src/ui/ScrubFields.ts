@@ -11,6 +11,8 @@ export interface ScrubHost {
   value(control: RangeControl): number;
   change(control: RangeControl, value: number, commit: boolean): void;
   reset(control: RangeControl): void;
+  /** The drag was given up: everything goes back to where it began. */
+  cancel(): void;
 }
 
 interface Drag {
@@ -71,7 +73,10 @@ export class ScrubFields {
     element.addEventListener('pointerdown', (event) => this.begin(event));
     element.addEventListener('pointermove', (event) => this.move(event));
     element.addEventListener('pointerup', (event) => this.end(event));
-    element.addEventListener('pointercancel', (event) => this.end(event, true));
+    element.addEventListener('pointercancel', (event) => {
+      if (event.pointerId !== this.drag?.pointerId) return;
+      if (!this.cancel()) this.drag = null;
+    });
     element.addEventListener('keydown', (event) => this.key(event));
     element.addEventListener('keyup', () => this.settleKeys());
     element.addEventListener('focusout', () => this.settleKeys());
@@ -80,6 +85,16 @@ export class ScrubFields {
   /** True while a finger is changing a value. */
   public get active(): boolean {
     return this.drag?.moving === true;
+  }
+
+  /** Gives a running drag up. False when there is none. */
+  public cancel(): boolean {
+    const { drag } = this;
+    if (!drag?.moving) return false;
+    this.drag = null;
+    drag.field.classList.remove('is-dragging');
+    this.host.cancel();
+    return true;
   }
 
   private find(event: Event): { field: HTMLElement; control: RangeControl } | null {
@@ -131,7 +146,7 @@ export class ScrubFields {
     this.apply(drag, false);
   }
 
-  private end(event: PointerEvent, cancelled = false): void {
+  private end(event: PointerEvent): void {
     const { drag } = this;
     if (drag === null || drag.pointerId !== event.pointerId) {
       return;
@@ -140,7 +155,7 @@ export class ScrubFields {
     drag.field.classList.remove('is-dragging');
     if (drag.moving) {
       this.apply(drag, true);
-    } else if (!cancelled) {
+    } else {
       this.tap(drag, event.timeStamp);
     }
   }

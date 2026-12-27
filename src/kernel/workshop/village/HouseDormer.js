@@ -13,7 +13,11 @@ const CHEEK = 0.1;
  * line). The dormer's cheeks and roof run back into the host roof until they
  * meet it; the part inside the attic is never visible.
  */
-export function buildDormer(kit, roof, { at, side, width = 1.0, height = 0.9, reach = 0.78, pitch = 42 }) {
+export function buildDormer(kit, roof, spec) {
+  kit.lane('dormer', () => raiseDormer(kit, roof, spec));
+}
+
+function raiseDormer(kit, roof, { at, side, width = 1.0, height = 0.9, reach = 0.78, pitch = 42 }) {
   const r = Math.min(roof.wallRatio * 0.98, Math.max(0.2, reach * roof.wallRatio));
   const base = roof.height(r, at);
   const top = base + height + 0.3;
@@ -48,8 +52,8 @@ export function buildDormer(kit, roof, { at, side, width = 1.0, height = 0.9, re
     }));
   }
 
-  const facade = centredFacade([frontPoint[0], frontPoint[2]], normal, halfWidth * 2, base, top);
-  buildWindow(kit, facade, {
+  const facade = kit.sketch ? null : centredFacade([frontPoint[0], frontPoint[2]], normal, halfWidth * 2, base, top);
+  if (facade) buildWindow(kit, facade, {
     centerX: 0,
     bottom: 0.14,
     width,

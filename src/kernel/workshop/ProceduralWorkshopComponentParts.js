@@ -92,7 +92,8 @@ function geometryEntry(part, index) {
 
 function materialRegion(component, slot, recipe, sourceRegion = null) {
   const region = sourceRegion ?? {
-    id: workshopMaterialRegionId(component.id, slot),
+    id: workshopMaterialRegionId(component.key ?? component.id, slot),
+    ...(component.key ? { inheritsFrom: workshopMaterialRegionId(component.id, slot) } : {}),
     componentId: component.id,
     label: `${component.label} · ${slot === 'mortar' ? 'walls' : slot}`,
     family: slot,
@@ -361,6 +362,7 @@ function inferredOpeningAnchors(entries, structures) {
     if (!hint || !['door', 'window'].includes(hint.kind)) continue;
     const group = hintedGroups.get(hint.id) ?? {
       id: hint.id,
+      key: hint.key ?? null,
       label: hint.label,
       kind: hint.kind,
       attachmentPosition: hint.attachmentPosition ?? null,
@@ -379,6 +381,7 @@ function inferredOpeningAnchors(entries, structures) {
     )) ?? group.entries[0];
     return {
       id: group.id,
+      key: group.key,
       label: group.label,
       kind: group.kind,
       parentId: structures.some(({ id }) => id === group.entries[0].semanticHint?.hostId)
@@ -506,6 +509,7 @@ function ensureComponent(components, definition) {
   if (!components.has(definition.id)) {
     components.set(definition.id, {
       id: definition.id,
+      key: definition.key ?? null,
       label: definition.label,
       kind: definition.kind,
       parentId: definition.parentId ?? null,
@@ -615,7 +619,7 @@ function classifyComponents(entries, recipe) {
         floorPivot ? component.bounds.min.y : component.center.y,
         component.center.z,
       );
-    component.storedTransform = getComponentTransform(recipe.componentTransforms, componentId);
+    component.storedTransform = getComponentTransform(recipe.componentTransforms, componentId, component.key);
     component.transformPolicy = isTopologyDrivenOpening(recipe, component) ? 'opening2d' : 'free';
     component.transform = component.storedTransform;
     if (component.parentId && !components.has(component.parentId)) {
@@ -646,6 +650,7 @@ function frameYawOf(component, components, depth = 0) {
 function componentMetadata(component) {
   return Object.freeze({
     id: component.id,
+    key: component.key ?? component.id,
     label: component.label,
     kind: component.kind,
     parentId: component.parentId,

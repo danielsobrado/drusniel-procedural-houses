@@ -20,17 +20,22 @@ export interface HouseBuildRequest {
   readonly components?: boolean;
   /** Build it to be walked into; see `GenerateHouseOptions`. */
   readonly interior?: boolean;
-  /** Dropping a request that has not started costs nothing. One that has started is finished and thrown away. */
+  /** Leaves this request alone; whoever else asked for the same house still gets it. What has not started is dropped. */
   readonly signal?: AbortSignal;
 }
 
 const NEAR_ONLY: readonly HouseLevel[] = ['near'];
 
-interface Job {
-  readonly request: HouseRequest;
-  readonly signal: AbortSignal | undefined;
+/** Somebody who waits for a house. Whoever leaves takes nothing from the others. */
+interface Waiter {
   resolve(meshes: readonly HouseMesh[]): void;
   reject(reason: unknown): void;
+}
+
+interface Job {
+  readonly key: string;
+  readonly request: HouseRequest;
+  readonly waiters: Set<Waiter>;
 }
 
 interface Lane {
@@ -76,13 +81,18 @@ export function createHouseBuilder(options: HouseBuilderOptions = {}): HouseBuil
   const hand = createHand(memory * 1e6);
   const lanes: Lane[] = [];
   let queue: Job[] = [];
+  /** Jobs that wait or run, by what they build. The same house asked for twice is built once. */
+  const open = new Map<string, Job>();
   let nextId = 1;
   let disposed = false;
 
-  function finish(lane: Lane, settle: (job: Job) => void): void {
+  function finish(lane: Lane, settle: (waiter: Waiter) => void): void {
     const { job } = lane;
     lane.job = undefined;
-    if (job) settle(job);
+    if (job) {
+      open.delete(job.key);
+      for (const waiter of job.waiters) settle(waiter);
+    }
     pump();
   }
 
@@ -90,18 +100,15 @@ export function createHouseBuilder(options: HouseBuilderOptions = {}): HouseBuil
     const lane: Lane = { worker: create(), job: undefined };
     lane.worker.onmessage = ({ data }: MessageEvent<HouseReply>) => {
       if (data.id !== lane.job?.request.id) return;
-      finish(lane, (job) => {
-        if (job.signal?.aborted) job.reject(job.signal.reason);
-        else if ('error' in data) job.reject(new Error(data.error));
-        else job.resolve(data.meshes);
-      });
+      if ('meshes' in data) for (const mesh of data.meshes) hand.put(houseKey(lane.job.request.recipe, mesh.level, lane.job.request.components, lane.job.request.interior), mesh);
+      finish(lane, (waiter) => ('error' in data ? waiter.reject(new Error(data.error)) : waiter.resolve(data.meshes)));
     };
     // A worker that broke is not trusted with the next house.
     lane.worker.onerror = (event) => {
       event.preventDefault();
       lane.worker.terminate();
       lanes.splice(lanes.indexOf(lane), 1);
-      finish(lane, (job) => job.reject(new Error(event.message || 'The house worker failed to start.')));
+      finish(lane, (waiter) => waiter.reject(new Error(event.message || 'The house worker failed to start.')));
     };
     lanes.push(lane);
     return lane;
@@ -109,16 +116,43 @@ export function createHouseBuilder(options: HouseBuilderOptions = {}): HouseBuil
 
   function pump(): void {
     if (disposed || !createWorker) return;
-    queue = queue.filter((job) => {
-      if (job.signal?.aborted) job.reject(job.signal.reason);
-      return !job.signal?.aborted;
-    });
     while (queue.length > 0) {
       const lane = lanes.find(({ job }) => job === undefined) ?? (lanes.length < Math.max(1, workers) ? openLane(createWorker) : undefined);
       if (!lane) return;
       lane.job = queue.shift() as Job;
       lane.worker.postMessage(lane.job.request);
     }
+  }
+
+  function order(asked: Omit<HouseRequest, 'id'>, signal: AbortSignal | undefined): Promise<readonly HouseMesh[]> {
+    const key = [asked.levels, asked.components, asked.interior, asked.recipe].join('|');
+    let job = open.get(key);
+    if (!job) {
+      job = { key, request: { id: nextId, ...asked }, waiters: new Set() };
+      nextId += 1;
+      open.set(key, job);
+      queue.push(job);
+    }
+    const { waiters } = job;
+    return new Promise((resolve, reject) => {
+      const leave = (): void => {
+        waiters.delete(waiter);
+        reject(signal?.reason as Error);
+        const at = waiters.size === 0 ? queue.findIndex((queued) => queued.key === key) : -1;
+        // Once it runs it is finished: it goes to the hand, where undo finds it.
+        if (at < 0) return;
+        queue.splice(at, 1);
+        open.delete(key);
+      };
+      const done = <T>(settle: (value: T) => void) => (value: T): void => {
+        signal?.removeEventListener('abort', leave);
+        settle(value);
+      };
+      const waiter: Waiter = { resolve: done(resolve), reject: done(reject) };
+      waiters.add(waiter);
+      signal?.addEventListener('abort', leave, { once: true });
+      pump();
+    });
   }
 
   return {
@@ -129,30 +163,26 @@ export function createHouseBuilder(options: HouseBuilderOptions = {}): HouseBuil
       const kept = levels.map((level) => hand.get(houseKey(text, level, components, interior)));
       const missing = levels.filter((_, index) => !kept[index]);
       if (missing.length === 0) return kept as HouseMesh[];
-      const keep = (made: readonly HouseMesh[]): readonly HouseMesh[] => {
-        for (const mesh of made) hand.put(houseKey(text, mesh.level, components, interior), mesh);
-        return missing.length === levels.length ? made : levels.map((level, index) => kept[index] ?? (made.find((mesh) => mesh.level === level) as HouseMesh));
-      };
+      const whole = (made: readonly HouseMesh[]): readonly HouseMesh[] => (missing.length === levels.length
+        ? made : levels.map((level, index) => kept[index] ?? (made.find((mesh) => mesh.level === level) as HouseMesh)));
       if (!createWorker) {
         await Promise.resolve();
         signal?.throwIfAborted();
-        return keep(generateHouseLevels(recipe, missing, components, interior));
+        const made = generateHouseLevels(recipe, missing, components, interior);
+        for (const mesh of made) hand.put(houseKey(text, mesh.level, components, interior), mesh);
+        return whole(made);
       }
-      return new Promise<readonly HouseMesh[]>((resolve, reject) => {
-        const request = { id: nextId, recipe: text, levels: missing, components, interior, store };
-        nextId += 1;
-        queue.push({ request, signal, resolve, reject });
-        pump();
-      }).then(keep);
+      return whole(await order({ recipe: text, levels: missing, components, interior, store }, signal));
     },
     dispose() {
       disposed = true;
       const reason = new Error('This house builder is closed.');
       for (const { worker, job } of lanes) {
         worker.terminate();
-        job?.reject(reason);
+        for (const waiter of job?.waiters ?? []) waiter.reject(reason);
       }
-      for (const job of queue) job.reject(reason);
+      for (const { waiters } of queue) for (const waiter of waiters) waiter.reject(reason);
+      open.clear();
       lanes.length = 0;
       queue = [];
     }

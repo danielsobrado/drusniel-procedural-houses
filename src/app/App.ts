@@ -19,6 +19,7 @@ import { downloadBlob } from '../utils/download';
 import { presetLabel, recipeOf, startProject, withPreset, type Project, type StageMode } from './Project';
 import { ProjectStore } from './ProjectStore';
 import { ProjectFiles } from './ProjectFiles';
+import { ResizeEditor } from './ResizeEditor';
 import { readShareLink } from './ShareLink';
 import { UiPreferences } from './UiPreferences';
 import { WallEditor } from './WallEditor';
@@ -49,6 +50,7 @@ export class App {
   });
   private readonly walls: WallScene;
   private readonly wallEditor: WallEditor;
+  private readonly resizer: ResizeEditor;
   private readonly files: ProjectFiles;
   private readonly inspector: Inspector;
   private readonly libraryPanel: LibraryPanel;
@@ -56,6 +58,7 @@ export class App {
   private readonly exports: ExportDialog;
   private walker: Walk | null = null;
   private painting = false;
+  private resizing = false;
   private compare: { a: Project; b: Project; side: 'a' | 'b' } | null = null;
   private shownHouse = '';
   private shownVillage = '';
@@ -80,6 +83,11 @@ export class App {
       select: () => this.inspector.render(),
       say: (message) => shell.toast(message)
     });
+    this.resizer = new ResizeEditor(shell.viewport, stage, this.house, {
+      project: () => this.store.project,
+      commit: (next) => this.store.update(next),
+      pulling: () => this.draw()
+    });
     this.files = new ProjectFiles(this.builder, () => this.store.project, async () => {
       await this.walls.ready();
       return this.walls.objects;
@@ -88,7 +96,8 @@ export class App {
     this.inspector = new Inspector(shell.inspector, {
       project: () => this.store.project,
       groups: () => this.groups(),
-      change: (next, commit) => this.store.update(next, commit)
+      change: (next, commit) => this.store.update(next, commit),
+      cancel: () => this.store.cancel()
     }, preferences);
     this.libraryPanel = new LibraryPanel(shell.library, (id) => this.pickPreset(id));
     this.paint = new PaintBar(shell.viewport, (region, material) => {
@@ -131,8 +140,8 @@ export class App {
     return this.jobs === 0 && this.furnishing === 0 && this.pending === 0 && this.stage.settled;
   }
 
-  public get tools(): { readonly stage: LabStage; readonly house: HouseScene; readonly walls: WallScene; readonly store: ProjectStore; readonly walk: Walk | null; pick(id: string): void } {
-    return { stage: this.stage, house: this.house, walls: this.walls, store: this.store, walk: this.walker, pick: (id) => this.pickPreset(id) };
+  public get tools(): { readonly stage: LabStage; readonly house: HouseScene; readonly walls: WallScene; readonly store: ProjectStore; readonly walk: Walk | null; readonly resizer: ResizeEditor; pick(id: string): void } {
+    return { stage: this.stage, house: this.house, walls: this.walls, store: this.store, walk: this.walker, resizer: this.resizer, pick: (id) => this.pickPreset(id) };
   }
 
   /** Turns to a mode, as the buttons at the top do. */
@@ -170,6 +179,7 @@ export class App {
       undo: () => store.undo(),
       redo: () => store.redo(),
       reroll: () => this.reroll(),
+      resize: () => this.setResizing(!this.resizing),
       paint: () => this.setPainting(!this.painting),
       camera: () => shell.toggleCameraMenu(),
       frame: () => this.frame(true),
@@ -219,6 +229,12 @@ export class App {
   private handleKey(event: KeyboardEvent): void {
     if (event.target instanceof Element && event.target.closest('input, select, dialog')) return;
     const key = event.key.toLowerCase();
+    // While a size is pulled, the only thing to do is to give up.
+    if (this.resizer.pulling) {
+      if (key === 'escape') this.resizer.cancel();
+      event.preventDefault();
+      return;
+    }
     if (event.ctrlKey || event.metaKey) {
       if (key === 'z') (event.shiftKey ? this.store.redo() : this.store.undo());
       else if (key === 'y') this.store.redo();
@@ -232,9 +248,12 @@ export class App {
       return;
     }
     if (key === 'escape') {
+      if (this.inspector.cancel()) return;
+      this.setResizing(false);
       this.setPainting(false);
       this.leaveWalk();
     } else if (key === 'r') this.reroll();
+    else if (key === 's' && !this.walker) this.setResizing(!this.resizing);
     else if (key === 'p') this.setPainting(!this.painting);
     else if (key === 'c') (this.compare ? this.endCompare() : this.beginCompare());
     else if (key === 'f') this.frame(true);
@@ -269,6 +288,7 @@ export class App {
     }
     if (this.walker && (project.mode !== before.mode || project.walls !== before.walls || houseKey(project) !== houseKey(before) || villageKey(project) !== villageKey(before))) this.leaveWalk();
     if (project.mode !== 'house' && this.painting) this.setPainting(false);
+    if (project.mode !== 'house') this.setResizing(false);
     this.draw();
     // Walls are built while they are drawn; the rest waits for a pause.
     if (project.mode === 'walls') this.walls.show(project.walls.list);
@@ -285,13 +305,16 @@ export class App {
     const { shell } = this;
     shell.setMode(this.shown);
     shell.setTabs(new Set(this.groups().map(({ tab }) => tab)));
-    shell.setEnabled('undo', canUndo);
-    shell.setEnabled('redo', canRedo);
+    const { pulling } = this.resizer;
+    shell.setEnabled('undo', canUndo && !pulling);
+    shell.setEnabled('redo', canRedo && !pulling);
+    shell.setEnabled('resize', project.mode === 'house' && !this.walker);
     shell.setEnabled('paint', project.mode === 'house' && !this.walker);
-    shell.setEnabled('export', project.mode !== 'village');
-    shell.setEnabled('export-recipe', project.mode !== 'village');
+    // What is on stage during a pull is a sketch of a house that is not decided yet.
+    for (const id of ['export', 'export-recipe', 'save', 'share', 'snapshot']) shell.setEnabled(id, !pulling && (project.mode !== 'village' || !id.startsWith('export')));
     this.wallEditor.setActive(project.mode === 'walls' && !this.walker);
     this.wallEditor.render();
+    this.resizer.render();
     this.inspector.render();
     this.libraryPanel.render(project);
     this.describe();
@@ -339,6 +362,8 @@ export class App {
         if (!(await this.house.show(recipeOf(project), project.level, this.painting && project.level === 'near'))) return false;
       } catch (error) {
         this.shownHouse = '';
+        this.house.endSketch();
+        this.store.reject(project);
         throw error;
       }
     }
@@ -359,6 +384,7 @@ export class App {
     if (!(await this.buildHouse(project)) || this.store.project.mode !== 'house') return;
     this.setStage('house');
     this.house.settle();
+    this.resizer.render();
     this.describe();
     if (!this.painting && project.level === 'near') void this.attempt(() => this.furnish());
     const framed = `house ${project.preset} ${project.custom ? 'custom' : ''}`;
@@ -468,6 +494,7 @@ export class App {
       return;
     }
     this.setPainting(false);
+    this.setResizing(false);
     this.shell.openPanel(null);
     this.walker = new Walk(this.stage, this.builder, this.walkPlan(), this.shell.pad, () => this.shell.toast('This one has no rooms, but you can walk on and round it.'), (error) => this.report(error));
     this.shell.setPressed('turntable', false);
@@ -496,6 +523,7 @@ export class App {
   private setPainting(on: boolean): void {
     if (on === this.painting || (on && this.store.project.mode !== 'house')) return;
     this.leaveWalk();
+    if (on) this.setResizing(false);
     this.painting = on;
     this.shell.setPainting(on);
     if (on) {
@@ -504,6 +532,24 @@ export class App {
       if (this.store.project.level !== 'near') this.store.update({ ...this.store.project, level: 'near' });
     } else this.paint.close();
     void this.attempt(() => this.refresh());
+  }
+
+  /** Grips to pull the house by. */
+  private setResizing(on: boolean): void {
+    if (on === this.resizing || (on && this.store.project.mode !== 'house')) return;
+    const reason = on ? this.resizer.reason() : null;
+    if (reason) {
+      this.shell.toast(reason);
+      return;
+    }
+    if (on) {
+      this.leaveWalk();
+      this.setPainting(false);
+      this.shell.openPanel(null);
+    }
+    this.resizing = on;
+    this.resizer.setActive(on);
+    this.shell.setPressed('resize', on);
   }
 
   private beginCompare(): void {

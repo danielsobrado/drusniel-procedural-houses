@@ -7,6 +7,13 @@ export function mixSeed(seed, value) {
   return (hash ^ (hash >>> 16)) >>> 0;
 }
 
+/** A name as a number, the same everywhere and always. */
+export function hashName(name) {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < name.length; index += 1) hash = Math.imul(hash ^ name.charCodeAt(index), 0x01000193);
+  return mixSeed(hash, name.length);
+}
+
 export function createRandom(seed) {
   let state = seed >>> 0;
   return () => {

@@ -2,6 +2,7 @@ import { resolveWorkshopOpeningLayout } from '../ProceduralWorkshopOpeningLayout
 import { centreOnFootprint, HouseKit } from './HouseKit.js';
 import { buildTradeEntrance } from './HouseTradeEntrance.js';
 import { TILES_PER_ROOF } from './HouseRoof.js';
+import { blockStorey, SketchKit } from './HouseSketch.js';
 import { buildStorey } from './HouseStoreys.js';
 import { bakeryDesign } from './variants/Bakery.js';
 import { barnDesign } from './variants/Barn.js';
@@ -42,6 +43,25 @@ function designFor(recipe) {
 }
 
 /**
+ * The masses of a house in a few milliseconds: plain walls, the decks of its roofs, a dark panel for every opening.
+ * They stand exactly where those of the finished house will.
+ */
+export function sketchVillageHouse(recipe) {
+  const sets = { stone: [], mortar: [], wood: [], roof: [], metal: [], foliage: [], recess: [], glow: [] };
+  return buildVillageHouse(recipe, sets, new SketchKit(recipe, sets));
+}
+
+/** Boxes of the storeys as designed, `{ x0, x1, y0, y1, z0, z1 }`, before the house is put on its middle. */
+export function houseStoreyBoxes(recipe) {
+  return designFor(recipe).storeys.map(({ box }) => box);
+}
+
+/** Every opening as designed, with its number (`componentId`), its lasting name (`key`) and its wall. */
+export function houseOpenings(recipe) {
+  return designFor(recipe).openings;
+}
+
+/**
  * Generate a timber-framed village house into the medieval pipeline's
  * material sets.
  *
@@ -49,13 +69,12 @@ function designFor(recipe) {
  * component editor's moves, resizes, duplicates and joined assemblies
  * regenerate the voids and inserts rather than dragging meshes over solid wall.
  */
-export function buildVillageHouse(recipe, sets) {
+export function buildVillageHouse(recipe, sets, kit = new HouseKit(recipe, sets)) {
   const house = designFor(recipe);
   const resolved = resolveWorkshopOpeningLayout(recipe, house.openings, house.hosts);
-  const kit = new HouseKit(recipe, sets);
-  const facades = new Map(house.storeys.map((storey) => [storey.id, buildStorey(kit, storey, resolved)]));
+  const facades = new Map(house.storeys.map((storey) => [storey.id, (kit.sketch ? blockStorey : buildStorey)(kit, storey, resolved)]));
   house.build(kit, { resolved, facades });
-  buildTradeEntrance(kit, house, resolved, facades);
+  if (!kit.sketch) buildTradeEntrance(kit, house, resolved, facades);
   centreOnFootprint(sets);
   return sets;
 }

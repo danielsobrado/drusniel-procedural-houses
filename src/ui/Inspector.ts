@@ -12,6 +12,8 @@ export interface InspectorHost {
   groups(): ControlGroup[];
   /** `commit` ends a step that can be undone. */
   change(project: Project, commit: boolean): void;
+  /** Takes back every step since the last commit. */
+  cancel(): void;
 }
 
 function choiceMarkup({ id, type, label, options }: ChoiceControl): string {
@@ -83,7 +85,8 @@ export class Inspector {
       },
       value: (control) => control.read(host.project()),
       change: (control, value, commit) => host.change(control.write(host.project(), value), commit),
-      reset: (control) => host.change(restored(host.project(), startingPoint(host.project()), control), true)
+      reset: (control) => host.change(restored(host.project(), startingPoint(host.project()), control), true),
+      cancel: () => host.cancel()
     });
     this.search.addEventListener('input', () => {
       this.refresh();
@@ -98,6 +101,11 @@ export class Inspector {
     this.search.value = '';
     this.refresh();
     this.body.scrollTop = 0;
+  }
+
+  /** Gives a running drag up. False when there is none. */
+  public cancel(): boolean {
+    return this.scrubs.cancel();
   }
 
   public render(): void {

@@ -1,6 +1,6 @@
 import { LAB, type GroundId, type PeopleId, type TimeId } from '../config/labConfig';
 import {
-  HOUSE_RESHAPE_LIMITS, normalizeHouseRecipe, reshapeHouse,
+  HOUSE_RESHAPE_LIMITS, normalizeHouseRecipe, reshapeHouse, withLastingEdits,
   type HouseLevel, type HouseRecipe, type HouseRecipeInput, type HouseReshape
 } from '../library/index';
 import { HOUSE_PRESETS, createHouseRecipe } from '../library/presets';
@@ -165,6 +165,6 @@ export function normalizeProject(data: unknown): Project {
     },
     walls: normalizeWalls(data.walls)
   };
-  recipeOf(project);
-  return project;
+  const shown = recipeOf(project);
+  return { ...project, custom: custom && withLastingEdits(custom, shown), changes: withLastingEdits(project.changes, shown) };
 }

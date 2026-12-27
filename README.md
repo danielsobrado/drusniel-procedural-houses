@@ -35,6 +35,8 @@ npm run dev
 
 - **House:** 423 designs to start from. Change the shape, roofs, materials, age and seed, shuffle with locks on what should stay,
   give single walls and roofs a material of their own, and compare two versions.
+- **Resize** a house by pulling its walls, eaves or ridge. A clay model follows the finger, and everything you did not touch keeps its
+  stones, timbers and paint.
 - **Village:** the designs of ten peoples set out round a square, as many houses as you like.
 - **Walls:** draw a wall with one stroke and it stands there in stone while you draw.
   - *Draw* freehand, in lines or circles. End where you began to close it.

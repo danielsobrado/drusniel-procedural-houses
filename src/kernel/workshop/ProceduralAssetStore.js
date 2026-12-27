@@ -210,6 +210,8 @@ export function normalizeProceduralRecipe(input = {}) {
     ...normalizeVariant(source, archetype),
     ...(archetype === 'house' && source.houseArchitecture != null ? { houseArchitecture: normalizeHouseArchitecture(source.houseArchitecture) } : {}),
     ...(archetype === 'house' && source.outerFeatures != null ? { outerFeatures: normalizeOuterFeatures(source.outerFeatures) } : {}),
+    // The size a rolled house was thrown at. Present only once it has been resized.
+    ...(archetype === 'house' && source.rolledAt != null ? { rolledAt: normalizeRolledAt(source.rolledAt) } : {}),
     style,
     topStyle,
     finish,
@@ -257,6 +259,15 @@ export function normalizeProceduralRecipe(input = {}) {
     componentTransforms: normalizeComponentTransforms(source.componentTransforms),
     openingAttachments: normalizeOpeningAttachments(source.openingAttachments),
     openingAssemblies: normalizeOpeningAssemblies(source.openingAssemblies),
+  });
+}
+
+function normalizeRolledAt(input) {
+  const { width, depth, height } = requireObject(input, 'Rolled at');
+  return Object.freeze({
+    width: requireFinite(width, 'Rolled at width', 2, 16),
+    depth: requireFinite(depth, 'Rolled at depth', 1, 12),
+    height: requireFinite(height, 'Rolled at height', 2, 14),
   });
 }
 

@@ -52,6 +52,8 @@ export interface HouseRecipe {
   readonly componentTransforms: Readonly<Record<string, HouseComponentTransform>>;
   /** What the building is for and where it stands, such as `{ use: 'tavern', region: 'zuraldi' }`. It furnishes the rooms and moves no wall. */
   readonly context?: { readonly region?: string; readonly use?: string };
+  /** The size a rolled house (`variant: 'generated'`) was thrown at, once it has been resized; see `resizedHouse`. */
+  readonly rolledAt?: { readonly width: number; readonly depth: number; readonly height: number };
 }
 
 /** What a caller has to give: any part of a recipe. The rest takes the archetype's own proportions. */

@@ -62,16 +62,29 @@ export function bays(start, end, spacing) {
   return Array.from({ length: count }, (_, index) => start + span * (index + 0.5) / count);
 }
 
-/** Editable openings, numbered across every host of one design. */
+/**
+ * Editable openings of one design. `componentId` numbers them across every host, as saved edits have always named them,
+ * so a wall that gets another window renumbers those after it. `key` names an opening by its wall, its row and its place
+ * in that row, and stays: a longer wall grows new names at the end of its row.
+ */
 export class OpeningNumbering {
   constructor(recipe) {
     this.enabled = recipe?.windows !== false;
     this.doors = 0;
     this.windows = 0;
     this.openings = [];
+    this.named = new Map();
   }
 
-  add(hostId, spec) {
+  /** The next of `role` on a wall, such as `structure-upper-back-windows`. */
+  name(hostId, role) {
+    const name = `${hostId}-${role}`;
+    const count = (this.named.get(name) ?? 0) + 1;
+    this.named.set(name, count);
+    return `${name}-${count}`;
+  }
+
+  add(hostId, spec, key = null) {
     if (!this.enabled) return null;
     const door = spec.door === true;
     const index = door ? (this.doors += 1) : (this.windows += 1);
@@ -80,6 +93,7 @@ export class OpeningNumbering {
       componentId: `${door ? 'door' : 'window'}-${index}`,
       componentLabel: spec.label ?? (door ? (index === 1 ? 'Main entrance' : `Door ${index}`) : `Window ${index}`),
       hostId,
+      key: key ?? this.name(hostId, door ? 'door' : 'window'),
     });
     this.openings.push(opening);
     return opening;
@@ -97,9 +111,12 @@ export class OpeningNumbering {
   row(storey, side, { spacing = 2.4, margin = 0.6, avoid = [], ...spec }) {
     const half = sideLength(storey, side) / 2;
     const clear = (x) => avoid.every(([a, b]) => x + spec.width / 2 < a || x - spec.width / 2 > b);
-    for (const centerX of bays(-half + margin, half - margin, spacing).filter(clear)) {
-      this.add(storeyHostId(storey, side), { ...spec, centerX });
-    }
+    const hostId = storeyHostId(storey, side);
+    const row = this.name(hostId, 'windows');
+    // A bay that something hides keeps its name for when it comes free.
+    bays(-half + margin, half - margin, spacing).forEach((centerX, bay) => {
+      if (clear(centerX)) this.add(hostId, { ...spec, centerX }, `${row}-bay-${bay + 1}`);
+    });
   }
 }
 

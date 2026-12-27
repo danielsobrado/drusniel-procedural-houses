@@ -308,7 +308,7 @@ export function buildWindow(kit, facade, opening, {
 } = {}) {
   const frame = frameOf(facade, opening);
   const pieces = [];
-  const glass = detailedEnvelope(kit.recipe) ? [kit.recipe.seed,opening.componentId ?? frame.u] : null;
+  const glass = detailedEnvelope(kit.recipe) ? [kit.recipe.seed,opening.key ?? opening.componentId ?? frame.u] : null;
   if (wall === 'stone') {
     const d = -thickness * 0.6;
     pieces.push(['recess', panel(facade, frame, d, 0.04, { glass, leaded: true })]);
@@ -453,7 +453,6 @@ function noteFacadeOpening(facade, opening, thickness = 0.22) {
 export function buildOpenings(kit, facade, openings, options = {}) {
   for (const opening of openings) {
     if (isHouseOpen()) noteFacadeOpening(facade, opening, options.thickness);
-    if (opening.door) buildDoor(kit, facade, opening, options);
-    else buildWindow(kit, facade, opening, options);
+    kit.lane(opening.key ?? opening.componentId, () => (opening.door ? buildDoor : buildWindow)(kit, facade, opening, options));
   }
 }

@@ -21,7 +21,7 @@ function openingForPlacement(recipe, source, componentId, host, attachment = nul
       position: [attachment.position[0], attachment.position[1], 0],
       scale: [attachment.scale[0], attachment.scale[1], 1],
     }
-    : getComponentTransform(recipe.componentTransforms, componentId);
+    : getComponentTransform(recipe.componentTransforms, componentId, source.key);
   const width = clamp(
     source.width * transform.scale[0],
     0.24,
@@ -53,6 +53,7 @@ function openingForPlacement(recipe, source, componentId, host, attachment = nul
   return {
     ...source,
     componentId,
+    key: componentId === source.componentId ? source.key : componentId,
     componentLabel: componentId === source.componentId
       ? source.componentLabel
       : `${source.componentLabel ?? 'Opening'} copy`,
@@ -119,6 +120,7 @@ function assemblyForLayout(assemblyId, assembly, openings, host, attachments) {
   return Object.freeze({
     ...members[0],
     componentId: assemblyId,
+    key: assemblyId,
     componentLabel: `${members.length}-panel ${assembly.kind}`,
     hostId: assembly.hostId,
     door: assembly.kind === 'door',
@@ -142,13 +144,15 @@ function assemblyForLayout(assemblyId, assembly, openings, host, attachments) {
 
 export function resolveWorkshopOpeningLayout(recipe, baseOpenings, hosts) {
   const hostMap = new Map(hosts.map((host) => [host.id, host]));
-  const sourceMap = new Map(baseOpenings.map((opening) => [opening.componentId, opening]));
+  const sourceMap = new Map(baseOpenings.flatMap((opening) => [
+    [opening.componentId, opening], ...(opening.key ? [[opening.key, opening]] : []),
+  ]));
   const result = new Map(hosts.map((host) => [host.id, []]));
   const attachments = recipe.openingAttachments ?? {};
   const resolvedById = new Map();
 
   for (const source of baseOpenings) {
-    const attachment = attachments[source.componentId];
+    const attachment = attachments[source.key] ?? attachments[source.componentId];
     const host = hostMap.get(attachment?.hostId ?? source.hostId);
     if (!host) continue;
     const opening = openingForPlacement(

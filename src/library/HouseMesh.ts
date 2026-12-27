@@ -37,6 +37,8 @@ export interface HouseBounds {
 /** A wall, roof, door or window that can be told apart. */
 export interface HouseComponent {
   readonly id: string;
+  /** Names a door or window by its wall and its place in it. Unlike `id` it stays when another wall gets more of them. */
+  readonly key: string;
   readonly label: string;
   readonly kind: string;
   readonly parent: string | null;

@@ -12,6 +12,7 @@ export function tagOpeningGeometry(geometry, opening, door) {
   if (!opening.componentId) return geometry;
   geometry.userData.workshopSemantic = Object.freeze({
     id: opening.componentId,
+    key: opening.key ?? null,
     label: opening.componentLabel ?? (door ? 'Door' : 'Window'),
     kind: door ? 'door' : 'window',
     hostId: opening.hostId,

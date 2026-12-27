@@ -109,7 +109,8 @@ function laneSigned(hash, shift) {
  *
  * The long axis runs `a` → `b`. `side` is the direction the beam's width faces;
  * it defaults to horizontal-perpendicular, which keeps posts, rails and braces
- * flat against the facade they are framing.
+ * flat against the facade they are framing. `place` is where its hewing is drawn from, for
+ * a beam that must keep it when its wall moves.
  */
 export function beamBetween(a, b, size, {
   depth = size,
@@ -118,6 +119,7 @@ export function beamBetween(a, b, size, {
   detail = 2,
   taper = 0,
   hewn = true,
+  place = [a, b],
 } = {}) {
   const start = new THREE.Vector3(...a);
   const end = new THREE.Vector3(...b);
@@ -133,7 +135,7 @@ export function beamBetween(a, b, size, {
   if (widthAxis.lengthSq() < 1e-6) widthAxis = orthogonal(X_AXIS.clone());
   widthAxis.normalize();
   const depthAxis = new THREE.Vector3().crossVectors(widthAxis, axis).normalize();
-  const hash = hewnHash(a, b);
+  const hash = hewnHash(...place);
   const rollWobble = hewn ? laneSigned(hash, 0) * 0.018 : 0;
   const center = start.add(end).multiplyScalar(0.5);
   let beam;
@@ -197,7 +199,7 @@ export function facadeBeam(facade, [u0, y0, d0], [u1, y1, d1], size, { proud = s
     facadePoint(facade, u0, y0, d0),
     facadePoint(facade, u1, y1, d1),
     proud,
-    { ...options, depth: size, side: [nx, 0, nz] },
+    { ...options, depth: size, side: [nx, 0, nz], place: [[u0 + nx * 40, y0, d0 + nz * 40], [u1, y1, d1]] },
   );
 }
 

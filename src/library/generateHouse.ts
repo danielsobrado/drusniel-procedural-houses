@@ -31,6 +31,7 @@ interface KernelPart {
 
 interface KernelComponent {
   readonly id: string;
+  readonly key: string;
   readonly label: string;
   readonly kind: string;
   readonly parentId: string | null;
@@ -109,6 +110,7 @@ function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interi
     parts,
     components: house.components.map((component): HouseComponent => ({
       id: component.id,
+      key: component.key,
       label: component.label,
       kind: component.kind,
       parent: component.parentId,

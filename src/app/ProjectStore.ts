@@ -49,6 +49,23 @@ export class ProjectStore {
     this.tell(before);
   }
 
+  /** Gives a running drag up: back to where it began, and nothing to undo. */
+  public cancel(): void {
+    const { pending, present } = this;
+    this.pending = null;
+    if (!pending || pending === present) return;
+    this.present = pending;
+    this.tell(present);
+  }
+
+  /** Takes the last step back for good, because it could not be built. */
+  public reject(failed: Project): void {
+    if (this.present !== failed || this.pending) return;
+    this.undo();
+    this.future = [];
+    this.tell(this.present);
+  }
+
   public undo(): void {
     if (this.pending) this.update(this.present);
     const before = this.present;

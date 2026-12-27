@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { SceneLook } from '../app/Project';
-import { createFootprint, type Footprint, type HouseLevel, type HouseMesh, type HousePart, type HouseRecipe } from '../library/index';
+import { createFootprint, type Footprint, type HouseBounds, type HouseLevel, type HouseMesh, type HousePart, type HouseRecipe, type HouseSketch } from '../library/index';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
 import { createGroundContact, createHouseObject, createSunShafts, housePartOf, type GroundContact, type HouseBuilder, type HouseObject, type ShaftSource } from '../library/three/index';
 import { seededRandom } from '../app/villageLayout';
@@ -8,6 +8,7 @@ import { hasOpenArch } from './openArch';
 import { distanceToFeet, placesAtFeet, wearFeet, type Standing } from './feet';
 import type { LabStage } from './LabStage';
 import type { Visitable } from './OpenHouses';
+import { SketchView } from './SketchView';
 
 const GRASS_REACH = 34;
 const HIGHLIGHT_SECONDS = 0.9;
@@ -29,12 +30,15 @@ export class HouseScene {
   private highlight: THREE.Mesh | null = null;
   private walk: HouseWalkMap | null = null;
   private foot: { readonly footprint: Footprint; readonly contact: GroundContact } | null = null;
+  private readonly clay = new SketchView();
+  /** A grip is held: what is finished meanwhile does not end the sketch. */
+  private held = false;
   private wireframe = false;
   private building: AbortController | null = null;
 
   public constructor(private readonly stage: LabStage, private readonly builder: HouseBuilder) {
     stage.scene.add(this.group);
-    this.group.add(this.front);
+    this.group.add(this.front, this.clay.group);
   }
 
   public get mesh(): HouseMesh | null {
@@ -43,6 +47,42 @@ export class HouseScene {
 
   public get object(): HouseObject | null {
     return this.house;
+  }
+
+  /** The house that stands there, and what it was made from. */
+  public get finished(): { readonly recipe: HouseRecipe; readonly bounds: HouseBounds } | null {
+    const { mesh, house } = this;
+    return mesh && house ? { recipe: house.recipe, bounds: mesh.bounds } : null;
+  }
+
+  /** Marks the side of the house that will be pulled along an axis. The house stays on stage until the first sketch. */
+  public beginSketch(room: HouseBounds, axis: 0 | 1 | 2): void {
+    this.held = true;
+    this.clay.remember(room, axis);
+  }
+
+  /** A clay model in place of the house, for as long as its size is not settled. Nothing else changes. */
+  public sketch(sketch: HouseSketch | null, room: HouseBounds): void {
+    this.clay.show(sketch, room);
+    this.showFront(false);
+  }
+
+  /** The size is settled: the sketch stays until the house of that size takes its place. */
+  public releaseSketch(): void {
+    this.held = false;
+  }
+
+  /** The house as it was built, again. */
+  public endSketch(): void {
+    this.held = false;
+    this.clay.clear();
+    this.showFront(true);
+  }
+
+  private showFront(shown: boolean): void {
+    this.front.visible = shown;
+    if (this.foot) this.foot.contact.mesh.visible = shown;
+    this.stage.invalidate();
   }
 
   /** Builds and shows a recipe. False when a newer one overtook it. */
@@ -203,7 +243,10 @@ export class HouseScene {
     this.foot = { footprint, contact: createGroundContact(footprint) };
     this.group.add(this.foot.contact.mesh);
     this.applyWireframe(next);
-    this.stage.invalidate();
+    // A house that was still being built when the next pull began waits behind the sketch.
+    if (this.held && this.clay.shown) this.showFront(false);
+    else if (this.held) this.stage.invalidate();
+    else this.endSketch();
   }
 
   private applyWireframe({ materials }: HouseObject): void {

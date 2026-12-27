@@ -161,7 +161,7 @@ made again with `npm run lab`. All pictures and timings are from one Windows des
 |---|---|---|---|
 | 01 | Every picture and timing records recipe, seed, camera, scene, backend and commit (`5d8bf3a`) | Baseline of `zuraldi-inn-tavern`, seed 7, four cameras | GPU timestamps; traces for edit, village and wall cases; seeds 23 and 71 |
 | 02 | Grass in cells: only what is in sight, plainer with distance (`5d8bf3a`), and sent to the graphics card only when the view changes | Grass tests; before and after pictures | Far shells for towers and free-form designs, levels by projected size, shadow casters |
-| 03 | Nothing | | All of it |
+| 03 | Walls, openings, roofs and chimneys have lasting names and their own dice (`HouseKit.lane`, `lastingEdits.ts`); grips for width, depth, wall height and roof pitch with a clay model (`ResizeEditor.ts`, `sketchHouse.ts`); the same house is built once for all who ask (`HouseBuilder.ts`) | Replay of 100 samples: one step to undo, untouched sides identical; stale builds, undo, redo, save and reload; `node tools/measure-drag.mjs` pulls the real Lab: 25–47 ms p95 from move to frame on `house-cottage` in three runs of five pulls, 13 ms on `house-generated` in a 390 px window of the same desktop | A phone; single openings and bays by hand (06); towers and manors show a plain block; free-form designs say why they have no grips |
 | 04 | Nothing | | All of it |
 | 05 | Two looks as uniforms from `config/looks.yaml`; textured GLB from the Lab and the library (`a04be22`) | Looks at noon, in rain and clearing; tests; GLB of cottage, cider house and a scanned cottage opened in Blender 5.3 from the Lab's cameras | Shared sag, texture coordinate audit with a checker, repair cohorts, eave and sill masks, byte-aware texture cache; painted region and wall in a textured GLB |
 | 06 | The *Finish* control only | | All of it |
@@ -199,9 +199,11 @@ An open house sends about twice as many triangles for it. That is cheap on this 
 
 **To go back:** the finish *As designed* is the picture from before the looks, and *Plain colours* is the old GLB.
 
-**Next change:** package 03, stable edit identities, in `src/library/HouseRecipe.ts` and `src/app/Project.ts`, starting from a failing replay test of
-100 drag samples on `house-cottage`. Then `frostgard-inn-tavern`, whose timber is too dark and its grain too wavy
-(`src/kernel/materials/houseGrade.js`).
+**With package 03** every wall was dealt its stones anew, once: a saved house keeps its shape, openings, materials and paint, not the place of each
+stone. Paint kept under the old numbers of openings is carried over when a project or link is opened.
+
+**Next change:** `frostgard-inn-tavern`, whose timber is too dark and its grain too wavy (`src/kernel/materials/houseGrade.js`). Then package 04, the
+wing that can be edited and joins by itself.
 
 ## 3. Establish an honest baseline · 01
 

@@ -46,8 +46,8 @@ describe('builder', () => {
     const builder = open();
     const stop = new AbortController();
     const first = builder.build(recipe);
-    const second = builder.build(recipe, { signal: stop.signal });
-    const third = builder.build(recipe);
+    const second = builder.build({ ...recipe, seed: 902 }, { signal: stop.signal });
+    const third = builder.build({ ...recipe, seed: 903 });
     const [worker] = SlowWorker.all;
     expect(worker!.asked).toHaveLength(1);
     stop.abort();
@@ -57,6 +57,35 @@ describe('builder', () => {
     expect(worker!.asked).toHaveLength(2);
     worker!.answer();
     await expect(third).resolves.toEqual([]);
+  });
+
+  test('builds a house once for all who ask, and one who leaves takes it from nobody', async () => {
+    const builder = open(2);
+    const stop = new AbortController();
+    const [one, two] = [builder.build(recipe, { signal: stop.signal }), builder.build(recipe)];
+    expect(SlowWorker.all).toHaveLength(1);
+    stop.abort();
+    // The one who left hears of it at once, not when the house is done.
+    await expect(one).rejects.toThrow();
+    SlowWorker.all[0]!.answer();
+    await expect(two).resolves.toEqual([]);
+    expect(SlowWorker.all[0]!.asked).toHaveLength(1);
+  });
+
+  test('a hundred steps of a drag leave one house to build after the running one', async () => {
+    const builder = open();
+    let stop = new AbortController();
+    const steps = Array.from({ length: 100 }, (_, index) => {
+      stop.abort();
+      stop = new AbortController();
+      return builder.build({ ...recipe, width: 2 + index / 100 }, { signal: stop.signal }).then(() => index, () => null);
+    });
+    const [worker] = SlowWorker.all;
+    worker!.answer();
+    worker!.answer();
+    expect((await Promise.all(steps)).filter((step) => step !== null)).toEqual([99]);
+    expect(worker!.asked).toHaveLength(2);
+    expect(worker!.terminate).not.toHaveBeenCalled();
   });
 
   test('replaces a worker that broke', async () => {
@@ -72,7 +101,7 @@ describe('builder', () => {
 
   test('gives up its work when closed', async () => {
     const builder = open(2);
-    const waiting = [builder.build(recipe), builder.build(recipe), builder.build(recipe)];
+    const waiting = [1, 2, 2, 3].map((seed) => builder.build({ ...recipe, seed }));
     builder.dispose();
     for (const build of waiting) await expect(build).rejects.toThrow('closed');
     expect(SlowWorker.all.every(({ terminate }) => terminate.mock.calls.length === 1)).toBe(true);

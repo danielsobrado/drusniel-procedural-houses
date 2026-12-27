@@ -142,8 +142,9 @@ export function serializeComponentTransforms(input = {}) {
   );
 }
 
-export function getComponentTransform(input, componentId) {
-  return input?.[componentId] ?? createIdentityComponentTransform();
+/** `key` is the lasting name of an opening; edits saved before there was one go by its number. */
+export function getComponentTransform(input, componentId, key = null) {
+  return (key ? input?.[key] : undefined) ?? input?.[componentId] ?? createIdentityComponentTransform();
 }
 
 export const WORKSHOP_COMPONENT_TRANSFORM_LIMITS = Object.freeze({

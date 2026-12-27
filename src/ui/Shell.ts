@@ -29,6 +29,7 @@ const MODES: readonly { readonly id: ShownMode; readonly label: string; readonly
 
 const TOOLS: readonly Command[] = [
   { id: 'reroll', label: 'Next seed', icon: 'dice', title: 'Next seed (R)' },
+  { id: 'resize', label: 'Resize', icon: 'resize', title: 'Pull the house to another size (S)' },
   { id: 'paint', label: 'Paint', icon: 'paint', title: 'Give one part its own material (P)' },
   { id: 'camera', label: 'Camera', icon: 'camera', title: 'Views and turntable' },
   { id: 'compare', label: 'Compare', icon: 'compare', title: 'Compare two versions (C)' }

@@ -2,6 +2,7 @@
 const PATHS = {
   house: 'M3.5 11.5 12 4l8.5 7.5M6 9.5V20h12V9.5M10 20v-5.5h4V20',
   shape: 'M4 20V11l8-7 8 7v9zM4 11h16M12 4v7M12 11v9',
+  resize: 'M8 16H4v4M4 20l6-6M16 8h4V4M20 4l-6 6M4 11V4h7M20 13v7h-7',
   paint: 'M5 4h12v5H5zM17 6h3v5h-9v3M9.5 14h3v7h-3z',
   undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   redo: 'm15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',

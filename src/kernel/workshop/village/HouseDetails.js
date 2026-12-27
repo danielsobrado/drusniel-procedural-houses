@@ -26,7 +26,14 @@ export function tradeChimneyPots(architecture, authoredPots) {
  * Each face is laid with the same packed courses as the walls, around a mortar
  * core, so the stack reads as built stone rather than a textured box.
  */
-export function buildChimney(kit, { x, z, width = 0.9, depth = 0.9, y0, y1, pots = 2 }) {
+/** How far the pots and their hood stand over the stack. */
+const POT_TOP = 0.82;
+
+export function buildChimney(kit, spec) {
+  kit.lane('chimney', () => raiseChimney(kit, spec));
+}
+
+function raiseChimney(kit, { x, z, width = 0.9, depth = 0.9, y0, y1, pots = 2 }) {
   noteFlue(x, z);
   const shell = 0.2;
   const box = { x0: x - width / 2, x1: x + width / 2, z0: z - depth / 2, z1: z + depth / 2, y0, y1 };
@@ -37,6 +44,10 @@ export function buildChimney(kit, { x, z, width = 0.9, depth = 0.9, y0, y1, pots
     position: [x, (y0 + y1) / 2, z],
     detail: 1,
   }));
+  if (kit.sketch) {
+    if (tradeChimneyPots(kit.recipe.houseArchitecture, pots) > 0) kit.stone({ width: width * 0.6, height: POT_TOP, depth: 0.24, position: [x, y1 + POT_TOP / 2, z] });
+    return;
+  }
   const facades = boxFacades({ ...box, thickness: shell });
   for (const facade of Object.values(facades)) {
     const inset = facade.side === 'left' || facade.side === 'right' ? shell : 0;
@@ -93,10 +104,7 @@ export function buildChimney(kit, { x, z, width = 0.9, depth = 0.9, y0, y1, pots
     position: [x, y1 + 0.075, z],
     batter: 0.12,
   }, { category: 'coping', heightRatio: 1 });
-  const authoredPots = pots;
   pots = tradeChimneyPots(kit.recipe.houseArchitecture, pots);
-  const crownSeed = kit.nextSeed;
-  if (pots !== authoredPots) kit.nextSeed += 100000;
   for (let index = 0; index < pots; index += 1) {
     const offset = pots === 1 ? 0 : (index / (pots - 1) - 0.5) * width * 0.5;
     const px = x + offset;
@@ -140,8 +148,6 @@ export function buildChimney(kit, { x, z, width = 0.9, depth = 0.9, y0, y1, pots
       }));
     }
   }
-  // Preserve subsequent masonry seed lanes when the crown changes.
-  if (pots !== authoredPots) kit.nextSeed = crownSeed + authoredPots * 2;
 }
 
 /**
@@ -149,7 +155,11 @@ export function buildChimney(kit, { x, z, width = 0.9, depth = 0.9, y0, y1, pots
  * landing). Stone flights are solid blocks down to `from.y`; timber flights are
  * treads on a pair of strings.
  */
-export function buildStairs(kit, from, to, { width = 1.1, steps = 8, material = 'stone' } = {}) {
+export function buildStairs(kit, from, to, options = {}) {
+  kit.lane('stairs', () => layStairs(kit, from, to, options));
+}
+
+function layStairs(kit, from, to, { width = 1.1, steps = 8, material = 'stone' } = {}) {
   const dx = to[0] - from[0];
   const dz = to[2] - from[2];
   const run = Math.hypot(dx, dz);
@@ -297,6 +307,10 @@ export function buildLeanTo(kit, facade, { u0, u1, reach, high, low, posts = 3 }
 
 /** A stone forge hearth with glowing coals, and an anvil on a timber block. */
 export function buildForge(kit, facade, u, reach) {
+  return kit.lane('forge', () => layForge(kit, facade, u, reach));
+}
+
+function layForge(kit, facade, u, reach) {
   const hearth = facadePoint(facade, u, 0.38, reach * 0.4);
   kit.stone({
     width: 1.5,
@@ -325,7 +339,11 @@ export function buildForge(kit, facade, u, reach) {
 }
 
 /** A raised plank deck on posts. Boards run across x with ragged ends. */
-export function buildDeck(kit, { x0, x1, z0, z1, y }) {
+export function buildDeck(kit, spec) {
+  kit.lane('deck', () => layDeck(kit, spec));
+}
+
+function layDeck(kit, { x0, x1, z0, z1, y }) {
   const board = 0.3;
   for (let x = x0; x < x1 - 0.05; x += board + 0.03) {
     const start = z0 - kit.random() * 0.35;

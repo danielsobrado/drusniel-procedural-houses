@@ -1,1 +1,1 @@
-export { createRandom, mixSeed } from '../materials/ProceduralMaterialRandom.js';
+export { createRandom, hashName, mixSeed } from '../materials/ProceduralMaterialRandom.js';

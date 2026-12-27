@@ -261,16 +261,16 @@ export function buildStorey(kit, storey, resolved) {
     const host = hosts[side];
     const facade = facades[side];
     const openings = resolved.get(host.id) ?? [];
-    kit.within(host, () => {
+    kit.within(host, () => kit.lane(host.id, () => {
       if (storey.wall === 'stone') {
-        layStoneWall(kit, facade, { thickness, openings, ground: storey.ground });
+        kit.lane('wall', () => layStoneWall(kit, facade, { thickness, openings, ground: storey.ground }));
         if (storey.quoins !== false) {
-          layQuoins(kit, facade, {
+          kit.lane('quoins', () => layQuoins(kit, facade, {
             thickness,
             ground: storey.ground,
             roofed: storey.roofed ?? false,
             sideWall: side === 'left' || side === 'right',
-          });
+          }));
         }
         stoneTimberFrame(kit, framing[side], {
           openings,
@@ -292,7 +292,7 @@ export function buildStorey(kit, storey, resolved) {
         flowers: style.flowers ?? false,
         step: storey.ground ?? false,
       });
-    });
+    }));
   }
   if (storey.plate) {
     const { x0, x1, z0, z1, y0 } = storey.box;

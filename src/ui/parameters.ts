@@ -1,7 +1,7 @@
 import { baseRecipe, isFreeForm, lookOf, recipeOf, type Project, type SceneLook, type VillageLook } from '../app/Project';
 import { LAB, type GroundId, type PeopleId, type TimeId } from '../config/labConfig';
 import {
-  HOUSE_LIMITS, HOUSE_RESHAPE_LIMITS, withHouseMaterial,
+  HOUSE_LIMITS, HOUSE_RESHAPE_LIMITS, resizedHouse, withHouseMaterial,
   type HouseLevel, type HouseRecipe, type HouseReshape
 } from '../library/index';
 import type { Control, ControlGroup, Option, Range, RangeControl, ToggleControl } from './controls';
@@ -32,7 +32,7 @@ function size(id: NumberKey<HouseRecipe> & keyof typeof HOUSE_LIMITS, label: str
   return {
     type: 'range', id, label, range: { min, max, step },
     read: (project) => recipe(project)[id],
-    write: (project, value) => change(project, { [id]: value }),
+    write: (project, value) => change(project, id === 'width' || id === 'depth' || id === 'height' ? resizedHouse(recipe(project), { [id]: value }) : { [id]: value }),
     ...extra
   };
 }
