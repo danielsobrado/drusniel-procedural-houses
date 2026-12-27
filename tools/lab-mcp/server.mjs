@@ -20,6 +20,7 @@ const shotFields = {
   edits: z.record(z.string(), z.unknown()).optional().describe('Walls pulled out and extensions added, such as {"extensions": [{"id": "wing-1", "kind": "wing", "host": "structure-main", "side": "back", "at": 0, "width": 3.2, "depth": 2.8, "rise": 1.4}]}. What has no room moves or shrinks'),
   reshape: z.record(z.string(), z.number()).optional().describe('roofRise, roofOverhang, roofSweep, roofSag, age'),
   village: z.object({ people: z.string(), houses: z.number(), spacing: z.number(), props: z.number(), folk: z.number(), greenery: z.number(), hills: z.number(), seed: z.number() }).partial().optional(),
+  walls: z.string().optional().describe('Walls to start from: garden, ways, courtyard, arcade, ruin'),
   time: z.string().optional().describe('A time from lab_options; it sets the sun, the fog and the lit windows'),
   scene: z.record(z.string(), z.unknown()).optional().describe('Anything of the scene: snow, wet, moss, rays, ground, sun, turn, exposure, figure'),
   camera: z.object({ from: triple, to: triple, bearing: z.number(), lift: z.number(), closer: z.number(), street: z.number() }).partial().optional()

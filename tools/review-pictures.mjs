@@ -1,0 +1,43 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Lab, ROOT } from './lab-mcp/lab.mjs';
+
+/**
+ * The same scenes from the same places for every version, to be looked at side by side:
+ * node tools/review-pictures.mjs docs/review/2026-12-27 [only this name]...
+ * A .json beside each says how it was made. The pictures of the tools come from the check-*.mjs scripts.
+ */
+const [folder, ...only] = process.argv.slice(2);
+if (!folder) throw new Error('Say which folder the pictures go to.');
+const winter = { snow: 0.8, flakes: 0.5 };
+const SHOTS = {
+  'look-cottage-morning': { design: 'house-cottage', time: 'morning' },
+  'look-cottage-close': { design: 'house-cottage', time: 'morning', camera: { bearing: 20, lift: 8, closer: 2.6 } },
+  'look-frostgard-sunset': { design: 'frostgard-inn-tavern', time: 'sunset', scene: winter },
+  'look-frostgard-room': { design: 'frostgard-inn-tavern', time: 'noon', inside: {} },
+  'look-zuraldi-wet': { design: 'zuraldi-inn-tavern', time: 'overcast', scene: { wet: 0.8 } },
+  'look-zuraldi-room': { design: 'zuraldi-inn-tavern', time: 'morning', inside: {} },
+  'look-grukmar-morning': { design: 'grukmar-goblin-inn-tavern', time: 'morning', scene: { wet: 0.5 } },
+  'look-grukmar-room': { design: 'grukmar-goblin-inn-tavern', time: 'morning', inside: {} },
+  'walls-ways': { walls: 'ways', time: 'morning', camera: { from: [7, 5, 18], to: [0.5, 1, 7] } },
+  'walls-low-gap': { walls: 'ways', time: 'morning', camera: { from: [-15, 3, 6], to: [-9, 0.8, 1] } },
+  'walls-courtyard': { walls: 'courtyard', time: 'morning' },
+  'village-frostgard-sunset': { mode: 'village', village: { people: 'frostgard' }, time: 'sunset', scene: winter },
+  'village-frostgard-street': { mode: 'village', village: { people: 'frostgard' }, time: 'night', scene: winter, camera: { street: 1.65 } },
+  'village-zuraldi-street': { mode: 'village', village: { people: 'zuraldi' }, time: 'morning', camera: { street: 1.65 } }
+};
+const target = join(ROOT, folder);
+await mkdir(target, { recursive: true });
+const lab = new Lab();
+try {
+  for (const [name, shot] of Object.entries(SHOTS)) {
+    if (only.length > 0 && !only.includes(name)) continue;
+    const start = performance.now();
+    const { image, report: { record, triangles, drawCalls }, errors } = await lab.picture(shot, { width: 1280, height: 800 });
+    await writeFile(join(target, `${name}.jpg`), image);
+    await writeFile(join(target, `${name}.json`), `${JSON.stringify({ shot, triangles, drawCalls, ...record, ...(errors.length > 0 ? { errors } : {}) }, null, 2)}\n`);
+    console.log(`${name} ${Math.round(image.length / 1024)} kB, ${Math.round(performance.now() - start)} ms, ${record.commit}${errors.length > 0 ? ` ${errors.join(' ')}` : ''}`);
+  }
+} finally {
+  await lab.close();
+}
