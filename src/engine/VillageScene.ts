@@ -10,6 +10,7 @@ import { createGroundContact, createHouseCrowd, createHouseObject, type GroundCo
 import { distanceToFeet, placesAtFeet, wearFeet } from './feet';
 import type { LabStage } from './LabStage';
 import { FireGlow } from './FireGlow';
+import { Smoke, type SmokeSource } from './Smoke';
 import type { Visitable } from './OpenHouses';
 import type { TownCompany } from './TownCompany';
 
@@ -17,9 +18,10 @@ const LEVELS: readonly HouseLevel[] = ['near', 'middle', 'far'];
 /** More designs look livelier and take longer. */
 const MOST_DESIGNS = 7;
 const MOST_PROPS = 4;
-/** Designs that carry a flame, and how far below their top it burns. */
-const BURNS = /torch|lantern/u;
-const FLAME = 0.3;
+/** Designs that carry a flame: how far below their top it burns, how far it shines, and how much it smokes. */
+const FLAMES: readonly (readonly [name: RegExp, below: number, size: number, smoke: number])[] = [[/brazier/u, 0.17, 1.45, 0.35], [/torch|lantern/u, 0.3, 1, 0]];
+/** Hearths that are lit. */
+const LIT = 0.75;
 
 interface Design {
   readonly name: string;
@@ -42,12 +44,13 @@ export class VillageScene {
   private plan: VillagePlan | null = null;
   private building: AbortController | null = null;
   private readonly fires = new FireGlow();
+  private readonly smoke = new Smoke();
   private town: TownCompany | null = null;
   private filling: AbortController | null = null;
 
   public constructor(private readonly stage: LabStage, private readonly builder: HouseBuilder) {
     stage.scene.add(this.group);
-    this.group.add(this.fires.object);
+    this.group.add(this.fires.object, this.smoke.object);
     this.group.visible = false;
     stage.beforeDrawing.add((camera) => {
       if (this.group.visible) for (const crowd of this.crowds) crowd.update(camera);
@@ -55,6 +58,7 @@ export class VillageScene {
     stage.tasks.add((seconds) => {
       if (!this.group.visible || !this.town) return false;
       this.fires.update(stage.still ? 0 : seconds, stage.camera);
+      this.smoke.update(stage.still ? 0 : seconds);
       this.town.update(stage.still ? 0 : seconds, stage.camera);
       return !stage.still;
     });
@@ -197,6 +201,7 @@ export class VillageScene {
   public setWeather(): void {
     const { snow, wet } = this.stage.weather;
     this.fires.setDusk(this.stage.weather.dusk);
+    this.smoke.setDusk(this.stage.weather.dusk);
     this.town?.setWeather({ snow, wet, sun: this.stage.sunlight.from });
   }
 
@@ -253,7 +258,23 @@ export class VillageScene {
     for (const placement of this.plan.houses) this.place(houses[placement.design] as Design, placement);
     for (const placement of this.plan.props) this.place(props[placement.design] as Design, placement);
     for (const design of this.designs.values()) this.raise(design);
-    this.fires.set(this.placed.filter(({ design }) => BURNS.test(design.name)).map(({ design: { height }, placement: { x, z } }) => ({ x, y: height - FLAME, z })));
+    this.light(look.seed);
+  }
+
+  /** Sets fire to what burns, and to most hearths. */
+  private light(seed: number): void {
+    const random = seededRandom(seed * 13 + 5);
+    const burning = this.placed.flatMap(({ design: { name, height }, placement: { x, z } }) => {
+      const flame = FLAMES.find(([pattern]) => pattern.test(name));
+      return flame ? [{ x, y: height - flame[1], z, size: flame[2], smoke: flame[3], open: !name.includes('lantern') }] : [];
+    });
+    this.fires.set(burning);
+    const hearths = this.placed.flatMap(({ design, placement: { x, z, yaw } }): SmokeSource[] => {
+      const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+      return (design.house.meshes[0]?.chimneys ?? []).filter(() => random() < LIT)
+        .map(([u, y, v]) => ({ x: x + u * cos + v * sin, y, z: z - u * sin + v * cos, size: 0.8 + random() * 0.4 }));
+    });
+    this.smoke.set([...hearths, ...burning.filter(({ smoke }) => smoke > 0).map(({ x, y, z, smoke }) => ({ x, y: y + 0.3, z, size: smoke }))]);
   }
 
   private place(design: Design, placement: Placement): void {

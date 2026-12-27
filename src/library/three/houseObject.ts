@@ -4,6 +4,7 @@ import type { HouseLevel, HouseMesh, HousePart } from '../HouseMesh';
 import type { HouseRecipe } from '../HouseRecipe';
 import { createDoorAir } from './doorAir';
 import { placeEaveStone } from './eaveStone';
+import { createIcicles } from './icicles';
 import { firstDepth } from './firstDepth';
 import { createHouseGeometry } from './houseGeometry';
 import { HOUSE_SUN_SHAFTS, shaftUniforms, type SunShafts } from './sunShafts';
@@ -31,9 +32,12 @@ export interface HouseObject {
 /** Distance, in house sizes, from which each level is drawn. */
 const LEVEL_FROM: Readonly<Record<HouseLevel, number>> = { near: 0, middle: 3.5, far: 9 };
 
+/** Small things are looked at from nearer than their size asks for: they count as this many metres large. */
+const SMALLEST = 6;
+
 /** Metres from which a level is drawn, for a house whose finest mesh is `first`. */
 export function levelDistance({ level }: HouseMesh, { bounds: { min, max } }: HouseMesh): number {
-  return LEVEL_FROM[level] * Math.max(...[0, 1, 2].map((k) => (max[k] as number) - (min[k] as number)));
+  return LEVEL_FROM[level] * Math.max(SMALLEST, ...[0, 1, 2].map((k) => (max[k] as number) - (min[k] as number)));
 }
 
 interface MaterialSet {
@@ -80,6 +84,11 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
     if (air) levels[index]?.add(air);
     return air ? [air.material as Material] : [];
   });
+  const ices = meshes.flatMap((mesh, index) => {
+    const ice = createIcicles(mesh, recipe.seed, weather);
+    if (ice) levels[index]?.add(ice);
+    return ice ? [ice.material as Material] : [];
+  });
   let object: Object3D = levels[0] as Group;
   if (levels.length > 1) {
     const lod = new LOD();
@@ -98,7 +107,7 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
     dispose() {
       object.removeFromParent();
       for (const level of levels) for (const child of level.children) (child as Mesh).geometry.dispose();
-      for (const air of airs) air.dispose();
+      for (const extra of [...airs, ...ices]) extra.dispose();
       materials.dispose();
     }
   };

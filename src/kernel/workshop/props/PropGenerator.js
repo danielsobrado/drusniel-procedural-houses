@@ -7,7 +7,7 @@ import { buildLanternPost, buildWallLantern } from './LanternProps.js';
 import { buildBarrels, buildCrates, buildMarketStall } from './MarketProps.js';
 import { buildBench, buildFence, buildSignpost } from './StreetProps.js';
 import { buildBollards, buildPlanter } from './WalkwayEdging.js';
-import { buildStoneLantern, buildTorchPost, buildWalkLantern } from './WalkwayLights.js';
+import { buildBrazier, buildStoneLantern, buildTorchPost, buildWalkLantern } from './WalkwayLights.js';
 import {
   buildCairn,
   buildMilestone,
@@ -33,6 +33,7 @@ const BUILDERS = Object.freeze({
   'walk-lantern': buildWalkLantern,
   'stone-lantern': buildStoneLantern,
   'torch-post': buildTorchPost,
+  brazier: buildBrazier,
   totem: buildTotem,
   'wayside-shrine': buildWaysideShrine,
   'wayside-cross': buildWaysideCross,

@@ -2,10 +2,11 @@ import type { BufferAttribute, BufferGeometry } from 'three';
 import { bakeOcclusion } from '../kernel/occlusion.js';
 import { weldGeometry } from '../kernel/weldGeometry.js';
 import { createProceduralWorkshopComponentParts } from '../kernel/workshop/ProceduralWorkshopComponentParts.js';
-import { withOpenHouse } from '../kernel/workshop/OpenHouseMode.js';
+import { withOpenHouse, withShutHouse } from '../kernel/workshop/OpenHouseMode.js';
 import { withGeometryOnly } from '../kernel/workshop/WorkshopGeometryMode.js';
 import { meshBytes, type HouseComponent, type HouseLevel, type HouseMesh, type HousePart, type HouseSlot } from './HouseMesh';
 import { buildInterior, type NotedOpenings } from './interior/buildInterior';
+import { findEaves } from './eaves';
 import { stopwatch } from './stopwatch';
 import { lighterHouse } from './lighterHouse';
 import { boundsOf, type OpenPart } from './meshPieces';
@@ -47,8 +48,7 @@ type KernelParts = readonly KernelPart[] & {
 function kernelParts(recipe: HouseRecipe, components: boolean, interior: boolean): { built: KernelParts; noted: NotedOpenings } {
   const build = (): KernelParts => withGeometryOnly(() =>
     createProceduralWorkshopComponentParts(recipe, { separateRegions: components })) as unknown as KernelParts;
-  if (!interior) return { built: build(), noted: { openings: [], flues: [] } };
-  const { result, openings, flues } = withOpenHouse(build);
+  const { result, openings, flues } = (interior ? withOpenHouse : withShutHouse)(build);
   return { built: result, noted: { openings, flues } as unknown as NotedOpenings };
 }
 
@@ -104,6 +104,8 @@ function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interi
   const occlusion = bakeOcclusion(open);
   watch.lap('occlusion');
   const parts = open.map((part, index): HousePart => ({ ...part, occlusion: occlusion[index] as Uint8Array, room: furnished?.light?.[index] ?? null }));
+  const eaves = level === 'far' ? new Float32Array() : findEaves(shell, house.noted.flues);
+  watch.lap('eaves');
   const steps = { ...house.steps, ...watch.steps };
   return {
     level,
@@ -119,6 +121,8 @@ function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interi
     })),
     bounds: boundsOf(shell),
     interior: furnished?.interior ?? null,
+    chimneys: house.noted.flues.map(([x, z, top]) => [x, top, z] as const),
+    eaves,
     stats: {
       triangles: parts.reduce((sum, { indices }) => sum + indices.length / 3, 0),
       vertices: parts.reduce((sum, { positions }) => sum + positions.length / 3, 0),

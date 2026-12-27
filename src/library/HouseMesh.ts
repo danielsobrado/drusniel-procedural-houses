@@ -66,6 +66,10 @@ export interface HouseMesh {
   readonly bounds: HouseBounds;
   /** The rooms behind the doors, when the house was built with `interior`. */
   readonly interior: HouseInterior | null;
+  /** The mouths of its chimneys, for smoke. */
+  readonly chimneys: readonly (readonly [number, number, number])[];
+  /** Places along the low edges of its roofs, where water drips and ice hangs: x, y, z of each. Empty for the `far` level. */
+  readonly eaves: Float32Array;
   readonly stats: HouseStats;
 }
 

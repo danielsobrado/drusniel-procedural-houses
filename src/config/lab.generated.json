@@ -195,6 +195,7 @@
       ],
       "props": [
         "prop-torch-post",
+        "prop-brazier",
         "prop-crates"
       ],
       "ground": "dirt",
@@ -248,6 +249,7 @@
       ],
       "props": [
         "prop-torch-post",
+        "prop-brazier",
         "prop-totem"
       ],
       "ground": "dirt"
@@ -294,6 +296,7 @@
       ],
       "props": [
         "prop-torch-post",
+        "prop-brazier",
         "prop-crates"
       ],
       "ground": "dirt"

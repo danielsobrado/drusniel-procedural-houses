@@ -9,7 +9,7 @@ uses the same modules, so there is one implementation.
 ```text
 @drusniel/procedural-house
         +-- .            recipes and typed-array meshes; no DOM, no renderer
-        +-- ./presets    423 designs and the built-in materials
+        +-- ./presets    424 designs and the built-in materials
         +-- ./collision  one solid mesh, or wall lines for a walker
         +-- ./three      objects, materials, weather, levels of detail, GLB
         +-- ./worker     geometry off the page's thread
@@ -142,7 +142,7 @@ import { HOUSE_WEATHER } from '@drusniel/procedural-house/three';
 HOUSE_WEATHER.set({ dusk: 1, snow: 0.6 });
 ```
 
-`dusk` lights the windows and lamps; `snow` and `wet` lie on what faces up; `moss`, `grime` and `wear`
+`dusk` lights the windows and lamps; `snow` and `wet` lie on what faces up, and with the snow icicles grow along the eaves; `moss`, `grime` and `wear`
 multiply what the recipe's `weathering` gives, and `soil` the earth and moss at the foot of the walls. These are uniforms: nothing is rebuilt or recompiled.
 
 ### Looks

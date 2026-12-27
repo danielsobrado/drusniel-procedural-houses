@@ -93,7 +93,7 @@ function addRoofFlashing(meshes, [cx, roofY, cz], [w, d], surface, fx, fz, tx, t
 export function buildShapeRoofChimney(plan, detail, meshes, recipe, surface) {
   if (!meshes.trim) return;
   const [x, base, z] = detail.position;
-  noteFlue(x, z);
+  noteFlue(x, z, detail.top);
   const height = Math.max(0.7, detail.top - base);
   const tint = shapeStoneTint(recipe, plan);
   if (recipe.detail < 2) {
@@ -126,7 +126,7 @@ export function buildShapeFeatureChimney(plan, feature, meshes, recipe, roofSurf
   const c = feature.chimney;
   if (!c || !meshes.trim) return;
   const [cx, baseY, cz] = c.center;
-  noteFlue(cx, cz);
+  noteFlue(cx, cz, c.topY);
   const [fx, fz] = c.outward;
   const [tx, tz] = c.tangent;
   const tint = shapeStoneTint(recipe, plan);

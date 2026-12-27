@@ -91,13 +91,13 @@ peoples:
   village: { label: Village, houses: ['house-*'], centre: [house-market-hall], props: [prop-well, prop-cart, prop-lantern-post, prop-barrels, prop-market-stall], ground: grass }
   lumeshire: { label: Lumeshire, houses: [lumeshire-house-*, lumeshire-shop-*, lumeshire-inn-tavern], centre: [lumeshire-plaza-fountain], props: [prop-lantern-post, prop-planter], ground: grass }
   stonehold: { label: Stonehold, houses: [stonehold-house-*, stonehold-shop-*, stonehold-inn-tavern], centre: [stonehold-plaza-fountain], props: [prop-stone-lantern, prop-barrels], ground: cobble }
-  frostgard: { label: Frostgard, houses: [frostgard-house-*, frostgard-shop-*, frostgard-inn-tavern], centre: [frostgard-plaza-market], props: [prop-torch-post, prop-crates], ground: dirt, climate: { snow: 0.7, flakes: 0.6, time: overcast } }
+  frostgard: { label: Frostgard, houses: [frostgard-house-*, frostgard-shop-*, frostgard-inn-tavern], centre: [frostgard-plaza-market], props: [prop-torch-post, prop-brazier, prop-crates], ground: dirt, climate: { snow: 0.7, flakes: 0.6, time: overcast } }
   zuraldi: { label: Zuraldi, houses: [zuraldi-house-*, zuraldi-shop-*, zuraldi-inn-tavern], centre: [zuraldi-plaza-fountain], props: [prop-bench, prop-lantern-post], ground: grass }
   elenoria: { label: Elenoria, houses: [elenoria-house-*, elenoria-shop-*, elenoria-inn-tavern], centre: [elenoria-plaza-fountain], props: [prop-stone-lantern, prop-planter], ground: grass }
-  grukmar: { label: Grukmar, houses: [grukmar-orc-house-*, grukmar-orc-shop-*, grukmar-goblin-house-*], centre: [grukmar-orc-plaza-market], props: [prop-torch-post, prop-totem], ground: dirt }
+  grukmar: { label: Grukmar, houses: [grukmar-orc-house-*, grukmar-orc-shop-*, grukmar-goblin-house-*], centre: [grukmar-orc-plaza-market], props: [prop-torch-post, prop-brazier, prop-totem], ground: dirt }
   umbrakor: { label: "Umbra'kor", houses: [umbrakor-house-*, umbrakor-shop-*], centre: [umbrakor-plaza-fountain], props: [prop-stone-lantern], ground: cobble }
   contia: { label: Contia, houses: [contia-house-*, contia-shop-*, contia-inn-tavern], centre: [contia-plaza-fountain], props: [prop-lantern-post, prop-planter], ground: cobble }
-  wyrmreach: { label: Wyrmreach, houses: [wyrmreach-house-*, wyrmreach-shop-*, wyrmreach-inn-tavern], centre: [wyrmreach-plaza-market], props: [prop-torch-post, prop-crates], ground: dirt }
+  wyrmreach: { label: Wyrmreach, houses: [wyrmreach-house-*, wyrmreach-shop-*, wyrmreach-inn-tavern], centre: [wyrmreach-plaza-market], props: [prop-torch-post, prop-brazier, prop-crates], ground: dirt }
 # What the other Drusniel libraries add to a people's village (town/): who lives there, trees and plants of the valley
 # library (`woods` thickens them), rocks of the stone library, and surfaces of the texture library for trodden earth, paving and rock.
 # `land` is the ground beyond a paved village.

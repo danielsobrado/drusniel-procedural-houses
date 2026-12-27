@@ -7,19 +7,29 @@ let record = null;
 /**
  * @template T
  * @param {() => T} generate
- * @returns {{ result: T, openings: object[], flues: number[][] }} `flues` are the middles of its chimneys in plan
+ * @returns {{ result: T, openings: object[], flues: number[][] }} `flues` are its chimneys: x and z in plan, and the height of the mouth
  */
 export function withOpenHouse(generate) {
+  return noting(true, generate);
+}
+
+/** Builds a shut house, and notes its chimneys too. */
+export function withShutHouse(generate) {
+  return noting(false, generate);
+}
+
+function noting(open, generate) {
   const previous = record;
-  record = { openings: [], flues: [] };
+  record = { open, openings: [], flues: [] };
   try {
-    return { result: generate(), ...record };
+    const result = generate();
+    return { result, openings: record.openings, flues: record.flues };
   } finally {
     record = previous;
   }
 }
 
-export const isHouseOpen = () => record !== null;
+export const isHouseOpen = () => record?.open === true;
 
 /**
  * @param {{ kind: 'door' | 'window' | 'arch', centre: number[], normal: number[], width: number, height: number, depth: number }} opening
@@ -29,9 +39,9 @@ export function noteOpening(opening) {
   record?.openings.push(opening);
 }
 
-/** Notes where a chimney stands, so that a hearth can be put under it. */
-export function noteFlue(x, z) {
-  record?.flues.push([x, z]);
+/** Notes where a chimney stands and ends, so that a hearth can be put under it and smoke over it. */
+export function noteFlue(x, z, top) {
+  record?.flues.push([x, z, top]);
 }
 
 /** A design that is shifted after it was built takes its openings along. */

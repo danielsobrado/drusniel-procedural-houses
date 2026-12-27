@@ -29,7 +29,8 @@ export interface FurnishedHouse {
 export interface NotedOpenings {
   readonly openings: readonly HouseOpening[];
   /** The middles of the chimneys, in plan. */
-  readonly flues: readonly (readonly [number, number])[];
+  /** Its chimneys: where they stand, and how high they reach. */
+  readonly flues: readonly (readonly [number, number, number])[];
 }
 
 const laneOf = (name: string): number => [...name].reduce((hash, letter) => (Math.imul(hash, 31) + (letter.codePointAt(0) as number)) | 0, 7) >>> 0;
@@ -49,7 +50,7 @@ export function buildInterior(recipe: HouseRecipe, parts: readonly OpenPart[], b
   const rooms = plans.map((plan, index) => {
     const use = uses[index]!;
     const { lights, middle, pieces } = furnishRoom(builder, plan, {
-      walk, use, style, ways, trodden, flues, doors: openings, ground: plan.floor < lowest + 1.5,
+      walk, use, style, ways, trodden, flues: flues.map(([x, z]) => [x, z] as const), doors: openings, ground: plan.floor < lowest + 1.5,
       chance: (name) => createRandom(mixSeed(recipe.seed, laneOf(`${index} ${name}`))) as () => number
     });
     lit.push({ plan, lights, cover: (x, z) => walk.ceilingOver(x, z, plan.floor + 1.7), top: ridgeOver(plan, walk) });

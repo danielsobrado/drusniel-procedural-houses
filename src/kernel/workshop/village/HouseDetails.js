@@ -34,7 +34,7 @@ export function buildChimney(kit, spec) {
 }
 
 function raiseChimney(kit, { x, z, width = 0.9, depth = 0.9, y0, y1, pots = 2 }) {
-  noteFlue(x, z);
+  noteFlue(x, z, y1 + (tradeChimneyPots(kit.recipe.houseArchitecture, pots) > 0 ? POT_TOP : 0));
   const shell = 0.2;
   const box = { x0: x - width / 2, x1: x + width / 2, z0: z - depth / 2, z1: z + depth / 2, y0, y1 };
   kit.add('mortar', beveledBox({

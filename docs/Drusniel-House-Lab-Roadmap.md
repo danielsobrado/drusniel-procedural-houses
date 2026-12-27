@@ -222,14 +222,17 @@ of every people. What came of it holds for all of them unless Frostgard is named
 | Valleys | Trees and low plants round the village, with snow on them when it snows | `town/Greenery.ts` |
 | Stones | Rocks at its edge, with moss, wet and snow from the texture library's layers | `town/Rocks.ts` |
 | Textures | Earth and paving, baked on the graphics card | `town/Surfaces.ts` |
-| Here | Snowfall, pools of firelight after dark, poles on Frostgard's roofs (`roof.poles: laid`) | `Snowfall.ts`, `FireGlow.ts`, `ShapeRoofPoles.js` |
+| Here | Snowfall, poles on Frostgard's roofs (`roof.poles: laid`), flames on torches and braziers and their light after dark | `Snowfall.ts`, `ShapeRoofPoles.js`, `FireGlow.ts` |
+| Here | Smoke over three of four chimneys and over braziers, in one draw, from the chimneys' mouths that every mesh now names (`chimneys`) | `Smoke.ts` |
+| Here | Icicles under every roof when it snows, in the library too. They hang where a slope ends over a drop, which is read from the finished mesh (`eaves`), not from any design's plan | `eaves.ts`, `icicles.ts` |
 
 The libraries live in `town/` with their own `package.json`, load with the first village (267 kB compressed, beside 646 kB for the Lab) and never reach those who install the house library. Their
 shader jobs go through `LabStage.alone`, because three.js can do only one at a time. `node tools/measure-town.mjs cost` compares a village with and
 without them: at 1600×900 Frostgard took 36 to 37 ms a frame with 24 people and 32 to 38 ms empty, on a headless browser and 127 draw calls instead
-of 87, so the difference is within the noise. `visits` goes back and forth between two villages and looks for what is left behind.
+of 87, so the difference is within the noise. Smoke, flames and ice are nine more draw calls there and 31,000 triangles, and cost 0 to 1.6 ms, also
+within it. `visits` goes back and forth between two villages and looks for what is left behind.
 
-Still open: icicles and braziers, chimney smoke, uneven ground, Umbra'kor's cavern, and a look at each people's streets with its own references.
+Still open: smoke over a single house, uneven ground, Umbra'kor's cavern, and a look at each people's streets with its own references.
 
 **Next change:** package 04.
 

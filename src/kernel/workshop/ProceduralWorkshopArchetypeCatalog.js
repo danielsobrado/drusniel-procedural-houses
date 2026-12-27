@@ -141,6 +141,14 @@ const PROP_VARIANTS = Object.freeze([
     defaults: Object.freeze({ label: 'Torch Post', width: 2, depth: 1, height: 2 }),
   }),
   Object.freeze({
+    id: 'brazier',
+    group: 'Walkway',
+    label: 'Brazier',
+    icon: '🔥',
+    uses: Object.freeze(['height']),
+    defaults: Object.freeze({ label: 'Brazier', width: 2, depth: 1, height: 2 }),
+  }),
+  Object.freeze({
     id: 'totem',
     group: 'Walkway',
     label: 'Carved totem',

@@ -12,7 +12,7 @@ The headings V0.2 and V0.1 mark stages of the Lab, newest first. Each picture wa
 
 ## V0.2 step inside
 
-- **Every house can be walked,** outside and indoors: all 423 designs, in the village and among your own walls too. Rooms are furnished, and
+- **Every house can be walked,** outside and indoors: all 424 designs, in the village and among your own walls too. Rooms are furnished, and
   stairs and ladders lead to those upstairs.
 - **Sunbeams indoors:** the sun falls through the windows in dusty beams and lies on the floor in the shape of the panes. At night there is
   candlelight. *Sunbeams indoors* says how dusty the air is.
@@ -20,7 +20,7 @@ The headings V0.2 and V0.1 mark stages of the Lab, newest first. Each picture wa
 - **Faster:** copies of a design are drawn together, so a village of 40 houses takes 79 draw calls instead of 287. Finished houses are kept between visits.
 - **Pictures on request:** an [MCP server](#improving-it-with-an-assistant) lets an assistant see what it changes.
 
-![Frostgard by day and by night, with its people, trees and snow](docs/images/v0-2-frostgard.jpg)
+![Frostgard by day and by night, with its people, chimney smoke, icicles and braziers](docs/images/v0-2-frostgard.jpg)
 
 ![A village street in the morning, and a tavern in its grass](docs/images/v0-2-ground.jpg)
 
@@ -35,12 +35,12 @@ npm install
 npm run dev
 ```
 
-- **House:** 423 designs to start from. Change the shape, roofs, materials, age and seed, shuffle with locks on what should stay,
+- **House:** 424 designs to start from. Change the shape, roofs, materials, age and seed, shuffle with locks on what should stay,
   give single walls and roofs a material of their own, and compare two versions.
 - **Resize** a house by pulling its walls, eaves or ridge. A clay model follows the finger, and everything you did not touch keeps its
   stones, timbers and paint.
 - **Village:** the designs of ten peoples set out round a square, as many houses as you like. Townsfolk of that land walk its streets, its own
-  trees and rocks stand round it, and in Frostgard it snows. All of that comes from the [other Drusniel projects](#other-drusniel-projects).
+  trees and rocks stand round it, chimneys smoke, and in Frostgard it snows, with ice on the eaves and fires burning in braziers. All of that comes from the [other Drusniel projects](#other-drusniel-projects).
 - **Walls:** draw a wall with one stroke and it stands there in stone while you draw.
   - *Draw* freehand, in lines or circles. End where you began to close it.
   - *Carve* an arch, door, gate or window with a tap, or with a stroke across the wall.
@@ -94,7 +94,7 @@ npm run verify
 npm run pack:check
 ```
 
-`verify` runs the configuration check, all tests and both builds. `npm run test:every` walks through every room of all 423 designs, which
+`verify` runs the configuration check, all tests and both builds. `npm run test:every` walks through every room of all 424 designs, which
 takes some minutes. `pack:check` installs the packed library in a separate project
 and uses it there.
 

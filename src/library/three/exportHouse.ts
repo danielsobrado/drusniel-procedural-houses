@@ -5,6 +5,7 @@ import { HOUSE_ROOM_ATTRIBUTE, HOUSE_SURFACE_ATTRIBUTE } from '../../kernel/mate
 import { serializeHouseRecipe, type HouseRecipe } from '../HouseRecipe';
 import { serializeWalls } from '../walls/Wall';
 import type { HouseObject } from './houseObject';
+import { ICICLES } from './icicles';
 import { disposeWithMaps, mapsReady, texturedMaterial } from './texturedMaterial';
 import type { WallObject } from './wallObject';
 
@@ -65,7 +66,7 @@ function exportedGeometry(source: BufferGeometry, paint: ((color: Color) => Colo
 async function exportGlb(name: string, sources: readonly Object3D[], extras: Readonly<Record<string, string>>, { textures = false, signal }: ExportGlbOptions): Promise<Blob> {
   const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
   const meshes: Mesh<BufferGeometry, MeshStandardNodeMaterial>[] = [];
-  for (const source of sources) source.traverse((child) => { if (child instanceof Mesh) meshes.push(child as (typeof meshes)[number]); });
+  for (const source of sources) source.traverse((child) => { if (child instanceof Mesh && child.name !== ICICLES) meshes.push(child as (typeof meshes)[number]); });
   if (textures) await Promise.all([...new Set(meshes.map(({ material }) => material))].map((material) => mapsReady(material, slotOf(material), signal)));
   const materials = new Map<MeshStandardNodeMaterial, MeshStandardMaterial>();
   const root = new Group();

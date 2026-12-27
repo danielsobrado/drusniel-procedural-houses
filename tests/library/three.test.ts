@@ -10,8 +10,11 @@ test('a house arrives with levels, materials and pickable parts', async () => {
   expect(house.object).toBeInstanceOf(LOD);
   const meshes: Mesh[] = [];
   house.object.traverse((child) => { if (child instanceof Mesh) meshes.push(child); });
-  expect(meshes.every((mesh) => mesh.material && housePartOf(mesh))).toBe(true);
-  expect(meshes.every((mesh) => mesh.geometry.getAttribute('houseAo').count === mesh.geometry.getAttribute('position').count)).toBe(true);
+  // Ice is no part of the house: it is there once in each level that shows it, and nobody can pick it.
+  const parts = meshes.filter(({ name }) => name !== 'icicles');
+  expect(meshes.length - parts.length).toBe(2);
+  expect(parts.every((mesh) => mesh.material && housePartOf(mesh))).toBe(true);
+  expect(parts.every((mesh) => mesh.geometry.getAttribute('houseAo').count === mesh.geometry.getAttribute('position').count)).toBe(true);
   const disposed = vi.fn();
   for (const mesh of meshes) mesh.geometry.addEventListener('dispose', disposed);
   house.dispose();

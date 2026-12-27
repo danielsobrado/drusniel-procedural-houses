@@ -1,7 +1,7 @@
 import { beveledBox, cylinder } from '../ProceduralWorkshopGeometry.js';
 import { beamBetween } from '../village/HouseFacade.js';
 import { clamp } from '../village/HouseDesign.js';
-import { lantern, ring } from './PropParts.js';
+import { lantern, lathe, ring } from './PropParts.js';
 
 /** A knee-high Nordic path light: stepped stone footing, banded timber post, iron cradle and tapered lantern. */
 export function buildWalkLantern(kit) {
@@ -78,6 +78,50 @@ export function buildTorchPost(kit, recipe) {
       position: [(kit.random() - 0.5) * 0.06, height + 0.04 + lift / 2, (kit.random() - 0.5) * 0.06],
       sides: 5,
       rotation: [(kit.random() - 0.5) * 0.3, kit.random() * Math.PI, (kit.random() - 0.5) * 0.3],
+    }));
+  }
+}
+
+const LEGS = 3;
+const STAVES = 9;
+
+/** An iron fire basket on three splayed legs, heaped with split logs. The recipe's least `height`, 2, makes one that reaches to the hip. */
+export function buildBrazier(kit, recipe) {
+  const rim = clamp(recipe.height, 2, 3) * 0.42;
+  const floor = rim - 0.3;
+  const around = (index, count, radius, y) => {
+    const angle = Math.PI * 2 * index / count;
+    return [Math.cos(angle) * radius, y, Math.sin(angle) * radius];
+  };
+  for (let leg = 0; leg < LEGS; leg += 1) {
+    kit.add('metal', beamBetween(around(leg, LEGS, 0.36, -0.06), around(leg, LEGS, 0.25, rim), 0.035));
+    kit.add('metal', beamBetween(around(leg, LEGS, 0.31, floor * 0.45), around(leg + 1, LEGS, 0.31, floor * 0.45), 0.02));
+  }
+  kit.add('metal', lathe([[0.001, 0], [0.16, 0.015], [0.23, 0.07], [0.215, 0.075], [0.001, 0.04]], { sides: 14, position: [0, floor, 0] }));
+  for (const [radius, y] of [[0.24, floor + 0.09], [0.3, rim]]) {
+    kit.add('metal', ring({ inner: radius - 0.012, outer: radius + 0.016, height: 0.035, position: [0, y, 0], sides: 16 }));
+  }
+  for (let stave = 0; stave < STAVES; stave += 1) kit.add('metal', beamBetween(around(stave, STAVES, 0.23, floor + 0.05), around(stave, STAVES, 0.3, rim + 0.05), 0.02));
+  // Embers fill the basket, and logs lie across them any way they fell.
+  kit.add('glow', lathe([[0.001, 0], [0.2, 0.01], [0.23, 0.07], [0.12, 0.13], [0.001, 0.15]], { sides: 9, position: [0, floor + 0.07, 0] }));
+  for (let log = 0; log < 5; log += 1) {
+    const turn = log * 1.26 + kit.random() * 0.5;
+    const [x, z] = [Math.cos(turn), Math.sin(turn)];
+    const near = 0.17 + kit.random() * 0.05;
+    kit.add('wood', beamBetween([x * near, floor + 0.12, z * near], [-x * 0.22, rim + 0.02 + kit.random() * 0.1, -z * 0.22], 0.06 + kit.random() * 0.025));
+  }
+  for (let flame = 0; flame < 7; flame += 1) {
+    const out = flame === 0 ? 0 : 0.05 + kit.random() * 0.12;
+    const [x, , z] = around(flame * 3.42, 9, out, 0);
+    const tall = 0.3 - out * 0.9 + kit.random() * 0.05;
+    kit.add('glow', cylinder({
+      radius: 0.001,
+      radiusTop: 0.004,
+      radiusBottom: 0.05 + kit.random() * 0.035,
+      height: tall,
+      position: [x, rim - 0.1 + tall / 2, z],
+      sides: 5,
+      rotation: [(kit.random() - 0.5) * 0.35, kit.random() * Math.PI, (kit.random() - 0.5) * 0.35],
     }));
   }
 }
