@@ -1,6 +1,6 @@
 import {
   abs, cameraPosition, color, dot, float, floor, fract, max, min, mix, normalGeometry, normalWorld, normalize,
-  positionGeometry, positionWorld, reflect, sin, smoothstep, step, vec2, vec3,
+  positionGeometry, positionWorld, reflect, sin, smoothstep, step, uv, vec2, vec3,
 } from 'three/tsl';
 import { clearGlass } from './houseRooms.js';
 import { NOISE, planarNoise } from './houseNoise.js';
@@ -17,11 +17,13 @@ const PANE_TILT = 0.13, PANE_MIRROR = 0.16;
 /** Still water in a well or fountain is a level recess face. */
 const WATER = vec3(0.035, 0.06, 0.062);
 
-/** Metres along the face, whichever way it looks. A recess has no texture coordinates. */
+/** Metres along the face, whichever way it looks: good for broad patches, but a wall that bends breaks it. */
 const across = () => positionGeometry.x.mul(normalGeometry.z.negate()).add(positionGeometry.z.mul(normalGeometry.x));
 
 function quarries() {
-  const u = across().add(positionGeometry.y).div(QUARRY), v = across().sub(positionGeometry.y).div(QUARRY);
+  // Every pane carries its own metres, so the lead runs on through one that is bent, bowed or round.
+  const at = uv();
+  const u = at.x.add(at.y).div(QUARRY), v = at.x.sub(at.y).div(QUARRY);
   const a = fract(u), b = fract(v);
   const edge = min(min(a, a.oneMinus()), min(b, b.oneMinus()));
   const lead = smoothstep(0.02, 0.045, edge).oneMinus().mul(smoothstep(0.4, 0.6, abs(normalGeometry.y)).oneMinus());

@@ -3,6 +3,7 @@ import { noise } from '../../craft/finish.js';
 import { craft } from '../../craft/settings.generated.js';
 import * as THREE from 'three/webgpu';
 import { archedPanel, beveledBox, leaf, quarterTurnUv } from '../ProceduralWorkshopGeometry.js';
+import { WORKSHOP_UV_DENSITY } from '../WorkshopProjectedUv.js';
 import { isHouseOpen, noteOpening } from '../OpenHouseMode.js';
 import { FOLIAGE_BASE_COLOR } from '../ProceduralWorkshopMaterials.js';
 import { tagOpeningGeometry } from '../ProceduralWorkshopSemantics.js';
@@ -29,8 +30,15 @@ function frameOf(facade, opening) {
   };
 }
 
+/** The leading of a window is laid by its texture coordinates, in metres. */
+function inMetres(geometry) {
+  const { uv } = geometry.attributes;
+  for (let i = 0; i < uv.count; i += 1) uv.setXY(i, uv.getX(i) / WORKSHOP_UV_DENSITY, uv.getY(i) / WORKSHOP_UV_DENSITY);
+  return geometry;
+}
+
 /** An arched or rectangular panel lying in the facade plane at depth `d`. */
-function panel(facade, frame, d, depth, { inset = 0, glass = null } = {}) {
+function panel(facade, frame, d, depth, { inset = 0, glass = null, leaded = false } = {}) {
   const width = Math.max(0.1, frame.width - inset * 2);
   const geometry = frame.arched
     ? archedPanel({
@@ -50,7 +58,8 @@ function panel(facade, frame, d, depth, { inset = 0, glass = null } = {}) {
     });
   if (glass !== null) glassRipples(geometry,glass);
   // Door and shutter leaves are upright boards: grain up the leaf.
-  return quarterTurnUv(geometry.applyMatrix4(facadeMatrix(facade)));
+  quarterTurnUv(geometry.applyMatrix4(facadeMatrix(facade)));
+  return leaded ? inMetres(geometry) : geometry;
 }
 
 /** Timber members around the opening, with overhanging eared lintels, pegs, and segmented arch heads. */
@@ -302,14 +311,14 @@ export function buildWindow(kit, facade, opening, {
   const glass = detailedEnvelope(kit.recipe) ? [kit.recipe.seed,opening.componentId ?? frame.u] : null;
   if (wall === 'stone') {
     const d = -thickness * 0.6;
-    pieces.push(['recess', panel(facade, frame, d, 0.04, { glass })]);
+    pieces.push(['recess', panel(facade, frame, d, 0.04, { glass, leaded: true })]);
     for (const bar of glazingBars(facade, frame, opening, d + 0.03)) pieces.push(['wood', bar]);
     if (!frame.arched) {
       for (const beam of timberSurround(facade, frame, 0.015, FRAME * 0.85, { sill: true })) pieces.push(['wood', beam]);
     }
     stoneDressings(kit, facade, frame, thickness, { sill: true, door: false });
   } else {
-    pieces.push(['recess', panel(facade, frame, 0.015, 0.03, { glass })]);
+    pieces.push(['recess', panel(facade, frame, 0.015, 0.03, { glass, leaded: true })]);
     for (const beam of timberSurround(facade, frame, 0.03, FRAME, { sill: true })) pieces.push(['wood', beam]);
     for (const bar of glazingBars(facade, frame, opening, 0.04)) pieces.push(['wood', bar]);
     pieces.push(['wood', beveledBox({

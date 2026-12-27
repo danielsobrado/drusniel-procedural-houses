@@ -2,8 +2,9 @@ import * as THREE from 'three/webgpu';
 import type { SceneLook } from '../app/Project';
 import { createFootprint, type Footprint, type HouseLevel, type HouseMesh, type HousePart, type HouseRecipe } from '../library/index';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
-import { createGroundContact, createHouseObject, housePartOf, type GroundContact, type HouseBuilder, type HouseObject } from '../library/three/index';
+import { createGroundContact, createHouseObject, createSunShafts, housePartOf, type GroundContact, type HouseBuilder, type HouseObject, type ShaftSource } from '../library/three/index';
 import { seededRandom } from '../app/villageLayout';
+import { hasOpenArch } from './openArch';
 import { distanceToFeet, placesAtFeet, wearFeet, type Standing } from './feet';
 import type { LabStage } from './LabStage';
 import type { Visitable } from './OpenHouses';
@@ -19,7 +20,12 @@ export function boxOf({ bounds }: HouseMesh): THREE.Box3 {
 export class HouseScene {
   public readonly group = new THREE.Group();
 
+  /** The house as it is built, and in its place the one with rooms where an arch lets one see in. */
+  private readonly front = new THREE.Group();
   private house: HouseObject | null = null;
+  private furnished: { readonly object: HouseObject; readonly source: ShaftSource } | null = null;
+  /** Colours those rooms with the day; beams are for who walks in. */
+  private readonly shafts = createSunShafts();
   private highlight: THREE.Mesh | null = null;
   private walk: HouseWalkMap | null = null;
   private foot: { readonly footprint: Footprint; readonly contact: GroundContact } | null = null;
@@ -28,6 +34,7 @@ export class HouseScene {
 
   public constructor(private readonly stage: LabStage, private readonly builder: HouseBuilder) {
     stage.scene.add(this.group);
+    this.group.add(this.front);
   }
 
   public get mesh(): HouseMesh | null {
@@ -52,6 +59,39 @@ export class HouseScene {
       if (building.signal.aborted) return false;
       throw error;
     }
+  }
+
+  /** Builds the rooms of a house that stands open to the street, and shows them. Does nothing for any other. */
+  public async furnish(): Promise<void> {
+    const { house, building, stage } = this;
+    if (!house || !building || this.furnished || !hasOpenArch(house.recipe)) return;
+    const { signal } = building;
+    try {
+      const [mesh] = await this.builder.build(house.recipe, { interior: true, signal });
+      if (signal.aborted || !mesh?.interior?.rooms.length) return;
+      const object = createHouseObject(house.recipe, [mesh], { shafts: this.shafts });
+      const furnished = { object, source: { interior: mesh.interior, walk: createHouseWalkMap(mesh), x: 0, z: 0, yaw: 0 } };
+      await stage.renderer.compileAsync(object.object, stage.camera, stage.scene);
+      if (signal.aborted) {
+        object.dispose();
+        return;
+      }
+      this.furnished = furnished;
+      this.relight();
+      house.object.visible = false;
+      this.front.add(object.object);
+      this.applyWireframe(object);
+      stage.invalidate();
+    } catch (error) {
+      if (!signal.aborted) throw error;
+    }
+  }
+
+  /** The sun moved, or the weather changed. */
+  public relight(): void {
+    if (!this.furnished) return;
+    this.shafts.aim(this.furnished.source, this.stage.sunlight);
+    this.shafts.clear();
   }
 
   /** Shows a mesh that somebody else built. */
@@ -102,7 +142,7 @@ export class HouseScene {
 
   public setLook({ wireframe }: SceneLook): void {
     this.wireframe = wireframe;
-    for (const material of this.house?.materials ?? []) (material as THREE.MeshStandardNodeMaterial).wireframe = wireframe;
+    for (const shown of [this.house, this.furnished?.object]) if (shown) this.applyWireframe(shown);
     this.stage.invalidate();
   }
 
@@ -145,7 +185,7 @@ export class HouseScene {
     this.walk ??= createHouseWalkMap(mesh);
     const { min, max } = mesh.bounds;
     return [{
-      recipe: house.recipe, design: 'house', object: house.object,
+      recipe: house.recipe, design: 'house', object: this.front,
       shut: { walk: this.walk, x: 0, z: 0, yaw: 0, reach: Math.hypot(Math.max(-min[0], max[0]), Math.max(-min[2], max[2])) }
     }];
   }
@@ -153,15 +193,21 @@ export class HouseScene {
   private replace(next: HouseObject): void {
     this.clearFlash();
     this.house?.dispose();
+    this.furnished?.object.dispose();
+    this.furnished = null;
     this.foot?.contact.dispose();
     this.walk = null;
     this.house = next;
-    this.group.add(next.object);
+    this.front.add(next.object);
     const footprint = createFootprint(next.meshes[0] as HouseMesh);
     this.foot = { footprint, contact: createGroundContact(footprint) };
     this.group.add(this.foot.contact.mesh);
-    if (this.wireframe) for (const material of next.materials) (material as THREE.MeshStandardNodeMaterial).wireframe = true;
+    this.applyWireframe(next);
     this.stage.invalidate();
+  }
+
+  private applyWireframe({ materials }: HouseObject): void {
+    for (const material of materials) (material as THREE.MeshStandardNodeMaterial).wireframe = this.wireframe;
   }
 
   private clearFlash(): void {

@@ -1,8 +1,10 @@
-import { Group, LOD, Mesh, type Material, type Object3D } from 'three/webgpu';
+import { Group, LOD, Mesh, type Material, type Object3D, type Vector4 } from 'three/webgpu';
 import { createHouseMaterialSet } from '../../kernel/houseMaterialSet.js';
 import type { HouseLevel, HouseMesh, HousePart } from '../HouseMesh';
 import type { HouseRecipe } from '../HouseRecipe';
 import { createDoorAir } from './doorAir';
+import { placeEaveStone } from './eaveStone';
+import { firstDepth } from './firstDepth';
 import { createHouseGeometry } from './houseGeometry';
 import { HOUSE_SUN_SHAFTS, shaftUniforms, type SunShafts } from './sunShafts';
 import { HOUSE_WEATHER, type HouseWeather } from './houseWeather';
@@ -36,6 +38,7 @@ export function levelDistance({ level }: HouseMesh, { bounds: { min, max } }: Ho
 
 interface MaterialSet {
   readonly materials: Material[];
+  readonly eave: Vector4;
   get(slot: string, preset: string | null): Material;
   dispose(): void;
 }
@@ -55,6 +58,8 @@ function levelObject(mesh: HouseMesh, materials: MaterialSet): Group {
     child.receiveShadow = part.slot !== 'glow';
     child.userData.housePart = part;
     group.add(child);
+    // Rooms lie behind one another, and their surfaces are the dearest there are: only what is seen is shaded.
+    if (part.room) firstDepth(child);
   }
   return group;
 }
@@ -68,6 +73,7 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
   const materials = createHouseMaterialSet(recipe, wanted, {
     weather, bakedAo: true, shafts: meshes.some(({ parts }) => parts.some(({ room }) => room)) ? shaftUniforms(shafts) : null
   }) as unknown as MaterialSet;
+  placeEaveStone(first, materials.eave);
   const levels = meshes.map((mesh) => levelObject(mesh, materials));
   const airs = meshes.flatMap(({ interior }, index) => {
     const air = interior && createDoorAir(interior, shaftUniforms(shafts) as object);

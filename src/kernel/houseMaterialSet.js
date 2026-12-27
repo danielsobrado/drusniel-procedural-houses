@@ -1,3 +1,5 @@
+import { Vector4 } from 'three/webgpu';
+import { uniform } from 'three/tsl';
 import { disposeUnusedModelMaterials } from './assets/modelParts.js';
 import { LIMEWASH, createRoomMaterial } from './materials/houseRooms.js';
 import { applyPreset } from './workshop/ProceduralWorkshopComponentParts.js';
@@ -28,9 +30,10 @@ const isRender = (recipe, preset) => (preset ? /plaster/u.test(preset) : hasPlas
  *
  * @param {object} recipe normalized
  * @param {{ slot: string, preset: ?string }[]} wanted
- * @param {{ weather: object, bakedAo: boolean, shafts?: ?object }} settings `shafts` for a house with rooms
+ * @param {{ weather: object, bakedAo: boolean, shafts?: ?object }} given `shafts` for a house with rooms
  */
-export function createHouseMaterialSet(recipe, wanted, settings) {
+export function createHouseMaterialSet(recipe, wanted, given) {
+  const settings = { ...given, eave: uniform(new Vector4()) };
   const slots = [...new Set(wanted.map(({ slot }) => slot).filter((slot) => slot !== 'room'))];
   const base = withHouseMaterialSettings(settings, () => slotMaterials(recipe, slots));
   const byKey = new Map();
@@ -51,6 +54,8 @@ export function createHouseMaterialSet(recipe, wanted, settings) {
   return {
     get: (slot, preset) => byKey.get(`${slot}|${preset ?? ''}`),
     materials: [...used],
+    /** The stone at the end of the eave, to be placed by who has the mesh. */
+    eave: settings.eave.value,
     dispose: () => disposeUnusedModelMaterials(used),
   };
 }

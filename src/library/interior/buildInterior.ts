@@ -5,6 +5,7 @@ import type { OpenPart } from '../meshPieces';
 import type { Lap } from '../stopwatch';
 import { createHouseWalkMap } from '../walkMap';
 import { connectRooms } from './connectRooms';
+import { ridgeOver } from './ceiling';
 import { drawWays } from './drawWays';
 import { furnishRoom } from './furnishRoom';
 import type { HouseInterior, HouseOpening } from './HouseInterior';
@@ -51,7 +52,7 @@ export function buildInterior(recipe: HouseRecipe, parts: readonly OpenPart[], b
       walk, use, style, ways, trodden, flues, doors: openings, ground: plan.floor < lowest + 1.5,
       chance: (name) => createRandom(mixSeed(recipe.seed, laneOf(`${index} ${name}`))) as () => number
     });
-    lit.push({ plan, lights });
+    lit.push({ plan, lights, cover: (x, z) => walk.ceilingOver(x, z, plan.floor + 1.7), top: ridgeOver(plan, walk) });
     return { use, pieces, floor: plan.floor, ceiling: plan.ceiling, area: plan.area, middle, bounds: plan.bounds, openings: plan.openings, fire: lights[0]?.at ?? null };
   });
   builder.random = random;

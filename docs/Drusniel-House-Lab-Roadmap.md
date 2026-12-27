@@ -168,21 +168,32 @@ made again with `npm run lab`. All pictures and timings are from one Windows des
 | 07 | Rooms furnished by use and region from `config/interiors.yaml` (`07879e0`); cider house front, yard and passage (`923c6b2`) | Furnishing tests; every room of all 423 designs is reached on foot | Frostgard and Grukmar scenes, streets, blind comparisons, 40-house walk |
 | 08 | Nothing | | All of it |
 
-**Milestone 1, the Zuraldi cider house, is in place** except for these: no single wet stone under the eave end; the closed house shows an
-unfurnished floor through its open portal until somebody walks up; short stray leads in the glass at close range; stepped tops on door leaves
-under arches. Package 03 was to come before 05 was integrated; the looks touch no recipe or mesh, so nothing of it waits for edit identities.
+**Milestone 1, the Zuraldi cider house, is in place.** The flaws it was first reported with are fixed, in rules that every house shares:
 
-Two more found on the way: a few dark blue spikes at the ceiling left of the arch, whose triangles are whole and lit as indoors, so the cause is
-not known; and the room itself, which is slower to draw than the one it replaced:
+| Flaw | Cause | Now |
+|---|---|---|
+| Dark blue spikes beside the arch | The balcony door upstairs claimed the wall down to 0.3 m under its sill, so a room without a fire lit it | Walls are parted at each floor and lit by their own storey (`roomLight.ts`) |
+| Stray leads in the glass | A pane was made of closed strips whose hidden sides were drawn, and a bent wall broke the pattern | One sheet, leaded by its own coordinates in metres (`windowGlass.js`) |
+| Stepped door tops | Every plank ended square | Planks are cut to the arch (`ShapeOpenDoor.js`) |
+| Unfurnished floor through the open portal | The shut house has no rooms | A house with an open arch is shown with its rooms as soon as they are built (`HouseScene.furnish`) |
+| No wet stone at the eave | | The last stone at the front end of the eaves mirrors the sky when it is wet, and dries last (`eaveStone.ts`) |
 
-| 1600×900, overcast, milliseconds a frame | Before (`f521683`) | Now |
-|---|---:|---:|
-| `house-cottage` from outside | 7.9 | 6.8 |
-| `house-cottage`, first room | 14.9 | 13.6 |
-| `zuraldi-inn-tavern`, first room | 13.9 | 18.5 |
+Seen from the street, those rooms showed more, which is fixed too: beams that ran out through the wall over an arch and through the roof, a roof
+underside lit as if outdoors, and dark spots on plaster. Such a house now stands with its doors open. In a village the houses still open only when
+somebody comes within 14 m.
 
-Beams of light were 8 ms of the last one. Now only those of the visitor's own storey are drawn, and fewer under clouds; in full sun there are more
-than the three measured here. What is left is a larger room with walls drawn over one another. The Lab lowers its resolution when a frame takes too long.
+The room was slower than the one it replaced, because walls behind walls were shaded in full. An open house now draws its depth first
+(`firstDepth.ts`), and only what is seen is shaded:
+
+| 1600×900, milliseconds a frame | Before (`f521683`) | Milestone 1 (`a04be22`) | Now |
+|---|---:|---:|---:|
+| `house-cottage` from outside, overcast | 7.9 | 6.8 | 6.7 |
+| `house-cottage`, first room, overcast | 14.9 | 13.6 | 8.8 |
+| `zuraldi-inn-tavern` from outside, overcast | | 7.8 | 7.4 |
+| `zuraldi-inn-tavern`, first room, overcast | 13.9 | 18.5 | 11.1 |
+| `zuraldi-inn-tavern`, first room, noon | | 17.0 | 12.3 |
+
+An open house sends about twice as many triangles for it. That is cheap on this desktop and has not been measured on a phone.
 
 **To go back:** the finish *As designed* is the picture from before the looks, and *Plain colours* is the old GLB.
 

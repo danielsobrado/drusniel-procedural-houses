@@ -1,5 +1,6 @@
 import { shapeRandom } from './ShapeMesh.js';
 import { addWallPatch, wallSolidBands } from './ShapeWallSurface.js';
+import { isHouseOpen } from '../OpenHouseMode.js';
 import { isAshlarStonework, shapeStoneTint } from './ShapeMasonryCourses.js';
 
 /** A continuous host-local field: splitting a patch never changes its wear. */
@@ -28,6 +29,8 @@ export function buildShapeWeathering(plan, meshes, recipe, surface) {
   if (age <= 0 || recipe.detail < 2) return;
   const random = (domain, key) => shapeRandom(recipe.seed, p.id, domain, key);
   const dress = shapeStoneTint(recipe, plan);
+  // Films of damp and lost finish look into the wall. An open house shows the backs of its walls, and there they would be dark spots.
+  const films = !isHouseOpen();
   for (let cell = 0; cell * 0.65 < surface.length; cell++) {
     const u = cell * 0.65 + 0.12;
     const grounded = p.grounded !== false && p.elevation < 0.2;
@@ -35,7 +38,7 @@ export function buildShapeWeathering(plan, meshes, recipe, surface) {
     const shelter = 0.5 + 0.5 * Math.max(0, (n0[2] - a0[2]) * 0.8 - (n0[0] - a0[0]) * 0.6);
     const damp = grounded ? age * shelter * (0.1 + random('damp-height', cell) * 0.38) : 0;
     // Dampness stays near the foundation, with breaks at doors and neighboring shells.
-    for (let strip = 0; strip < (grounded ? 3 : 0); strip++) {
+    for (let strip = 0; strip < (grounded && films ? 3 : 0); strip++) {
       const a = u + strip * 0.19, b = Math.min(surface.length, a + 0.2);
       const y = damp * (0.55 + random('damp-edge', `${cell}:${strip}`) * 0.45);
       if ([a, b, (a + b) / 2].some((d) => [0.025, y].some((h) => surface.excluded(d, h)))) continue;
@@ -62,7 +65,7 @@ export function buildShapeWeathering(plan, meshes, recipe, surface) {
           dress.map((c) => c * v), { back: false, bevel: true, bevelSize: 0.022 });
       }
     }
-    if (p.surface !== 'plaster' || random('plaster-present', cell) > age * 0.55) continue;
+    if (!films || p.surface !== 'plaster' || random('plaster-present', cell) > age * 0.55) continue;
     const y = 0.5 + random('plaster-height', cell) * Math.min(p.height - 0.8, 2.1);
     const radius = 0.09 + random('plaster-radius', cell) * age * 0.19;
     const local = Array.from({ length: 9 }, (_, i) => {

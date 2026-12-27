@@ -62,6 +62,8 @@ export class App {
   private framed = '';
   private pending = 0;
   private jobs = 0;
+  /** Rooms being filled behind an open arch. Nothing has to wait for them but a picture. */
+  private furnishing = 0;
 
   private constructor(project: Project, private readonly stage: LabStage, shell: Shell) {
     this.shell = shell;
@@ -126,7 +128,7 @@ export class App {
 
   /** For scripts that photograph the Lab. */
   public get settled(): boolean {
-    return this.jobs === 0 && this.pending === 0 && this.stage.settled;
+    return this.jobs === 0 && this.furnishing === 0 && this.pending === 0 && this.stage.settled;
   }
 
   public get tools(): { readonly stage: LabStage; readonly house: HouseScene; readonly walls: WallScene; readonly store: ProjectStore; readonly walk: Walk | null; pick(id: string): void } {
@@ -262,6 +264,7 @@ export class App {
     if (project.scene !== before.scene) {
       this.stage.setLook(project.scene);
       this.walker?.relight();
+      this.house.relight();
       if (project.scene.wireframe !== before.scene.wireframe) this.house.setLook(project.scene);
     }
     if (this.walker && (project.mode !== before.mode || project.walls !== before.walls || houseKey(project) !== houseKey(before) || villageKey(project) !== villageKey(before))) this.leaveWalk();
@@ -342,11 +345,22 @@ export class App {
     return true;
   }
 
+  /** Rooms that show through an open arch are filled once the house stands. */
+  private async furnish(): Promise<void> {
+    this.furnishing += 1;
+    try {
+      await this.house.furnish();
+    } finally {
+      this.furnishing -= 1;
+    }
+  }
+
   private async refreshHouse(project: Project): Promise<void> {
     if (!(await this.buildHouse(project)) || this.store.project.mode !== 'house') return;
     this.setStage('house');
     this.house.settle();
     this.describe();
+    if (!this.painting && project.level === 'near') void this.attempt(() => this.furnish());
     const framed = `house ${project.preset} ${project.custom ? 'custom' : ''}`;
     if (framed !== this.framed) {
       const first = this.framed === '';

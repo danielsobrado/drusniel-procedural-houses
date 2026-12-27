@@ -161,6 +161,8 @@ export function buildShapeOpenings(plan, meshes, recipe, surface) {
             o.role === 'window' ? -0.02 : 0,
             0.025,
             [tint, tint, tint],
+            // Glass is one sheet: a side between two strips would show in it as a stray line.
+            o.role === 'window' ? { start: i === 0, end: i === steps - 1 } : {},
           );
         }
       }

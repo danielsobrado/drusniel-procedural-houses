@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import {
   max,
-  abs, attribute, clamp, dot, float, materialAO, materialColor, materialNormal, materialRoughness, mix, normalGeometry, normalView, normalWorld,
-  normalize, positionGeometry, pow, smoothstep, uniform, vec2, vec3, vertexColor,
+  abs, attribute, cameraPosition, clamp, dot, float, materialAO, materialColor, materialEmissive, materialNormal, materialRoughness, mix, normalGeometry, normalView, normalWorld,
+  distance, normalize, positionGeometry, positionWorld, pow, reflect, smoothstep, uniform, vec2, vec3, vertexColor,
 } from 'three/tsl';
 import { familyMean } from './houseMean.js';
 import { lightRooms, sheltered } from './houseRooms.js';
@@ -39,6 +39,8 @@ const LUMA = vec3(0.3, 0.55, 0.15);
 const FORGED_IRON = '#464039';
 const MOSS = vec3(0.105, 0.135, 0.038), MOSS_LIGHT = vec3(0.23, 0.27, 0.085);
 const DAMP = vec3(0.31, 0.27, 0.21);
+/** What water on stone gives back of the sky. */
+const FILM_SKY = vec3(0.5, 0.58, 0.68);
 const SNOW = vec3(0.84, 0.88, 0.94);
 /** Metres that moss, splashed earth and drifted snow climb. */
 const RIM = 0.5, SPLASH = 0.24, DRIFT = 0.36;
@@ -123,6 +125,16 @@ function underWeather(color, roughness, { up, patch, fine, foot = float(0), weat
   return { color: mix(wetColor, SNOW.mul(fine.mul(0.08).add(1)), snow), roughness: mix(wetRoughness, float(0.92), snow) };
 }
 
+/** The stone that the roof's water runs over: a film on it mirrors the sky, and dries last. */
+function underEave({ color, roughness }, eave, weather) {
+  const film = smoothstep(eave.w, eave.w.mul(0.6), distance(positionGeometry, eave.xyz)).mul(eave.w.greaterThan(0).select(float(1), float(0)))
+    .mul(smoothstep(0.02, 0.3, weather.wet)).mul(smoothstep(0, 0.2, weather.snow).oneMinus());
+  const sight = normalize(positionWorld.sub(cameraPosition));
+  const grazing = max(dot(sight.negate(), normalWorld), 0).oneMinus();
+  const sky = FILM_SKY.mul(smoothstep(-0.1, 0.45, reflect(sight, normalWorld).y)).mul(mix(float(0.2), float(1), grazing.mul(grazing).mul(grazing)));
+  return { color: color.mul(mix(float(1), float(0.6), film)), roughness: mix(roughness, float(0.08), film), shine: sky.mul(film).mul(weather.dusk.oneMinus()) };
+}
+
 /**
  * Finish one material in place.
  *
@@ -135,9 +147,12 @@ function underWeather(color, roughness, { up, patch, fine, foot = float(0), weat
  * @param {number} options.seed shifts the pattern, so two houses are not weathered alike
  * @param {number} [options.growth] multiplies the moss on what faces up, for a place where earth gathers
  * @param {boolean} [options.bakedAo] whether the geometry carries HOUSE_AO_ATTRIBUTE
+ * @param {?object} [options.eave] a vec4 uniform: where stone stays wet in the house's own frame, and how far round
  * @param {?object} [options.shafts] sunbeams from createSunShaftUniforms, for a house with rooms: it carries HOUSE_ROOM_ATTRIBUTE
  */
-export function gradeHouseMaterial(material, slot, { plastered, weather: around, weathering, seed, growth = 1, bakedAo = false, shafts = null }) {
+export function gradeHouseMaterial(material, slot, { plastered, weather: around, weathering, seed, growth = 1, bakedAo = false, shafts: beams = null, eave = null }) {
+  // Leaves are seen from both sides and grow outside only.
+  const shafts = slot === 'foliage' ? null : beams;
   const weather = shafts ? sheltered(around) : around;
   if (slot === 'metal') {
     material.color.set(FORGED_IRON);
@@ -171,9 +186,11 @@ export function gradeHouseMaterial(material, slot, { plastered, weather: around,
   material.vertexColors = false;
   if (material.normalMap || material.bumpMap || material.normalNode) material.normalNode = normalize(mix(normalView, material.normalNode ?? materialNormal, weather.relief));
   const roughness = clamp(material.roughnessNode ?? materialRoughness, 0.22, 1);
-  const finished = underWeather(surface.color, surface.moss ? mix(roughness, float(0.95), surface.moss) : roughness, { up, weather, ...surface });
+  const rained = underWeather(surface.color, surface.moss ? mix(roughness, float(0.95), surface.moss) : roughness, { up, weather, ...surface });
+  const finished = eave && slot === 'stone' ? underEave(rained, eave, weather) : rained;
   material.colorNode = finished.color;
   material.roughnessNode = finished.roughness;
+  if (finished.shine) material.emissiveNode = (material.emissiveNode ?? materialEmissive).add(finished.shine);
   if (bakedAo) {
     const open = attribute(HOUSE_AO_ATTRIBUTE, 'float');
     material.aoNode = (material.aoNode ?? (material.aoMap ? materialAO : float(1))).mul(mix(float(0.35), float(1), open));
