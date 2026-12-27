@@ -67,7 +67,9 @@ export class WallBar {
 
   /** From its top to the bottom of the stage, pixels. 0 when it is not there. */
   public get covers(): number {
-    return this.bar.hidden ? 0 : (this.bar.parentElement?.getBoundingClientRect().bottom ?? 0) - this.bar.getBoundingClientRect().top;
+    const { top, height } = this.bar.getBoundingClientRect();
+    // A bar that is not drawn has no height, and covers nothing.
+    return height === 0 ? 0 : (this.bar.parentElement?.getBoundingClientRect().bottom ?? 0) - top;
   }
 
   public render(state: WallToolState, picked: WallPicked | null): void {
