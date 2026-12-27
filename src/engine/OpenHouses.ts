@@ -131,14 +131,14 @@ export class OpenHouses {
     design.users += 1;
     const { shut } = house;
     const shown = design.object.object.clone();
-    shown.position.set(shut.x, 0, shut.z);
+    shown.position.set(shut.x, shut.y ?? 0, shut.z);
     shown.rotation.y = shut.yaw;
     this.group.add(shown);
     house.object.visible = false;
     const [mesh] = design.object.meshes;
     const interior = mesh?.interior;
     if (!mesh || !interior) return;
-    const at = { walk: design.walk, x: shut.x, z: shut.z, yaw: shut.yaw };
+    const at = { walk: design.walk, x: shut.x, y: shut.y ?? 0, z: shut.z, yaw: shut.yaw };
     const entry: OpenHouse = { house, mesh, source: { ...at, interior }, obstacle: { ...at, reach: shut.reach } };
     this.open.set(house, { entry, shown });
     this.refresh();
@@ -169,8 +169,8 @@ export class OpenHouses {
     for (const entry of this.entries) {
       const [lx, lz] = intoFrame(entry.obstacle, x, z);
       const room = entry.source.interior.rooms.findIndex(({ floor, bounds: [x0, z0, x1, z1] }) =>
-        Math.abs(floor - foot) < 0.7 && lx > x0 && lx < x1 && lz > z0 && lz < z1);
-      if (room >= 0 && floorUnder([entry.obstacle], x, z, foot + 0.2) >= foot - 0.5) return { entry, room };
+        Math.abs(floor + (entry.obstacle.y ?? 0) - foot) < 0.7 && lx > x0 && lx < x1 && lz > z0 && lz < z1);
+      if (room >= 0 && floorUnder([entry.obstacle], x, z, foot + 0.2, entry.obstacle.y) >= foot - 0.5) return { entry, room };
     }
     return null;
   }

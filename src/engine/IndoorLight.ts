@@ -67,7 +67,7 @@ export class IndoorLight {
     HOUSE_SUN_SHAFTS.aim(lit.source, { from, color, power, daylight }, (x, y, z) => around.some((obstacle) => {
       const [lx, lz] = intoFrame(obstacle, x, z);
       const [tx, tz] = intoFrame({ x: 0, z: 0, yaw: obstacle.yaw }, from.x, from.z);
-      return obstacle.walk.blocks(lx, y, lz, tx, from.y, tz);
+      return obstacle.walk.blocks(lx, y - (obstacle.y ?? 0), lz, tx, from.y, tz);
     }));
     this.stage.look();
   }

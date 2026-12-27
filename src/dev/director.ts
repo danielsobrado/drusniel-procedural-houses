@@ -122,7 +122,7 @@ async function goInside(app: App, { room = 0, window: pick = 0, turn = 0, back =
     ? [doorway.centre[0] + doorway.normal[0] * back + doorway.normal[1] * aside, doorway.centre[2] + doorway.normal[1] * back - doorway.normal[0] * aside]
     : [mx + Math.sin(yaw) * back, mz + Math.cos(yaw) * back];
   const [cos, sin] = [Math.cos(source.yaw), Math.sin(source.yaw)];
-  walk.body.stand({ x: source.x + x * cos + z * sin, z: source.z - x * sin + z * cos, yaw: yaw + source.yaw }, before ? 0 : Math.max(0, chosen.floor));
+  walk.body.stand({ x: source.x + x * cos + z * sin, z: source.z - x * sin + z * cos, yaw: yaw + source.yaw }, (source.y ?? 0) + (before ? 0 : Math.max(0, chosen.floor)));
   walk.body.tilt(tilt * DEGREE);
   return rooms.map(({ floor, area, openings, use, pieces }) => ({
     use, pieces: pieces.map(({ id }) => id).join(' '), floor, area: Math.round(area), windows: openings.filter(({ kind }) => kind === 'window').length, doors: openings.filter(({ kind }) => kind !== 'window').length
@@ -169,9 +169,10 @@ export async function direct(app: App, shot: Shot): Promise<ShotReport> {
   const { street, bearing = 36, lift = 14, closer = 1 } = shot.camera ?? {};
   let { from, to } = shot.camera ?? {};
   if (street !== undefined) {
-    const { x, z, yaw } = app.walkPlan().place;
-    from ??= [x, street, z];
-    to ??= [x - Math.sin(yaw) * 12, street + 0.9, z - Math.cos(yaw) * 12];
+    const { place: { x, z, yaw }, land } = app.walkPlan();
+    const eye = land.at(x, z) + street;
+    from ??= [x, eye, z];
+    to ??= [x - Math.sin(yaw) * 12, eye + 0.9, z - Math.cos(yaw) * 12];
   }
   const rooms = shot.inside && await goInside(app, shot.inside);
   if (!rooms) {

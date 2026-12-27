@@ -1,9 +1,13 @@
 import * as THREE from 'three/webgpu';
-import { color, float, fract, hash, instanceIndex, length, mix, sin, smoothstep, uniform, uv } from 'three/tsl';
+import { FLAT_LAND, type Land } from '../app/land';
+import { attribute, color, float, fract, hash, instanceIndex, length, mix, sin, smoothstep, uniform, uv } from 'three/tsl';
 
 /** Metres of ground that one flame lights. */
 const POOL = 4.6;
 const HALO = 1.5;
+/** Rays and rings of a pool, which lies on uneven ground. */
+const RAYS = 20;
+const RINGS = 6;
 /** How wide and tall a flame is at most, and how much of it is under the middle of the fire. */
 const FLAME = { wide: 0.42, tall: 0.72, under: 0.16 };
 
@@ -13,13 +17,42 @@ export interface Fire { readonly x: number; readonly y: number; readonly z: numb
   /** Whether one sees it burn: a lantern's is behind glass. */
   readonly open: boolean }
 
+/** Discs that follow the ground, all in one piece. */
+function poolGeometry(fires: readonly Fire[], land: Land): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const owners: number[] = [];
+  const indices: number[] = [];
+  fires.forEach(({ x, z, size }, fire) => {
+    const first = owners.length;
+    for (let ring = 0; ring <= RINGS; ring += 1) {
+      for (let ray = 0; ray < RAYS; ray += 1) {
+        const [u, v] = [Math.sin((ray / RAYS) * Math.PI * 2) * (ring / RINGS), Math.cos((ray / RAYS) * Math.PI * 2) * (ring / RINGS)];
+        const [px, pz] = [x + u * POOL * size, z + v * POOL * size];
+        positions.push(px, land.at(px, pz) + 0.03, pz);
+        uvs.push(0.5 + u / 2, 0.5 + v / 2);
+        owners.push(fire);
+        if (ring === 0) continue;
+        const [here, next] = [first + ring * RAYS + ray, first + ring * RAYS + ((ray + 1) % RAYS)];
+        indices.push(here - RAYS, here, next, here - RAYS, next, next - RAYS);
+      }
+    }
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('fire', new THREE.Float32BufferAttribute(owners, 1));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
 /** Flames on torches and braziers, and after dark the light round them: a pool on the ground and a halo in the air. Three draws and no lamps. */
 export class FireGlow {
   public readonly object = new THREE.Group();
 
   private readonly time = uniform(0);
   private readonly dark = uniform(0);
-  private pools: THREE.InstancedMesh | null = null;
+  private pools: THREE.Mesh | null = null;
   private halos: THREE.InstancedMesh | null = null;
   private flames: THREE.InstancedMesh | null = null;
   private burning: readonly Fire[] = [];
@@ -27,17 +60,17 @@ export class FireGlow {
   private dusk = 0;
 
   /** Lights these fires and puts out all others. */
-  public set(fires: readonly Fire[]): void {
+  public set(fires: readonly Fire[], land: Land = FLAT_LAND): void {
     this.dispose();
     if (fires.length === 0) return;
-    const pools = new THREE.InstancedMesh(new THREE.CircleGeometry(POOL, 24).rotateX(-Math.PI / 2), this.material(0.5, 2), fires.length);
-    const halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(HALO, HALO), this.material(0.75, 2.6), fires.length);
-    fires.forEach(({ x, y, z, size }, index) => {
-      pools.setMatrixAt(index, new THREE.Matrix4().makeScale(size, 1, size).setPosition(x, 0.03, z));
-      halos.setMatrixAt(index, new THREE.Matrix4().makeTranslation(x, y, z));
-    });
+    const pools = new THREE.Mesh(poolGeometry(fires, land), this.material(0.5, 2, float(attribute<'float'>('fire', 'float'))));
+    pools.frustumCulled = false;
+    const halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(HALO, HALO), this.material(0.75, 2.6, float(instanceIndex)), fires.length);
+    fires.forEach(({ x, y, z }, index) => halos.setMatrixAt(index, new THREE.Matrix4().makeTranslation(x, y, z)));
     pools.name = 'fire-pools';
     halos.name = 'fire-halos';
+    // Ground between two of its points may rise over it.
+    Object.assign(pools.material, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 });
     pools.renderOrder = 3;
     halos.renderOrder = 4;
     this.fires = fires;
@@ -84,7 +117,7 @@ export class FireGlow {
       mesh?.removeFromParent();
       mesh?.geometry.dispose();
       (mesh?.material as THREE.Material | undefined)?.dispose();
-      mesh?.dispose();
+      if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
     }
     this.pools = this.halos = this.flames = null;
     this.fires = this.burning = [];
@@ -112,10 +145,10 @@ export class FireGlow {
     return material;
   }
 
-  private material(strength: number, falloff: number): THREE.MeshBasicNodeMaterial {
+  private material(strength: number, falloff: number, which: ReturnType<typeof float>): THREE.MeshBasicNodeMaterial {
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: '#ff8a34' });
     material.fog = false;
-    const phase = hash(instanceIndex).mul(20);
+    const phase = hash(which).mul(20);
     const flicker = sin(this.time.mul(7).add(phase)).mul(0.07).add(sin(this.time.mul(17).add(phase.mul(1.7))).mul(0.05)).add(fract(phase).mul(0.15)).add(0.85);
     const near = smoothstep(0.5, 0, length(uv().sub(0.5))).pow(float(falloff));
     material.opacityNode = near.mul(strength).mul(this.dark).mul(flicker);

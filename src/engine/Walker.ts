@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Land } from '../app/land';
 import { LAB } from '../config/labConfig';
 import { HOUSE_STEP } from '../library/collision';
 import type { LabStage } from './LabStage';
@@ -8,6 +9,7 @@ import { ceilingOver, floorUnder, keepOut, type Obstacle } from './walkGround';
 /** What a walk goes through. It may change on the way, as houses open. */
 export interface WalkGround {
   readonly obstacles: readonly Obstacle[];
+  readonly land: Land;
   /** Told where the walker is after every step. */
   visit(x: number, z: number, foot: number): void;
 }
@@ -82,6 +84,7 @@ export class Walker {
       }, { signal });
     }
     this.listenTo(pad, signal);
+    this.foot = this.carried = ground.land.at(place.x, place.z);
     stage.tasks.add(this.task);
     this.aim();
   }
@@ -92,7 +95,7 @@ export class Walker {
   }
 
   public moveTo(place: { x: number; z: number; yaw: number }): void {
-    this.stand(place, 0);
+    this.stand(place, this.ground.land.at(place.x, place.z));
   }
 
   /** Looks up or down, in radians. */
@@ -183,7 +186,7 @@ export class Walker {
       this.walked += Math.hypot(kx - this.place.x, kz - this.place.z);
       this.place.x = kx / away;
       this.place.z = kz / away;
-      this.foot = floorUnder(this.ground.obstacles, this.place.x, this.place.z, this.foot + HOUSE_STEP);
+      this.foot = floorUnder(this.ground.obstacles, this.place.x, this.place.z, this.foot + HOUSE_STEP, this.ground.land.at(this.place.x, this.place.z));
     }
     this.ground.visit(this.place.x, this.place.z, this.foot);
     this.settle(seconds);

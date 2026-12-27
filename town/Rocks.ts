@@ -23,7 +23,7 @@ export class Rocks {
 
   public constructor(private readonly surfaces: Surfaces) {}
 
-  public async settle({ look: { rocks }, plan, seed, greenery, away }: TownOrder, signal: AbortSignal): Promise<void> {
+  public async settle({ look: { rocks }, plan, seed, greenery, away, land }: TownOrder, signal: AbortSignal): Promise<void> {
     if (greenery <= 0) {
       this.clear();
       return;
@@ -50,7 +50,7 @@ export class Rocks {
       own.forEach(([x, z]: Place, one) => {
         const size = SMALLEST + random() ** 3.2 * (LARGEST - SMALLEST);
         mesh.setMatrixAt(one, new THREE.Matrix4().compose(
-          new THREE.Vector3(x, size * 0.16, z),
+          new THREE.Vector3(x, land.at(x, z) + size * 0.16, z),
           new THREE.Quaternion().setFromEuler(new THREE.Euler((random() - 0.5) * 0.3, random() * Math.PI * 2, (random() - 0.5) * 0.3)),
           new THREE.Vector3(size, size * (0.75 + random() * 0.4), size)
         ));

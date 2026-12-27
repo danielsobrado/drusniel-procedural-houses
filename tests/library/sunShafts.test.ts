@@ -42,3 +42,15 @@ test('a sun behind clouds draws fewer beams', () => {
   const shafts = createSunShafts();
   expect(shafts.aim(source, { ...sun, power: 1.1 })).toBeLessThanOrEqual(3);
 });
+
+test('a house on a hill has the beams it has in the plain, as much higher as it stands', () => {
+  const [plain, hill] = [createSunShafts(), createSunShafts()];
+  const beamsOf = (shafts: ReturnType<typeof createSunShafts>) => (shaftUniforms(shafts) as unknown as { beams: { array: { y: number }[] } }).beams.array;
+  expect(hill.aim({ ...source, y: 3 }, sun)).toBe(plain.aim(source, sun));
+  expect(beamsOf(hill)[0]!.y).toBeCloseTo(beamsOf(plain)[0]!.y + 3, 4);
+  const room = interior.rooms[0]!;
+  const eye = eyeIn(room);
+  plain.see(eye);
+  hill.see({ ...eye, y: eye.y + 3 });
+  expect((shaftUniforms(hill) as unknown as { count: { value: number } }).count.value).toBe((shaftUniforms(plain) as unknown as { count: { value: number } }).count.value);
+});

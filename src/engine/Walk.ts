@@ -1,3 +1,4 @@
+import type { Land } from '../app/land';
 import type { HouseBuilder } from '../library/three/index';
 import { IndoorLight } from './IndoorLight';
 import type { LabStage } from './LabStage';
@@ -10,6 +11,7 @@ export interface WalkPlan {
   readonly place: { x: number; z: number; yaw: number };
   readonly houses: readonly Visitable[];
   readonly others: readonly Obstacle[];
+  readonly land: Land;
   /** With one house on stage the walk begins before its door. */
   readonly atDoor: boolean;
 }
@@ -51,8 +53,8 @@ export class Walk {
       houses.visit(x, z);
       light.visit(x, z, foot);
     };
-    this.walker = new Walker(stage, { get obstacles() { return houses.obstacles; }, visit }, plan.place, pad);
-    visit(plan.place.x, plan.place.z, 0);
+    this.walker = new Walker(stage, { get obstacles() { return houses.obstacles; }, land: plan.land, visit }, plan.place, pad);
+    visit(plan.place.x, plan.place.z, plan.land.at(plan.place.x, plan.place.z));
   }
 
   /** The sun moved. */

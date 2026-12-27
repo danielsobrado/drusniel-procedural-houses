@@ -4,6 +4,8 @@ import type { HouseWalkMap } from '../library/collision';
 export interface Obstacle {
   readonly walk: HouseWalkMap;
   readonly x: number;
+  /** Metres its ground lies above zero. */
+  readonly y?: number;
   readonly z: number;
   readonly yaw: number;
   /** How far it lies from its origin. */
@@ -27,16 +29,23 @@ const near = ({ x: ox, z: oz, reach }: Obstacle, x: number, z: number, radius: n
 export function keepOut(obstacles: readonly Obstacle[], x: number, z: number, foot: number, radius: number): [number, number] {
   let at: [number, number] = [x, z];
   for (const obstacle of obstacles) {
-    if (near(obstacle, ...at, radius)) at = outOfFrame(obstacle, ...obstacle.walk.keepOut(...intoFrame(obstacle, ...at), foot, radius));
+    if (near(obstacle, ...at, radius)) at = outOfFrame(obstacle, ...obstacle.walk.keepOut(...intoFrame(obstacle, ...at), foot - (obstacle.y ?? 0), radius));
   }
   return at;
 }
 
-/** The highest floor at or below `top`; the ground is one. */
-export function floorUnder(obstacles: readonly Obstacle[], x: number, z: number, top: number): number {
-  return Math.max(0, ...obstacles.map((obstacle) => (near(obstacle, x, z, 0) ? obstacle.walk.floorUnder(...intoFrame(obstacle, x, z), top) ?? 0 : 0)));
+/** The highest floor at or below `top`; the `ground` is one. */
+export function floorUnder(obstacles: readonly Obstacle[], x: number, z: number, top: number, ground = 0): number {
+  return Math.max(ground, ...obstacles.map((obstacle) => {
+    const { walk, y = 0 } = obstacle;
+    const floor = near(obstacle, x, z, 0) ? walk.floorUnder(...intoFrame(obstacle, x, z), top - y) : null;
+    return floor === null ? ground : floor + y;
+  }));
 }
 
 export function ceilingOver(obstacles: readonly Obstacle[], x: number, z: number, bottom: number): number {
-  return Math.min(Infinity, ...obstacles.map((obstacle) => (near(obstacle, x, z, 0) ? obstacle.walk.ceilingOver(...intoFrame(obstacle, x, z), bottom) ?? Infinity : Infinity)));
+  return Math.min(Infinity, ...obstacles.map((obstacle) => {
+    const { walk, y = 0 } = obstacle;
+    return near(obstacle, x, z, 0) ? (walk.ceilingOver(...intoFrame(obstacle, x, z), bottom - y) ?? Infinity) + y : Infinity;
+  }));
 }

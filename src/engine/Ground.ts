@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { abs, float, length, max, mix, positionWorld, smoothstep, texture, transformNormalToView, uniform, vec2, vec3 } from 'three/tsl';
+import { FLAT_LAND, type Land } from '../app/land';
+import { abs, float, length, max, mix, normalLocal, positionWorld, smoothstep, texture, transformNormalToView, uniform, vec2, vec3 } from 'three/tsl';
 import { LAB, type GroundId } from '../config/labConfig';
 import { houseTextureUrl } from '../kernel/assets/assetUrl.js';
 import { houseNoiseTexture } from '../kernel/materials/houseNoise.js';
@@ -31,6 +32,30 @@ export interface TownGround {
 /** Draws trodden earth where people walk: white is worn. Coordinates are metres. */
 export type WearPainter = (context: CanvasRenderingContext2D) => void;
 
+function landGeometry({ lines, heights }: NonNullable<Land['grid']>): THREE.BufferGeometry {
+  const across = lines.length;
+  const positions = new Float32Array(across * across * 3);
+  const indices = new Uint32Array((across - 1) ** 2 * 6);
+  let next = 0;
+  for (let row = 0; row < across; row += 1) {
+    for (let column = 0; column < across; column += 1) {
+      const at = row * across + column;
+      positions.set([lines[column] as number, heights[at] as number, lines[row] as number], at * 3);
+      if (row === across - 1 || column === across - 1) continue;
+      indices.set([at, at + across, at + 1, at + 1, at + across, at + across + 1], next);
+      next += 6;
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  // The same attributes as the flat disc, so that one shader draws both.
+  geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(positions.length), 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((positions.length / 3) * 2), 2));
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /** The land a house stands on, with paths worn into it. */
 export class Ground {
   public readonly mesh: THREE.Mesh;
@@ -55,8 +80,10 @@ export class Ground {
   private readonly reliefScale = uniform(1);
   private readonly laid = uniform(0);
   private readonly pavedTo = uniform(EVERYWHERE);
+  private land = FLAT_LAND;
   private town: TownGround | null = null;
   private look: { id: GroundId; snow: number; wet: number } = { id: 'grass', snow: 0, wet: 0 };
+  private readonly plain = new THREE.CircleGeometry(RADIUS, 72).rotateX(-Math.PI / 2);
   private readonly material = new THREE.MeshStandardNodeMaterial();
 
   public constructor(onLoaded: () => void) {
@@ -86,8 +113,10 @@ export class Ground {
     const paving = this.cobbled.mul(smoothstep(this.pavedTo.add(3), this.pavedTo, length(at).add(middle.sub(0.5).mul(16))));
     const stones = this.pavingMap.rgb.mul(middle.mul(0.4).add(0.75));
     const paved = mix(open, stones, paving);
-    const bare = mix(paved, mix(earth, stones.mul(vec3(1, 0.93, 0.84)), paving.mul(0.6)), trodden.mul(0.9));
-    const lying = smoothstep(float(1).sub(this.snow), float(1.25).sub(this.snow), middle.mul(0.45).add(0.4).add(fine.sub(0.5).mul(trodden.mul(0.42).add(0.08))).sub(trodden.mul(0.2))).mul(smoothstep(0, 0.05, this.snow));
+    // A bank sheds its snow and shows the earth it was cut from.
+    const bank = smoothstep(0.975, 0.86, normalLocal.y.add(middle.sub(0.5).mul(0.1)).add(fine.sub(0.5).mul(0.05)));
+    const bare = mix(paved, mix(earth, stones.mul(vec3(1, 0.93, 0.84)), paving.mul(0.6)), max(trodden.mul(0.9), bank.mul(0.75)));
+    const lying = smoothstep(float(1).sub(this.snow), float(1.25).sub(this.snow), middle.mul(0.45).add(0.4).add(fine.sub(0.5).mul(trodden.mul(0.42).add(0.08))).sub(trodden.mul(0.2)).sub(bank.mul(0.3))).mul(smoothstep(0, 0.05, this.snow));
     const damp = mix(bare, bare.mul(0.55), this.wet);
     this.material.colorNode = mix(damp, vec3(0.8, 0.84, 0.9).mul(fine.mul(0.08).add(0.95)), lying);
     // Water stands where feet have pressed the earth down, not on a meadow.
@@ -97,10 +126,9 @@ export class Ground {
     // Stones and ruts are felt where they show, and not under snow or water.
     const bump = this.reliefMap.xyz.mul(2).sub(1);
     const felt = this.laid.mul(max(paving, trodden)).mul(lying.mul(0.8).oneMinus()).mul(puddle.oneMinus());
-    this.material.normalNode = transformNormalToView(vec3(bump.x.mul(felt), bump.z, bump.y.mul(felt)).normalize()).normalize();
+    this.material.normalNode = transformNormalToView(vec3(bump.x.mul(felt), 0, bump.y.mul(felt)).add(normalLocal.mul(bump.z)).normalize()).normalize();
 
-    const geometry = new THREE.CircleGeometry(RADIUS, 72).rotateX(-Math.PI / 2);
-    this.mesh = new THREE.Mesh(geometry, this.material);
+    this.mesh = new THREE.Mesh<THREE.BufferGeometry>(this.plain, this.material);
     this.mesh.name = 'ground';
     this.mesh.receiveShadow = true;
   }
@@ -118,6 +146,14 @@ export class Ground {
     this.reliefScale.value = 1 / (felt?.metres ?? 1);
     this.snow.value = snow;
     this.wet.value = wet;
+  }
+
+  /** Gives the ground its shape. */
+  public setLand(land: Land): void {
+    if (land === this.land) return;
+    this.land = land;
+    if (this.mesh.geometry !== this.plain) this.mesh.geometry.dispose();
+    this.mesh.geometry = land.grid ? landGeometry(land.grid) : this.plain;
   }
 
   /** Dresses the ground for a town, or for none. */
@@ -147,7 +183,8 @@ export class Ground {
   }
 
   public dispose(): void {
-    this.mesh.geometry.dispose();
+    this.setLand(FLAT_LAND);
+    this.plain.dispose();
     this.material.dispose();
     this.wear.dispose();
     this.cobbles.dispose();

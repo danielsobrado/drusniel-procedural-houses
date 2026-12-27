@@ -3,8 +3,9 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
 /**
- * Lets a village live for a while: node tools/measure-town.mjs cost|visits [people] [width x height].
- * `cost` times it, so run that alone; `visits` goes back and forth and looks for what is left behind.
+ * Lets a village live for a while: node tools/measure-town.mjs cost|visits|walk [people] [width x height].
+ * `cost` times it, so run that alone; `visits` goes back and forth and looks for what is left behind; `walk` goes down a street
+ * and looks whether everybody's feet are on the ground.
  * It measures the machine it runs on; a phone has to be measured on the phone.
  */
 const [part = 'cost', people = 'frostgard', window = '1600x900'] = process.argv.slice(2);
@@ -32,7 +33,8 @@ try {
       window.houseLab.show('village');
       const { withPeople } = await import('/src/app/Project.ts');
       const next = withPeople({ ...store.project, mode: 'village' }, wanted.people);
-      store.update({ ...next, village: { ...next.village, ...wanted } });
+      const { LAB } = await import('/src/config/labConfig.ts');
+      store.update({ ...next, village: { ...next.village, hills: LAB.peoples[wanted.people].hills, ...wanted } });
     }, village);
     await page.waitForTimeout(300);
     const from = Date.now();
@@ -91,7 +93,7 @@ try {
   if (part === 'cost') {
     console.log('filled in ms', JSON.stringify(await page.evaluate(() => window.houseLab.tools.village.filledIn)));
     // Twice each, turn about, so that a computer that is busy with something else shows.
-    for (const [name, look] of [['lived', {}], ['empty', { folk: 0, greenery: 0 }], ['lived', {}], ['empty', { folk: 0, greenery: 0 }]]) {
+    for (const [name, look] of [...['lived', 'flat', 'empty', 'lived', 'flat', 'empty'].map((name) => [name, { flat: { hills: 0 }, empty: { folk: 0, greenery: 0 } }[name] ?? {}])]) {
       await show({ people, folk: 24, greenery: 0.6, ...look });
       console.log(name, JSON.stringify(await drawn()));
     }
@@ -108,6 +110,37 @@ try {
   const last = await held();
   console.log('held  ', JSON.stringify({ first, last }));
   check('coming back to a village holds no more than the first time', last.geometries <= first.geometries * 1.25 + 40);
+  }
+  if (part === 'walk') {
+    await page.evaluate(() => window.houseLab.show('walk'));
+    const stand = () => page.evaluate(() => {
+      const { village, stage, walk } = window.houseLab.tools;
+      const { x, y, z } = stage.camera.position;
+      const people = [];
+      stage.scene.traverse((object) => object.people?.forEach((one) => people.push(Math.abs(one.y - village.land.at(one.x, one.z)))));
+      return { x, z, eye: y - village.land.at(x, z), ground: village.land.at(x, z), people: Math.max(...people), open: walk.open.length };
+    });
+    // From the far end of the street, where the land has climbed or fallen the most.
+    await page.evaluate(() => {
+      const { village, walk } = window.houseLab.tools;
+      const ends = village.plan.streets.map(({ points }) => points.at(-1)).sort(([ax, az], [bx, bz]) => Math.abs(village.land.at(bx, bz)) - Math.abs(village.land.at(ax, az)));
+      const [x, z] = ends[0];
+      walk.body.moveTo({ x, z, yaw: Math.atan2(x, z) });
+    });
+    const seen = [await stand()];
+    await page.keyboard.down('Shift');
+    await page.keyboard.down('KeyW');
+    for (let i = 0; i < 8; i += 1) {
+      await page.waitForTimeout(700);
+      seen.push(await stand());
+    }
+    await page.keyboard.up('KeyW');
+    await page.keyboard.up('Shift');
+    const eyes = seen.map(({ eye }) => Math.round(eye * 100) / 100);
+    const grounds = seen.map(({ ground }) => Math.round(ground * 100) / 100);
+    check(`the walk went ${Math.round(Math.hypot(seen.at(-1).x - seen[0].x, seen.at(-1).z - seen[0].z))} m, over ground at ${grounds.join(' ')}`, Math.max(...grounds) - Math.min(...grounds) > 0.5);
+    check(`eyes stayed ${eyes.join(' ')} m over it`, eyes.every((eye) => eye > 1.4 && eye < 2.3));
+    check(`everybody else's feet are on it too, within ${Math.max(...seen.map(({ people: gap }) => gap)).toFixed(3)} m`, seen.every(({ people: gap }) => gap < 0.03));
   }
   await page.evaluate(() => window.houseLab.show('house'));
   await page.waitForTimeout(400);

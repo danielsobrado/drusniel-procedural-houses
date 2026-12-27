@@ -226,13 +226,22 @@ of every people. What came of it holds for all of them unless Frostgard is named
 | Here | Smoke over three of four chimneys and over braziers, in one draw, from the chimneys' mouths that every mesh now names (`chimneys`) | `Smoke.ts` |
 | Here | Icicles under every roof when it snows, in the library too. They hang where a slope ends over a drop, which is read from the finished mesh (`eaves`), not from any design's plan | `eaves.ts`, `icicles.ts` |
 
+**Villages stand on uneven ground.** `src/app/land.ts` gives a village one shape of land from its seed, and everything asks it for its height: houses, props,
+people and their shade, trees, rocks, grass, fires and their light, smoke and whoever walks. The plaza is level, streets run on evenly, and every house
+has a level plot as high as the street before its door, with a bank down or up to its neighbours, where snow lies thinner and earth shows. Beyond the
+houses the land rises into hills. `hills` in `config/lab.yaml` says how uneven a people's land is, and the slider "Uneven ground" changes it; 0 is the
+plain of before. A link from before has no such number and opens on the land of its people. A house alone and the wall editor stay on flat ground.
+`node tools/measure-town.mjs walk` runs down a street and checks that everybody's feet are on the ground. Swapping only the ground in one Frostgard
+scene, 12 times over at 1600×900, uneven, flat and no ground at all took the same time within the noise (15 to 46 ms a frame on a laptop whose speed
+swings by itself); it is 139,000 triangles more, in the same draw calls. A phone has not been measured.
+
 The libraries live in `town/` with their own `package.json`, load with the first village (267 kB compressed, beside 646 kB for the Lab) and never reach those who install the house library. Their
 shader jobs go through `LabStage.alone`, because three.js can do only one at a time. `node tools/measure-town.mjs cost` compares a village with and
 without them: at 1600×900 Frostgard took 36 to 37 ms a frame with 24 people and 32 to 38 ms empty, on a headless browser and 127 draw calls instead
 of 87, so the difference is within the noise. Smoke, flames and ice are nine more draw calls there and 31,000 triangles, and cost 0 to 1.6 ms, also
 within it. `visits` goes back and forth between two villages and looks for what is left behind.
 
-Still open: smoke over a single house, uneven ground, Umbra'kor's cavern, and a look at each people's streets with its own references.
+Still open: smoke over a single house, Umbra'kor's cavern, and a look at each people's streets with its own references.
 
 **Next change:** package 04.
 

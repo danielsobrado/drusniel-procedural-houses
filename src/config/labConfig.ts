@@ -56,6 +56,8 @@ export interface People {
   readonly centre: readonly string[];
   readonly props: readonly string[];
   readonly ground: GroundId;
+  /** How uneven their land is, 0 to 1. */
+  readonly hills: number;
   /** The weather of their land, where it is not like everywhere else. */
   readonly climate?: Climate;
 }

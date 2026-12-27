@@ -1,5 +1,6 @@
 import type * as THREE from 'three/webgpu';
 import type { TownLook } from '../config/labConfig';
+import type { Land } from '../app/land';
 import type { VillagePlan } from '../app/villageLayout';
 
 /** A surface that repeats over the ground, made on the graphics card. */
@@ -20,6 +21,7 @@ export interface TownOrder {
   /** How many people are out, and 0 to 1 for trees and rocks. */
   readonly folk: number;
   readonly greenery: number;
+  readonly land: Land;
   /** Metres to the nearest wall. */
   away(x: number, z: number): number;
 }

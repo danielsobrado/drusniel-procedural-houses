@@ -219,7 +219,8 @@ const villageGroups = (): ControlGroup[] => [
     village('spacing', 'Spacing', { min: 0.6, max: 2, step: 0.05 }),
     village('props', 'Street furniture', SHARE),
     village('folk', 'People out', { min: 0, max: 80, step: 1 }),
-    village('greenery', 'Trees and rocks', SHARE)
+    village('greenery', 'Trees and rocks', SHARE),
+    village('hills', 'Uneven ground', SHARE)
   ] },
   wearGroup()
 ];

@@ -149,7 +149,8 @@
         "prop-barrels",
         "prop-market-stall"
       ],
-      "ground": "grass"
+      "ground": "grass",
+      "hills": 0.4
     },
     "lumeshire": {
       "label": "Lumeshire",
@@ -165,7 +166,8 @@
         "prop-lantern-post",
         "prop-planter"
       ],
-      "ground": "grass"
+      "ground": "grass",
+      "hills": 0.3
     },
     "stonehold": {
       "label": "Stonehold",
@@ -181,7 +183,8 @@
         "prop-stone-lantern",
         "prop-barrels"
       ],
-      "ground": "cobble"
+      "ground": "cobble",
+      "hills": 0.9
     },
     "frostgard": {
       "label": "Frostgard",
@@ -199,6 +202,7 @@
         "prop-crates"
       ],
       "ground": "dirt",
+      "hills": 0.7,
       "climate": {
         "snow": 0.7,
         "flakes": 0.6,
@@ -219,7 +223,8 @@
         "prop-bench",
         "prop-lantern-post"
       ],
-      "ground": "grass"
+      "ground": "grass",
+      "hills": 0.5
     },
     "elenoria": {
       "label": "Elenoria",
@@ -235,7 +240,8 @@
         "prop-stone-lantern",
         "prop-planter"
       ],
-      "ground": "grass"
+      "ground": "grass",
+      "hills": 0.5
     },
     "grukmar": {
       "label": "Grukmar",
@@ -252,7 +258,8 @@
         "prop-brazier",
         "prop-totem"
       ],
-      "ground": "dirt"
+      "ground": "dirt",
+      "hills": 0.6
     },
     "umbrakor": {
       "label": "Umbra'kor",
@@ -266,7 +273,8 @@
       "props": [
         "prop-stone-lantern"
       ],
-      "ground": "cobble"
+      "ground": "cobble",
+      "hills": 0.4
     },
     "contia": {
       "label": "Contia",
@@ -282,7 +290,8 @@
         "prop-lantern-post",
         "prop-planter"
       ],
-      "ground": "cobble"
+      "ground": "cobble",
+      "hills": 0.35
     },
     "wyrmreach": {
       "label": "Wyrmreach",
@@ -299,7 +308,8 @@
         "prop-brazier",
         "prop-crates"
       ],
-      "ground": "dirt"
+      "ground": "dirt",
+      "hills": 0.7
     }
   },
   "towns": {

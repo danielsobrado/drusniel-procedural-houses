@@ -12,6 +12,8 @@ const BEASTS = 3;
 const TALKERS = 0.4;
 /** Radians a second somebody turns. */
 const TURNING = 4;
+/** Metres each way over which the slope under somebody is taken. */
+const LEAN = 0.4;
 
 interface Walker { readonly person: CrowdPerson; readonly street: number; way: Place[]; at: number; next: number }
 
@@ -23,6 +25,7 @@ export class Folk {
   private readonly shade = new THREE.InstancedMesh(new THREE.CircleGeometry(0.5, 14).rotateX(-Math.PI / 2), shadeMaterial(), 256);
   private crowd: NpcCrowd | null = null;
   private walkers: Walker[] = [];
+  private land: TownOrder['land'] = { at: () => 0, grid: null };
   private streets: TownOrder['plan'] | null = null;
   private random = seededRandom(1);
 
@@ -33,7 +36,7 @@ export class Folk {
     this.clear();
   }
 
-  public async settle({ look, plan, seed, folk, away }: TownOrder, signal: AbortSignal): Promise<void> {
+  public async settle({ look, plan, seed, folk, away, land }: TownOrder, signal: AbortSignal): Promise<void> {
     if (folk <= 0) {
       this.clear();
       return;
@@ -46,6 +49,7 @@ export class Folk {
     this.clear();
     this.random = seededRandom(seed * 13 + 5);
     this.streets = plan;
+    this.land = land;
     const crowd = createNpcCrowd(looks, { copies: 8, castShadow: false });
     this.crowd = crowd;
     const { random } = this;
@@ -77,11 +81,18 @@ export class Folk {
   public update(seconds: number, camera: THREE.Camera): void {
     if (!this.crowd) return;
     for (const walker of this.walkers) this.walk(walker, seconds);
+    const { people } = this.crowd;
+    const { land } = this;
+    for (const person of people) person.y = land.at(person.x, person.z);
     this.crowd.update(seconds, camera);
     const matrix = new THREE.Matrix4();
-    const { people } = this.crowd;
+    const [turn, up, lean, one] = [new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), new THREE.Vector3(), new THREE.Vector3(1, 1, 1)];
     this.shade.count = Math.min(people.length, 256);
-    people.slice(0, 256).forEach(({ x, z }, index) => this.shade.setMatrixAt(index, matrix.makeTranslation(x, 0.02, z)));
+    people.slice(0, 256).forEach(({ x, y, z }, index) => {
+      // Their shade lies as the ground does.
+      lean.set(land.at(x - LEAN, z) - land.at(x + LEAN, z), LEAN * 2, land.at(x, z - LEAN) - land.at(x, z + LEAN)).normalize();
+      this.shade.setMatrixAt(index, matrix.compose(new THREE.Vector3(x, y + 0.02, z), turn.setFromUnitVectors(up, lean), one));
+    });
     this.shade.instanceMatrix.needsUpdate = true;
   }
 

@@ -22,6 +22,8 @@ The headings V0.2 and V0.1 mark stages of the Lab, newest first. Each picture wa
 
 ![Frostgard by day and by night, with its people, chimney smoke, icicles and braziers](docs/images/v0-2-frostgard.jpg)
 
+![A street that climbs between the houses of Frostgard, and Stonehold among its hills](docs/images/v0-2-uneven.jpg)
+
 ![A village street in the morning, and a tavern in its grass](docs/images/v0-2-ground.jpg)
 
 ## V0.1 houses, villages and walls
@@ -40,7 +42,7 @@ npm run dev
 - **Resize** a house by pulling its walls, eaves or ridge. A clay model follows the finger, and everything you did not touch keeps its
   stones, timbers and paint.
 - **Village:** the designs of ten peoples set out round a square, as many houses as you like. Townsfolk of that land walk its streets, its own
-  trees and rocks stand round it, chimneys smoke, and in Frostgard it snows, with ice on the eaves and fires burning in braziers. All of that comes from the [other Drusniel projects](#other-drusniel-projects).
+  trees and rocks stand round it, the ground rises and falls under its houses, chimneys smoke, and in Frostgard it snows, with ice on the eaves and fires burning in braziers. All of that comes from the [other Drusniel projects](#other-drusniel-projects).
 - **Walls:** draw a wall with one stroke and it stands there in stone while you draw.
   - *Draw* freehand, in lines or circles. End where you began to close it.
   - *Carve* an arch, door, gate or window with a tap, or with a stroke across the wall.

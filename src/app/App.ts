@@ -17,6 +17,7 @@ import { controlGroups } from '../ui/parameters';
 import { Shell, type ShownMode } from '../ui/Shell';
 import { downloadBlob } from '../utils/download';
 import { presetLabel, recipeOf, startProject, withPreset, type Project, type StageMode } from './Project';
+import { FLAT_LAND } from './land';
 import { ProjectStore } from './ProjectStore';
 import { ProjectFiles } from './ProjectFiles';
 import { ResizeEditor } from './ResizeEditor';
@@ -522,12 +523,12 @@ export class App {
   public walkPlan(): WalkPlan {
     const { mode } = this.store.project;
     const { mesh } = this.house;
-    if (mode === 'village') return { place: this.village.entrance(), houses: this.village.visitables(), others: [], atDoor: false };
+    if (mode === 'village') return { place: this.village.entrance(), houses: this.village.visitables(), others: [], land: this.village.land, atDoor: false };
     if (mode === 'walls') {
       const house = this.houseAmongWalls();
-      return { place: { x: 1.4, z: this.walls.box(house).max.z + 6, yaw: 0 }, houses: house ? this.house.visitables() : [], others: this.walls.obstacles(), atDoor: false };
+      return { place: { x: 1.4, z: this.walls.box(house).max.z + 6, yaw: 0 }, houses: house ? this.house.visitables() : [], others: this.walls.obstacles(), land: FLAT_LAND, atDoor: false };
     }
-    return { place: { x: 0.8, z: (mesh?.bounds.max[2] ?? 0) + 7, yaw: 0 }, houses: this.house.visitables(), others: [], atDoor: true };
+    return { place: { x: 0.8, z: (mesh?.bounds.max[2] ?? 0) + 7, yaw: 0 }, houses: this.house.visitables(), others: [], land: FLAT_LAND, atDoor: true };
   }
 
   private leaveWalk(): void {

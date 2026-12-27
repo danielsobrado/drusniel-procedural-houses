@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, cos, distance, fract, mix, positionGeometry, sin, smoothstep, step, transformNormalToView, uniform, vec3 } from 'three/tsl';
+import { FLAT_LAND, type Land } from '../app/land';
 import { seededRandom } from '../app/villageLayout';
 import { GRASS_BLEND, GRASS_REACHES, GrassCells, TUFT } from './grassCells';
 
@@ -75,7 +76,7 @@ export class Grass {
   private material(kind: number): THREE.MeshStandardNodeMaterial {
     const material = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.92 });
     const tuft = attribute<'vec4'>('tuft', 'vec4');
-    const foot = vec3(tuft.x, 0, tuft.y);
+    const foot = vec3(tuft.x, tuft.z, tuft.y);
     const tone = fract(sin(tuft.x.mul(12.9898).add(tuft.y.mul(78.233))).mul(43758.5));
     // Every tuft changes its kind at a distance of its own, so that no line runs over the meadow.
     const away = distance(cameraPosition, foot).add(tone.sub(0.5).mul(GRASS_BLEND * 2));
@@ -85,7 +86,7 @@ export class Grass {
     const begins = from === undefined ? 1 : step(from, away);
     const ends = last ? smoothstep(reach, reach * 0.6, away) : step(away, reach);
     const size = tuft.w.mul(ends).mul(begins);
-    const [c, s] = [cos(tuft.z), sin(tuft.z)];
+    const [c, s] = [cos(tone.mul(628)), sin(tone.mul(628))];
     const wide = positionGeometry.xz.mul(1.5);
     material.positionNode = vec3(wide.x.mul(c).add(wide.y.mul(s)), positionGeometry.y, wide.y.mul(c).sub(wide.x.mul(s))).mul(size).add(foot);
     const height = positionGeometry.y;
@@ -116,13 +117,13 @@ export class Grass {
   }
 
   /** Fills a circle. `rim` are places that get a taller tuft first, whatever `clear` says. */
-  public plant(radius: number, share: number, clear: (x: number, z: number) => boolean, rim: readonly (readonly [number, number])[] = []): void {
+  public plant(radius: number, share: number, clear: (x: number, z: number) => boolean, rim: readonly (readonly [number, number])[] = [], land: Land = FLAT_LAND): void {
     const random = seededRandom(21);
     const wanted = Math.round(MOST * share);
     const tufts = new Float32Array(wanted * TUFT);
     let count = 0;
     const set = (x: number, z: number, size: number): void => {
-      tufts.set([x, z, random() * 6.28, size], count * TUFT);
+      tufts.set([x, z, land.at(x, z), size], count * TUFT);
       count += 1;
     };
     // Thinning takes tufts from the end, so the two kinds are mixed.

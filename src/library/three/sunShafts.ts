@@ -21,6 +21,8 @@ export interface ShaftSource {
   readonly interior: HouseInterior;
   readonly walk: HouseWalkMap;
   readonly x: number;
+  /** Metres its ground lies above zero. */
+  readonly y?: number;
   readonly z: number;
   readonly yaw: number;
 }
@@ -77,10 +79,10 @@ export function createSunShafts(): SunShafts {
 
   const storey = (eye: Parameters<SunShafts['see']>[0]): ((beam: Beam) => boolean) => {
     if (!source) return () => true;
-    const { interior, x, z, yaw } = source;
+    const { interior, x, y = 0, z, yaw } = source;
     const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
     const [px, pz] = [(eye.x - x) * cos - (eye.z - z) * sin, (eye.x - x) * sin + (eye.z - z) * cos];
-    const level = ({ floor, ceiling }: Beam['room']): boolean => eye.y > floor - CLIMB && eye.y < ceiling + 0.3;
+    const level = ({ floor, ceiling }: Beam['room']): boolean => eye.y - y > floor - CLIMB && eye.y - y < ceiling + 0.3;
     const indoors = interior.rooms.some((room) => level(room) && px > room.bounds[0] && px < room.bounds[2] && pz > room.bounds[1] && pz < room.bounds[3]);
     return indoors ? ({ room }) => level(room) : () => true;
   };
@@ -90,7 +92,7 @@ export function createSunShafts(): SunShafts {
     const key = kept.map(({ index }) => index).join(' ');
     if (key === drawn || !source) return kept.length;
     drawn = key;
-    const { x, z, yaw } = source;
+    const { x, y = 0, z, yaw } = source;
     const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
     kept.forEach(({ opening, slant, deep, strength }, index) => {
       const { centre, normal, width, height, kind } = opening;
@@ -99,7 +101,7 @@ export function createSunShafts(): SunShafts {
       const [rx, rz] = turn(-normal[1], normal[0]);
       const [ix, iz] = turn(-normal[0], -normal[1]);
       const at = index * VECTORS;
-      beams[at]?.set(x + cx, centre[1] + height / 2, z + cz, width / 2);
+      beams[at]?.set(x + cx, y + centre[1] + height / 2, z + cz, width / 2);
       beams[at + 1]?.set(rx, rz, ix, iz);
       beams[at + 2]?.set(slant[0], slant[1], height / 2, deep);
       beams[at + 3]?.set(strength, kind === 'window' ? 1 : 0, 0, 0);
@@ -116,7 +118,7 @@ export function createSunShafts(): SunShafts {
       uniforms.density.value = value;
     },
     aim(house, { from, color, power, daylight }, shaded) {
-      const { interior, walk, x, z, yaw } = house;
+      const { interior, walk, x, y = 0, z, yaw } = house;
       if (daylight) (uniforms.room.value as Color).copy(daylight).lerp(grey(daylight), 0.6).multiply(WALLS);
       const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
       const sun = [from.x * cos - from.z * sin, from.y, from.x * sin + from.z * cos] as const;
@@ -130,7 +132,7 @@ export function createSunShafts(): SunShafts {
           const pz = centre[2] + normal[1] * out + normal[0] * width * across;
           const py = centre[1] + height * up;
           if (walk.blocks(px, py, pz, ...sun)) return false;
-          return !shaded?.(x + px * cos + pz * sin, py, z - px * sin + pz * cos);
+          return !shaded?.(x + px * cos + pz * sin, y + py, z - px * sin + pz * cos);
         }).length / PROBES.length;
         const facing = sun[0] * normal[0] + sun[2] * normal[1];
         return open * facing < LEAST ? [] : [{ ...beam, strength: open * Math.min(1, facing * 2.2) }];

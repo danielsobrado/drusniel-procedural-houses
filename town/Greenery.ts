@@ -27,7 +27,7 @@ export class Greenery {
     this.view.crownShadows = true;
   }
 
-  public async settle({ look, plan, seed, greenery, away }: TownOrder, signal: AbortSignal): Promise<void> {
+  public async settle({ look, plan, seed, greenery, away, land }: TownOrder, signal: AbortSignal): Promise<void> {
     const toStreet = (x: number, z: number): number => Math.min(...plan.streets.map(({ points }) => distanceToLine(points, x, z)));
     const random = seededRandom(seed * 17 + 1);
     const recipes = (species: string) => Array.from({ length: SHAPES }, (_, shape) => ({ species, seed: seed + shape * 31, age: shape ? 0.8 : 1 }));
@@ -41,7 +41,7 @@ export class Greenery {
     this.clear();
     const share = (places: readonly Place[], of: number, one: number, sizes: readonly [number, number]): Float32Array =>
       new Float32Array(places.filter((_, index) => index % of === one).flatMap(([x, z]) =>
-        [x, -0.03, z, random() * Math.PI * 2, sizes[0] + random() * (sizes[1] - sizes[0]), random(), random(), (random() - 0.5) * 0.06, (random() - 0.5) * 0.06]));
+        [x, land.at(x, z) - 0.03, z, random() * Math.PI * 2, sizes[0] + random() * (sizes[1] - sizes[0]), random(), random(), (random() - 0.5) * 0.06, (random() - 0.5) * 0.06]));
     if (PLACEMENT_STRIDE !== 9) throw new Error('The valley library places plants in another way than this expects.');
     const woods = wildPlaces(plan, Math.round(MOST_TREES * greenery * (look.woods ?? 1)), seed * 3 + 11, 5, 42, away, toStreet);
     const low = wildPlaces(plan, Math.round(MOST_PLANTS * greenery), seed * 5 + 7, 1.6, 26, away, toStreet);

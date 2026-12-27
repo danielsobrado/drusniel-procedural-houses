@@ -1,6 +1,6 @@
 import { Box3, Frustum, Matrix4, Vector3, type Camera } from 'three/webgpu';
 
-/** Numbers that place a tuft: x, z, turn and size. */
+/** Numbers that place a tuft: x, z, height of the ground and size. */
 export const TUFT = 4;
 /** Metres from the eye at which a plainer tuft takes over, and at which only the ground's own colour is left. */
 export const GRASS_REACHES = [9, 21, 62] as const;
@@ -43,8 +43,13 @@ export class GrassCells {
     this.cells = [...squares].map(([key, members]) => {
       const [x, z] = key.split(' ').map((at) => Number(at) * CELL) as [number, number];
       const own = new Float32Array(members.length * TUFT);
-      members.forEach((from, to) => own.set(tufts.subarray(from * TUFT, (from + 1) * TUFT), to * TUFT));
-      return { box: new Box3(new Vector3(x - LEAN, 0, z - LEAN), new Vector3(x + CELL + LEAN, TALLEST, z + CELL + LEAN)), tufts: own };
+      let [low, high] = [Infinity, -Infinity];
+      members.forEach((from, to) => {
+        own.set(tufts.subarray(from * TUFT, (from + 1) * TUFT), to * TUFT);
+        const ground = tufts[from * TUFT + 2] as number;
+        [low, high] = [Math.min(low, ground), Math.max(high, ground)];
+      });
+      return { box: new Box3(new Vector3(x - LEAN, low, z - LEAN), new Vector3(x + CELL + LEAN, high + TALLEST, z + CELL + LEAN)), tufts: own };
     });
     this.shown = '';
   }

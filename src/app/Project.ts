@@ -43,6 +43,8 @@ export interface VillageLook {
   /** How many people are out, and 0 to 1 for the trees and rocks of the land. */
   readonly folk: number;
   readonly greenery: number;
+  /** How uneven the ground is, 0 to 1. */
+  readonly hills: number;
   readonly seed: number;
 }
 
@@ -71,7 +73,7 @@ const SCENE: SceneLook = {
   look: 'designed', ...lookOf('morning'), rays: 0.5, snow: 0, flakes: 0, wet: 0, moss: 1, grime: 1, wear: 1,
   ground: 'grass', blades: 0.7, figure: true, wireframe: false
 };
-const VILLAGE: VillageLook = { people: 'village', houses: 16, spacing: 1, props: 0.6, folk: 24, greenery: 0.6, seed: 3 };
+const VILLAGE: VillageLook = { people: 'village', houses: 16, spacing: 1, props: 0.6, folk: 24, greenery: 0.6, hills: LAB.peoples.village.hills, seed: 3 };
 
 export function startProject(preset: string = LAB.app.startPreset): Project {
   return {
@@ -97,9 +99,10 @@ function travel(scene: SceneLook, from: Climate = {}, to: Climate = {}): SceneLo
 
 /** Another people's village, on their ground and in their weather. */
 export function withPeople(project: Project, people: PeopleId): Project {
-  const { ground, climate } = LAB.peoples[people];
+  const { ground, climate, hills } = LAB.peoples[people];
+  const { village } = project;
   return {
-    ...project, village: { ...project.village, people },
+    ...project, village: { ...village, people, hills: village.hills === LAB.peoples[village.people].hills ? hills : village.hills },
     scene: { ...travel(project.scene, LAB.peoples[project.village.people].climate, climate), ground }
   };
 }
@@ -112,7 +115,7 @@ export function withPreset(project: Project, preset: string): Project {
 
 /** Where the controls go back to on a double tap. */
 export function startingPoint(project: Project): Project {
-  return { ...project, changes: {}, reshape: AS_DESIGNED, level: 'near', scene: { ...SCENE, ...lookOf(project.scene.time) }, village: { ...VILLAGE, people: project.village.people }, walls: { ...project.walls, list: [], next: LAB.walls.look } };
+  return { ...project, changes: {}, reshape: AS_DESIGNED, level: 'near', scene: { ...SCENE, ...lookOf(project.scene.time) }, village: { ...VILLAGE, people: project.village.people, hills: LAB.peoples[project.village.people].hills }, walls: { ...project.walls, list: [], next: LAB.walls.look } };
 }
 
 const bases = new Map<string, HouseRecipe>();
@@ -162,7 +165,9 @@ export function normalizeProject(data: unknown): Project {
   const custom = isRecord(data.custom) ? (data.custom as HouseRecipeInput) : null;
   const preset = typeof data.preset === 'string' && HOUSE_PRESETS.some(({ id }) => id === data.preset) ? data.preset : start.preset;
   const scene = fitted(SCENE, data.scene);
-  const village = fitted(VILLAGE, data.village);
+  const people = isRecord(data.village) ? data.village.people as PeopleId : VILLAGE.people;
+  // A village from before the ground was uneven gets the land of its people.
+  const village = fitted({ ...VILLAGE, hills: LAB.peoples[people]?.hills ?? VILLAGE.hills }, data.village);
   const reshape = fitted(AS_DESIGNED, data.reshape);
   const project: Project = {
     mode: MODES.find((mode) => mode === data.mode) ?? 'house',
@@ -194,7 +199,8 @@ export function normalizeProject(data: unknown): Project {
       spacing: clamp(village.spacing, 0.6, 2),
       props: clamp(village.props, 0, 1),
       folk: Math.round(clamp(village.folk, 0, 80)),
-      greenery: clamp(village.greenery, 0, 1)
+      greenery: clamp(village.greenery, 0, 1),
+      hills: clamp(village.hills, 0, 1)
     },
     walls: normalizeWalls(data.walls)
   };

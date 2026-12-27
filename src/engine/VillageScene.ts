@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { VillageLook } from '../app/Project';
 import { matchPresets } from '../app/peoples';
+import { FLAT_LAND, shapeLand, type Land, type Pad } from '../app/land';
 import { distanceToLine, planVillage, seededRandom, type Footprint, type Placement, type VillagePlan } from '../app/villageLayout';
 import { LAB, type GroundId } from '../config/labConfig';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
@@ -37,11 +38,12 @@ interface Design {
 export class VillageScene {
   public readonly group = new THREE.Group();
 
-  private land: GroundId = 'grass';
+  private soil: GroundId = 'grass';
   private readonly designs = new Map<string, Design>();
-  private readonly placed: { readonly design: Design; readonly placement: Placement; readonly object: { visible: boolean } }[] = [];
+  private readonly placed: { readonly design: Design; readonly placement: Placement; /** Metres its ground lies above the plaza. */ readonly y: number; readonly object: { visible: boolean } }[] = [];
   private crowds: HouseCrowd[] = [];
   private plan: VillagePlan | null = null;
+  private shape = FLAT_LAND;
   private building: AbortController | null = null;
   private readonly fires = new FireGlow();
   private readonly smoke = new Smoke();
@@ -68,12 +70,17 @@ export class VillageScene {
     return this.plan?.houses.length ?? 0;
   }
 
+  public get land(): Land {
+    return this.shape;
+  }
+
   public get designCount(): number {
     return this.designs.size;
   }
 
   public setVisible(visible: boolean): void {
     this.group.visible = visible;
+    this.stage.ground.setLand(visible ? this.shape : FLAT_LAND);
     this.pave(visible);
   }
 
@@ -157,8 +164,8 @@ export class VillageScene {
       return plan.streets.some(({ points, width }) => distanceToLine(points, x, z) < width * 0.42);
     };
     const rim = placesAtFeet(feet, 7000, seededRandom(4)).filter(([x, z]) => !trodden(x, z));
-    stage.grass.plant(plan.radius + 12, 1, (x, z) => trodden(x, z) || away(x, z) < 0.14, rim);
-    stage.figure.position.set(plan.plaza * 0.55, 0, plan.plaza * 0.55);
+    stage.grass.plant(plan.radius + 12, 1, (x, z) => trodden(x, z) || away(x, z) < 0.14, rim, this.shape);
+    stage.figure.position.set(plan.plaza * 0.55, this.shape.at(plan.plaza * 0.55, plan.plaza * 0.55), plan.plaza * 0.55);
     stage.figure.rotation.y = 0.6;
     stage.coverWithShadow(new THREE.Vector3(0, 3, 0), plan.radius + 8);
     stage.invalidate();
@@ -182,12 +189,12 @@ export class VillageScene {
     this.setWeather();
     const away = distanceToFeet(this.placed.map(({ design, placement: { x, z, yaw } }) => ({ footprint: design.foot, x, z, yaw })));
     try {
-      if (!(await this.town.settle({ look: LAB.towns[look.people], plan, seed: look.seed, folk: look.folk, greenery: look.greenery, away }, filling.signal))) return;
+      if (!(await this.town.settle({ look: LAB.towns[look.people], plan, seed: look.seed, folk: look.folk, greenery: look.greenery, away, land: this.shape }, filling.signal))) return;
     } catch (error) {
       if (filling.signal.aborted) return;
       throw error;
     }
-    this.land = LAB.towns[look.people].land;
+    this.soil = LAB.towns[look.people].land;
     this.pave(this.group.visible);
     stage.invalidate();
   }
@@ -208,7 +215,7 @@ export class VillageScene {
   /** Lays the town's own earth and paving, and takes them up when something else is on stage. */
   private pave(shown: boolean): void {
     const ground = this.town?.ground;
-    this.stage.ground.setTown(shown && ground && this.plan ? { ...ground, land: this.land, reach: this.plan.radius } : null);
+    this.stage.ground.setTown(shown && ground && this.plan ? { ...ground, land: this.soil, reach: this.plan.radius } : null);
   }
 
   /** The heart of the village, for the camera. */
@@ -219,12 +226,12 @@ export class VillageScene {
 
   /** Every house, stall and cart for a walk, which opens those that have an inside. */
   public visitables(): Visitable[] {
-    return this.placed.map(({ design, placement, object }) => {
+    return this.placed.map(({ design, placement, y, object }) => {
       design.walk ??= createHouseWalkMap(design.house.meshes[1] ?? (design.house.meshes[0] as HouseObject['meshes'][number]));
       const { min, max } = design.footprint;
       return {
         recipe: design.house.recipe, design: design.name, object,
-        shut: { walk: design.walk, x: placement.x, z: placement.z, yaw: placement.yaw, reach: Math.hypot(Math.max(-min[0], max[0]), Math.max(-min[1], max[1])) }
+        shut: { walk: design.walk, x: placement.x, y, z: placement.z, yaw: placement.yaw, reach: Math.hypot(Math.max(-min[0], max[0]), Math.max(-min[1], max[1])) }
       };
     });
   }
@@ -254,9 +261,11 @@ export class VillageScene {
       propShare: look.props,
       seed: look.seed
     });
-    if (centre) this.place(centre, { design: 0, x: 0, z: 0, yaw: 0 });
-    for (const placement of this.plan.houses) this.place(houses[placement.design] as Design, placement);
-    for (const placement of this.plan.props) this.place(props[placement.design] as Design, placement);
+    const standing = [...(centre ? [{ design: centre, placement: { design: 0, x: 0, z: 0, yaw: 0 } }] : []), ...this.plan.houses.map((placement) => ({ design: houses[placement.design] as Design, placement }))];
+    const small = this.plan.props.map((placement) => ({ design: props[placement.design] as Design, placement }));
+    const pad = ({ design: { footprint }, placement }: (typeof small)[number]): Pad => ({ footprint, placement });
+    this.shape = shapeLand({ plan: this.plan, houses: standing.map(pad), props: small.map(pad), hills: look.hills, seed: look.seed });
+    for (const { design, placement } of [...standing, ...small]) this.placed.push({ design, placement, y: this.shape.at(placement.x, placement.z), object: { visible: true } });
     for (const design of this.designs.values()) this.raise(design);
     this.light(look.seed);
   }
@@ -264,28 +273,24 @@ export class VillageScene {
   /** Sets fire to what burns, and to most hearths. */
   private light(seed: number): void {
     const random = seededRandom(seed * 13 + 5);
-    const burning = this.placed.flatMap(({ design: { name, height }, placement: { x, z } }) => {
+    const burning = this.placed.flatMap(({ design: { name, height }, placement: { x, z }, y }) => {
       const flame = FLAMES.find(([pattern]) => pattern.test(name));
-      return flame ? [{ x, y: height - flame[1], z, size: flame[2], smoke: flame[3], open: !name.includes('lantern') }] : [];
+      return flame ? [{ x, y: y + height - flame[1], z, size: flame[2], smoke: flame[3], open: !name.includes('lantern') }] : [];
     });
-    this.fires.set(burning);
-    const hearths = this.placed.flatMap(({ design, placement: { x, z, yaw } }): SmokeSource[] => {
+    this.fires.set(burning, this.shape);
+    const hearths = this.placed.flatMap(({ design, placement: { x, z, yaw }, y: ground }): SmokeSource[] => {
       const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
       return (design.house.meshes[0]?.chimneys ?? []).filter(() => random() < LIT)
-        .map(([u, y, v]) => ({ x: x + u * cos + v * sin, y, z: z - u * sin + v * cos, size: 0.8 + random() * 0.4 }));
+        .map(([u, y, v]) => ({ x: x + u * cos + v * sin, y: ground + y, z: z - u * sin + v * cos, size: 0.8 + random() * 0.4 }));
     });
     this.smoke.set([...hearths, ...burning.filter(({ smoke }) => smoke > 0).map(({ x, y, z, smoke }) => ({ x, y: y + 0.3, z, size: smoke }))]);
-  }
-
-  private place(design: Design, placement: Placement): void {
-    this.placed.push({ design, placement, object: { visible: true } });
   }
 
   /** Puts every copy of a design on the ground, to be drawn as one. */
   private raise(design: Design): void {
     const copies = this.placed.filter((placed) => placed.design === design);
     if (copies.length === 0) return;
-    const crowd = createHouseCrowd(design.house, copies.map(({ placement }) => placement), { contact: design.contact });
+    const crowd = createHouseCrowd(design.house, copies.map(({ placement, y }) => ({ ...placement, y })), { contact: design.contact });
     copies.forEach(({ object }, copy) => {
       let shown = true;
       Object.defineProperty(object, 'visible', { get: () => shown, set: (on: boolean) => crowd.show(copy, (shown = on)) });
@@ -298,6 +303,7 @@ export class VillageScene {
     for (const crowd of this.crowds.splice(0)) crowd.dispose();
     this.placed.length = 0;
     this.plan = null;
+    this.shape = FLAT_LAND;
     this.stage.invalidate();
   }
 }

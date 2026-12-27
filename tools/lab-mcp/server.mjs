@@ -18,7 +18,7 @@ const shotFields = {
   design: z.string().optional().describe('A design from lab_options, such as house-tavern'),
   recipe: z.record(z.string(), z.unknown()).optional().describe('Laid over the design, such as {"seed": 9, "stories": 2}'),
   reshape: z.record(z.string(), z.number()).optional().describe('roofRise, roofOverhang, roofSweep, roofSag, age'),
-  village: z.object({ people: z.string(), houses: z.number(), spacing: z.number(), props: z.number(), seed: z.number() }).partial().optional(),
+  village: z.object({ people: z.string(), houses: z.number(), spacing: z.number(), props: z.number(), folk: z.number(), greenery: z.number(), hills: z.number(), seed: z.number() }).partial().optional(),
   time: z.string().optional().describe('A time from lab_options; it sets the sun, the fog and the lit windows'),
   scene: z.record(z.string(), z.unknown()).optional().describe('Anything of the scene: snow, wet, moss, rays, ground, sun, turn, exposure, figure'),
   camera: z.object({ from: triple, to: triple, bearing: z.number(), lift: z.number(), closer: z.number(), street: z.number() }).partial().optional()
