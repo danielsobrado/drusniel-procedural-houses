@@ -203,6 +203,22 @@ function generateTimber(u, v, seed, out) {
   out[4] = 0.7 + fibre * 0.14;
 }
 
+/** Weathered wood in neutral greys: fine lines along v, drying cracks, now and then a knot. */
+function generateGrain(u, v, seed, out) {
+  const drift = fbm(u, v, 3, 1, 2, seed) - 0.5;
+  worley(u, v, 3, seed + 51);
+  // Few of them: a board that shows one beside every other looks stamped.
+  const knot = WORLEY[2] > 0.72 ? 1 - smoothstep(0.03, 0.16, WORLEY[0]) : 0;
+  const line = Math.abs(fract(u * 24 + drift * 3 + knot * 0.8) - 0.5) * 2;
+  const fibre = fbm(u, v, 48, 3, 3, seed + 31);
+  const check = smoothstep(0.6, 0.72, fbm(u, v, 20, 2, 2, seed + 77));
+  const worn = fbm(u, v, 7, 2, 2, seed + 13);
+  const value = clamp01(0.8 + line * 0.07 + (fibre - 0.5) * 0.2 + (worn - 0.5) * 0.22 - check * 0.2 - knot * 0.22);
+  out[0] = value; out[1] = value * 0.99; out[2] = value * 0.975;
+  out[3] = clamp01(0.4 + line * 0.22 + (fibre - 0.5) * 0.4 - check * 0.4 - knot * 0.15);
+  out[4] = 0.86 + fibre * 0.1;
+}
+
 function generatePlank(u, v, seed, out) {
   const boards = 5;
   const row = v * boards;
@@ -477,6 +493,7 @@ function generateEmber(u, v, seed, out) {
 const GENERATORS = Object.freeze({
   plaster: generatePlaster,
   timber: generateTimber,
+  grain: generateGrain,
   plank: generatePlank,
   thatch: generateThatch,
   roofTile: generateRoofTile,
@@ -507,6 +524,7 @@ const GENERATORS = Object.freeze({
 export const SURFACE_PROPERTIES = Object.freeze({
   plaster: Object.freeze({ color: '#e0d3b8', metalness: 0, normalStrength: 0.8, relief: 2.2, density: 0.5, seed: 11 }),
   timber: Object.freeze({ color: '#6d4a2c', metalness: 0, normalStrength: 1, relief: 2.6, density: 0.7, seed: 23 }),
+  grain: Object.freeze({ color: '#d0cdc8', metalness: 0, normalStrength: 1, relief: 1.5, density: 0.7, seed: 29 }),
   plank: Object.freeze({ color: '#9c7748', metalness: 0, normalStrength: 1, relief: 2.8, density: 0.6, seed: 37 }),
   thatch: Object.freeze({ color: '#c9a253', metalness: 0, normalStrength: 1.35, relief: 3.4, density: 0.55, seed: 41 }),
   roofTile: Object.freeze({ color: '#b0553a', metalness: 0, normalStrength: 1.2, relief: 3, density: 0.5, seed: 53 }),

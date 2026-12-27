@@ -75,9 +75,25 @@ export function startProject(preset: string = LAB.app.startPreset): Project {
   };
 }
 
+/** The snow of the land a design comes from: its name begins with its people's. */
+const snowOf = (preset: string): number => LAB.peoples[preset.split('-')[0] as PeopleId]?.snow ?? 0;
+
+/** Snow comes and goes with the land, unless somebody has set it themselves. */
+const travel = (scene: SceneLook, from: number, to: number): SceneLook => (scene.snow === from ? { ...scene, snow: to } : scene);
+
+/** Another people's village, on their ground and in their weather. */
+export function withPeople(project: Project, people: PeopleId): Project {
+  const { ground, snow = 0 } = LAB.peoples[people];
+  return {
+    ...project, village: { ...project.village, people },
+    scene: { ...travel(project.scene, LAB.peoples[project.village.people].snow ?? 0, snow), ground }
+  };
+}
+
 /** Another design on the same stage. */
 export function withPreset(project: Project, preset: string): Project {
-  return { ...project, mode: project.mode === 'walls' && project.walls.house ? 'walls' : 'house', preset, custom: null, changes: {}, reshape: AS_DESIGNED, level: 'near' };
+  const scene = travel(project.scene, snowOf(project.preset), snowOf(preset));
+  return { ...project, scene, mode: project.mode === 'walls' && project.walls.house ? 'walls' : 'house', preset, custom: null, changes: {}, reshape: AS_DESIGNED, level: 'near' };
 }
 
 /** Where the controls go back to on a double tap. */

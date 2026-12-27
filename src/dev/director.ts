@@ -1,5 +1,5 @@
 import type { App } from '../app/App';
-import { lookOf, recipeOf, startProject, withPreset, type Project, type SceneLook, type StageMode, type VillageLook } from '../app/Project';
+import { lookOf, recipeOf, startProject, withPeople, withPreset, type Project, type SceneLook, type StageMode, type VillageLook } from '../app/Project';
 import { LAB, type TimeId } from '../config/labConfig';
 import { GENERATOR_VERSION } from '../library/generatorVersion.generated';
 import { serializeHouseRecipe } from '../library/HouseRecipe';
@@ -73,14 +73,15 @@ function projectOf({ mode, design, recipe, reshape, village, time, scene }: Shot
   if (time && !(time in LAB.times)) throw new Error(`There is no time called ${time}, only ${Object.keys(LAB.times).join(', ')}.`);
   if (village?.people && !(village.people in LAB.peoples)) throw new Error(`There is no people called ${village.people}, only ${Object.keys(LAB.peoples).join(', ')}.`);
   const start = startProject();
-  const project = design ? withPreset(start, design) : start;
+  const placed = design ? withPreset(start, design) : start;
+  const project = village?.people ? withPeople(placed, village.people) : placed;
   return {
     ...project,
     mode: mode ?? 'house',
     changes: { ...project.changes, ...recipe },
     reshape: { ...project.reshape, ...reshape },
     village: { ...project.village, ...village },
-    scene: { ...start.scene, ...(time ? lookOf(time) : {}), figure: false, ...scene }
+    scene: { ...project.scene, ...(time ? lookOf(time) : {}), figure: false, ...scene }
   };
 }
 

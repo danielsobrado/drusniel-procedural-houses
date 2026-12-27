@@ -102,17 +102,17 @@ export function shapeProductKey(recipe, plan, domain) {
                 flatCoping: p.roof?.family === 'flat',
                 interior: plan.interior,
                 // Masonry courses follow the roof underside, so they rebuild with the roof.
-                roof: p.surface === 'masonry' ? [p.roof, Boolean(plan.roofReplaced)] : null,
+                roof: p.surface === 'masonry' || p.boarding ? [p.roof, Boolean(plan.roofReplaced)] : null,
               };
   const regions = {
-    walls: ['walls', 'trim', 'deck', 'inserts', 'glazing', 'metal', 'glow'],
-    roof: ['roof', 'walls', 'trim', 'deck', 'inserts', 'metal', 'flashing'],
+    walls: ['walls', 'trim', 'deck', 'inserts', 'boards', 'glazing', 'metal', 'glow'],
+    roof: ['roof', 'shakes', 'walls', 'trim', 'deck', 'inserts', 'metal', 'flashing'],
     supports: ['supports'],
     crown: ['walls', 'trim', 'deck'],
     ivy: ['foliage'],
     traversal: ['deck', 'trim', 'supports', 'rails'],
     facade: ['inserts', 'foliage', 'metal'],
-    features: ['walls', 'roof', 'trim', 'deck', 'inserts', 'glazing', 'metal', 'flashing'],
+    features: ['walls', 'roof', 'shakes', 'trim', 'deck', 'inserts', 'boards', 'glazing', 'metal', 'flashing'],
     ground: ['trim', 'foliage'],
   }[domain];
   const styleProperties = { walls: ['floor', 'trim'], roof: ['floor', 'trim'], ground: ['trim'], crown: ['floor', 'trim'],

@@ -1,4 +1,4 @@
-import { baseRecipe, isFreeForm, lookOf, recipeOf, type Project, type SceneLook, type VillageLook } from '../app/Project';
+import { baseRecipe, isFreeForm, lookOf, recipeOf, withPeople, type Project, type SceneLook, type VillageLook } from '../app/Project';
 import { LAB, type GroundId, type PeopleId, type TimeId } from '../config/labConfig';
 import {
   HOUSE_LIMITS, HOUSE_RESHAPE_LIMITS, resizedHouse, withHouseMaterial,
@@ -210,11 +210,7 @@ const villageGroups = (): ControlGroup[] => [
       type: 'chips', id: 'village-people', label: 'Whose village', words: 'realm race town',
       options: Object.entries(LAB.peoples).map(([id, { label }]) => ({ id, label })),
       read: (project) => project.village.people,
-      write: (project, value) => ({
-        ...project,
-        village: { ...project.village, people: value as PeopleId },
-        scene: { ...project.scene, ground: LAB.peoples[value as PeopleId].ground }
-      })
+      write: (project, value) => withPeople(project, value as PeopleId)
     }]
   },
   { id: 'layout', tab: 'look', label: 'Layout', controls: [

@@ -9,6 +9,7 @@ import {
 import { arcWallPath, sampleShapePath, placeShapePoint, shapeBounds } from './ShapePaths.js';
 import { normalizeShapeOpenings, resolveShapeOpenings, shapeOpeningPortal } from './ShapeOpenings.js';
 import { normalizeShapeStyle } from './ShapeStyles.js';
+import { normalizeShapeBoarding } from './ShapeBoarding.js';
 import { normalizeShapeProfile } from './ShapeProfile.js';
 import { normalizeShapeCrown, resolveShapeCrown } from './ShapeCrown.js';
 import {
@@ -40,6 +41,7 @@ export function normalizeShapeWall(source) {
       'planks',
       'plaster',
     ]),
+    ...normalizeShapeBoarding(source),
     suppressed: shapeSuppression(source),
     openings: normalizeShapeOpenings(source.openings, height),
     automaticGates: shapeBoolean(source.automaticGates, 'Automatic path gates', true),
@@ -73,7 +75,7 @@ export function planShapeWall(primitive) {
     ...(ruinColumns.length ? { ruinColumns } : {}),
     boundary,
     bounds: shapeBounds(boundary, primitive.thickness),
-    regions: ['walls', 'trim', 'inserts', 'glazing', 'foliage', 'metal'].map((family) => ({
+    regions: ['walls', 'trim', 'inserts', ...(primitive.surface === 'planks' ? ['boards'] : []), 'glazing', 'foliage', 'metal'].map((family) => ({
       id: `${primitive.id}:${family}`,
       primitiveId: primitive.id,
       componentId: primitive.id,
@@ -81,7 +83,7 @@ export function planShapeWall(primitive) {
       family:
         family === 'trim'
           ? 'stone'
-          : family === 'inserts'
+          : family === 'inserts' || family === 'boards'
             ? 'wood'
             : family === 'glazing'
               ? 'recess'

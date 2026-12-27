@@ -1,6 +1,10 @@
 import { shapeRandom } from './ShapeMesh.js';
 
-const EXPOSURE = 0.34, TILE_WIDTH = 0.48, OVERLAP = 0.055;
+const SIZES = Object.freeze({
+  tiles: { EXPOSURE: 0.34, TILE_WIDTH: 0.48, OVERLAP: 0.055, UNEVEN: 0.24 },
+  // Split boards: long, narrow and never two alike.
+  boards: { EXPOSURE: 0.74, TILE_WIDTH: 0.25, OVERLAP: 0.13, UNEVEN: 0.42 },
+});
 const distance = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]));
 
 function slope(surface, u) {
@@ -18,6 +22,7 @@ function slope(surface, u) {
  * keep every tile between 0.1 and 0.7 m, and the course still closes exactly on itself.
  */
 export function planShapeRoofTiles(plan, surface, seed, irregularity = 0.45) {
+  const { EXPOSURE, TILE_WIDTH, OVERLAP, UNEVEN } = SIZES[plan.primitive?.roof?.cover ?? 'tiles'];
   const length = plan.curve.length;
   const slopes = Array.from({ length: 8 }, (_, i) => slope(surface, length * (i + 0.5) / 8));
   const reference = slopes.sort((a, b) => b.at(-1).distance - a.at(-1).distance)[0];
@@ -46,7 +51,7 @@ export function planShapeRoofTiles(plan, surface, seed, irregularity = 0.45) {
       return a.u + (b.u - a.u) * (d - a.distance) / (b.distance - a.distance || 1);
     };
     // Renormalising can grow one tile by up to (1+s)/(1-s); bound s so even that stays under 0.68 m.
-    const spread = Math.max(0, Math.min(0.24 * irregularity / 0.45, (0.68 - width) / (0.68 + width)));
+    const spread = Math.max(0, Math.min(UNEVEN * irregularity / 0.45, (0.68 - width) / (0.68 + width)));
     const factors = Array.from({ length: cells }, (_, cell) => 1 + (shapeRandom(seed, plan.id, 'tile-width', `${row}:${cell}`) - 0.5) * 2 * spread);
     const scale = cells / factors.reduce((sum, f) => sum + f, 0), edges = [0];
     for (const f of factors) edges.push(edges.at(-1) + f * scale * width);

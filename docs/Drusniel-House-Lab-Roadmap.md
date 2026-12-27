@@ -202,8 +202,19 @@ An open house sends about twice as many triangles for it. That is cheap on this 
 **With package 03** every wall was dealt its stones anew, once: a saved house keeps its shape, openings, materials and paint, not the place of each
 stone. Paint kept under the old numbers of openings is carried over when a project or link is opened.
 
-**Next change:** `frostgard-inn-tavern`, whose timber is too dark and its grain too wavy (`src/kernel/materials/houseGrade.js`). Then package 04, the
-wing that can be edited and joins by itself.
+**Frostgard is built of logs.** Its boards were as dark as its beams because they wore the beams' colour, and the grain lay across every board
+of every people. What came of it holds for all of them unless Frostgard is named:
+
+| Was | Now |
+|---|---|
+| Boards painted like the frames; the colour meant for them was on the wall behind | Boards are a surface of their own (`boards` in `ShapeGeometryRegistry.js`); older projects keep their paint |
+| Wavy grain across the board | Fine grain along it, with cracks and a few knots (`generateGrain`) |
+| Boarded houses had plaster gables | Boards climb the gable |
+| Only boards on end | `boarding: lying`, `logs` that cross at the corners, or `stakes` for a fence (`ShapeBoarding.js`) |
+| Stone or painted roofs | `roof.cover: boards`, and `roof.heads: crossed` for carved gable boards (`ShapeRoofHeads.js`); Frostgard uses both |
+| Snow in the colour of the roof | Real snow that wind has swept into patches; a land's `snow` in `config/lab.yaml` comes with its houses, unless set by hand |
+
+**Next change:** city scenes that use the other Drusniel libraries: people, trees, rocks, snowfall and firelight. Then package 04.
 
 ## 3. Establish an honest baseline · 01
 

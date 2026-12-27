@@ -1,6 +1,7 @@
 import { placeShapePoint } from './ShapePaths.js';
 import { shapeRandom } from './ShapeMesh.js';
 import { buildShapeRoofCap } from './ShapeRoofCap.js';
+import { buildShapeRoofHeads } from './ShapeRoofHeads.js';
 import { buildShapeRoofChimney } from './ShapeChimneyBuilder.js';
 import { shapeStoneTint } from './ShapeMasonryCourses.js';
 
@@ -67,7 +68,7 @@ export function buildShapeRoofCraft(plan, meshes, recipe, surface, hidden) {
       const v = 0.86 + shapeRandom(recipe.seed, p.id, 'ridge-cap', i) * 0.12;
       return [v, v, v];
     }, hidden);
-    if (recipe.detail >= 2 && meshes.trim && line.length >= 2) {
+    if (recipe.detail >= 2 && meshes.trim && line.length >= 2 && !p.roof.heads) {
       const tint = shapeStoneTint(recipe, plan).map((v) => v * 0.94);
       const run = Math.hypot(line.at(-1)[0] - line[0][0], line.at(-1)[2] - line[0][2]) || 1;
       const dir = [(line.at(-1)[0] - line[0][0]) / run, 0, (line.at(-1)[2] - line[0][2]) / run];
@@ -88,6 +89,7 @@ export function buildShapeRoofCraft(plan, meshes, recipe, surface, hidden) {
     }, hidden);
   }
   buildVergeTrim(plan, meshes, recipe, surface, hidden);
+  if (recipe.detail >= 2 && meshes.inserts) buildShapeRoofHeads(plan, meshes.inserts, recipe, surface, hidden);
   if (['cone', 'bell', 'spire'].includes(p.roof.family) && meshes.metal) {
     const top = surface.point(0, 0);
     const profile = [[0, 0.055], [0.045, 0.08], [0.085, 0.042], [0.17, 0.028], [0.29, 0]];

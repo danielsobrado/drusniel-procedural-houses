@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { LAB } from '../../src/config/labConfig';
-import { normalizeProject, recipeOf, startProject, withPreset } from '../../src/app/Project';
+import { normalizeProject, recipeOf, startProject, withPeople, withPreset } from '../../src/app/Project';
 import { matchPresets } from '../../src/app/peoples';
 import { createShareLink, readShareLink } from '../../src/app/ShareLink';
 
@@ -29,4 +29,12 @@ test('every people finds its houses, its centre and its props', () => {
       expect(matchPresets([pattern]), `${people.label}: ${pattern}`).not.toHaveLength(0);
     }
   }
+});
+
+test('snow comes with the cold land and leaves with it, unless it was set by hand', () => {
+  const cold = withPreset(startProject(), 'frostgard-inn-tavern');
+  expect(cold.scene.snow).toBe(LAB.peoples.frostgard.snow);
+  expect(withPreset(cold, 'zuraldi-inn-tavern').scene.snow).toBe(0);
+  expect(withPreset({ ...cold, scene: { ...cold.scene, snow: 0.2 } }, 'zuraldi-inn-tavern').scene.snow).toBe(0.2);
+  expect(withPeople(startProject(), 'frostgard').scene).toMatchObject({ ground: 'dirt', snow: LAB.peoples.frostgard.snow });
 });

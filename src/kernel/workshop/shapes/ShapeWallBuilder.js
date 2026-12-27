@@ -86,7 +86,7 @@ export function buildShapeWalls(plan, meshes, recipe) {
   // Continuous coping/eave band follows the same surface as the wall.
   for (
     let i = 0;
-    i < distances.length - 1 && !plan.crown && (p.kind === 'curved-wall' || p.roof.family === 'flat');
+    i < distances.length - 1 && !plan.crown && p.boarding !== 'stakes' && (p.kind === 'curved-wall' || p.roof.family === 'flat');
     i++
   ) {
     const u0 = distances[i],

@@ -57,6 +57,7 @@
     "preview": "vite preview",
     "test": "npm run generate:config && vitest run",
     "lab": "node tools/lab-mcp/try.mjs",
+    "thumbnails": "node tools/thumbnails.mjs",
     "test:every": "vitest run --config vitest.every.config.ts",
     "verify": "npm run check:config && npm run test && npm run build:app && npm run build:lib",
     "pack:check": "npm run build:lib && node scripts/verify-packed-package.mjs",

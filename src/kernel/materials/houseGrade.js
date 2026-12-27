@@ -119,7 +119,8 @@ function underWeather(color, roughness, { up, patch, fine, foot = float(0), weat
   const soaked = weather.wet.mul(up.mul(0.3).add(0.7)).clamp(0, 1);
   const wetColor = color.mul(mix(float(1), float(0.62), soaked));
   const wetRoughness = mix(roughness, roughness.mul(0.42), soaked);
-  const lying = max(up, foot.mul(1.1)).add(patch.mul(0.22)).add(fine.mul(0.16));
+  // Wind has swept one part of a roof and left its snow on another.
+  const lying = max(up, foot.mul(1.1)).add(patch.mul(0.46)).add(fine.mul(0.16));
   const bare = mix(float(1.35), float(0.28), weather.snow);
   const snow = smoothstep(bare, bare.add(0.2), lying).mul(smoothstep(0, 0.04, weather.snow));
   return { color: mix(wetColor, SNOW.mul(fine.mul(0.08).add(1)), snow), roughness: mix(wetRoughness, float(0.92), snow) };

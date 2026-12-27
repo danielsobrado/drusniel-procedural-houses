@@ -28,7 +28,7 @@ function surfaceMap(key, create) {
 export function applyShapeSurfaceMaterials(materials, recipe, retained) {
   for (const [slot, kind, strength, roughness, index] of [
     ['mortar', 'plaster', 0.18, 245, 0], ['stone', 'granite', 0.2, 232, 1],
-    ['wood', 'timber', 0.16, 220, 2], ['roof', 'granite', 0.10, 211, 3],
+    ['wood', 'grain', 0.6, 220, 2], ['roof', 'granite', 0.10, 211, 3],
   ]) {
     const material = materials[slot];
     if (!retained.has(material)) continue;
@@ -46,7 +46,7 @@ export function applyShapeSurfaceMaterials(materials, recipe, retained) {
     const seed = recipe.seed + index * 719;
     replace('roughnessMap', surfaceMap(`rough:${roughness}:${seed}`, () => surfaceRoughnessTexture(seed, { base: roughness, variation: 16 })));
     if (slot === 'wood' || (slot === 'roof' && recipe.detail >= 2)) {
-      const texture = surfaceMap(`albedo:${slot}:${seed}:${recipe.topStyle}`, () => shapeAlbedoTexture(slot, seed, recipe.topStyle));
+      const texture = surfaceMap(`albedo:${slot}:${seed}:${recipe.topStyle}`, () => shapeAlbedoTexture(slot, slot === 'wood' ? recipe.seed + index * 317 : seed));
       texture.colorSpace = THREE.SRGBColorSpace; replace('map', texture);
       replace('bumpMap', surfaceMap(`bump:${slot}:${seed}`, () => surfaceBumpTexture(seed, 0.2)));
       material.bumpScale = 0.018;

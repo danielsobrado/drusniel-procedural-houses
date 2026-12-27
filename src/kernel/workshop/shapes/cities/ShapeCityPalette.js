@@ -58,6 +58,9 @@ export function cityMaterialDocument(realm, palette, primitives, mainSurface = '
       materialAreaOverrides[`${p.id}:walls`] = `${realm}-mortar`;
       materialAreaOverrides[`${p.id}:trim`] = `${realm}-masonry`;
     } else if (has(surface)) materialAreaOverrides[`${p.id}:walls`] = `${realm}-${surface}`;
+    // The boards themselves, and not only the wall behind them.
+    if (surface === 'planks' && has('planks')) materialAreaOverrides[`${p.id}:boards`] = `${realm}-planks`;
+    if (p.roof?.cover && has('roof')) materialAreaOverrides[`${p.id}:shakes`] = `${realm}-roof`;
     // A flat top is a walked stone deck (tower leads, terraces), not roofing.
     if (p.roof?.family === 'flat' && has('trim')) materialAreaOverrides[`${p.id}:roof`] = `${realm}-trim`;
   }

@@ -91,7 +91,7 @@ peoples:
   village: { label: Village, houses: ['house-*'], centre: [house-market-hall], props: [prop-well, prop-cart, prop-lantern-post, prop-barrels, prop-market-stall], ground: grass }
   lumeshire: { label: Lumeshire, houses: [lumeshire-house-*, lumeshire-shop-*, lumeshire-inn-tavern], centre: [lumeshire-plaza-fountain], props: [prop-lantern-post, prop-planter], ground: grass }
   stonehold: { label: Stonehold, houses: [stonehold-house-*, stonehold-shop-*, stonehold-inn-tavern], centre: [stonehold-plaza-fountain], props: [prop-stone-lantern, prop-barrels], ground: cobble }
-  frostgard: { label: Frostgard, houses: [frostgard-house-*, frostgard-shop-*, frostgard-inn-tavern], centre: [frostgard-plaza-market], props: [prop-torch-post, prop-crates], ground: dirt }
+  frostgard: { label: Frostgard, houses: [frostgard-house-*, frostgard-shop-*, frostgard-inn-tavern], centre: [frostgard-plaza-market], props: [prop-torch-post, prop-crates], ground: dirt, snow: 0.7 }
   zuraldi: { label: Zuraldi, houses: [zuraldi-house-*, zuraldi-shop-*, zuraldi-inn-tavern], centre: [zuraldi-plaza-fountain], props: [prop-bench, prop-lantern-post], ground: grass }
   elenoria: { label: Elenoria, houses: [elenoria-house-*, elenoria-shop-*, elenoria-inn-tavern], centre: [elenoria-plaza-fountain], props: [prop-stone-lantern, prop-planter], ground: grass }
   grukmar: { label: Grukmar, houses: [grukmar-orc-house-*, grukmar-orc-shop-*, grukmar-goblin-house-*], centre: [grukmar-orc-plaza-market], props: [prop-torch-post, prop-totem], ground: dirt }

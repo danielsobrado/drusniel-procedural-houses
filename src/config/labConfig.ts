@@ -35,6 +35,8 @@ export interface People {
   readonly centre: readonly string[];
   readonly props: readonly string[];
   readonly ground: GroundId;
+  /** How much snow lies in their land, 0 to 1. None unless told. */
+  readonly snow?: number;
 }
 
 export interface HelpSection {

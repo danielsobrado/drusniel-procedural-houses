@@ -35,6 +35,8 @@ const slots = Object.freeze({
   roof: 'roof',
   trim: 'stone',
   inserts: 'wood',
+  boards: 'wood',
+  shakes: 'wood',
   glazing: 'recess',
   deck: 'stone',
   foliage: 'foliage',
@@ -44,6 +46,9 @@ const slots = Object.freeze({
   rails: 'stone',
   glow: 'glow',
 });
+
+/** What boards and wooden roofs take their colour from when they have none of their own. */
+export const LAID_IN = Object.freeze({ boards: 'inserts', shakes: 'roof' });
 
 export function buildRegisteredShape(
   plan,
@@ -80,12 +85,14 @@ export function buildRegisteredShape(
           label: `${plan.primitive.label} · ${family}`,
           inheritsFrom: shapeStyleSourceRegion(plan, family),
           inheritFallback: shapeStyleFallbackRegion(plan, family),
+          // Older projects painted a wall's boards with its frames, and a roof as one.
+          ...(LAID_IN[family] ? { inheritsFrom: `${plan.id}:${LAID_IN[family]}` } : {}),
           ...(family === 'flashing' ? { defaultPresetId: 'weathered-lead' } : {}),
           family: styled ? slot :
             family === 'flashing' ? 'metal' :
             family === 'trim'
               ? 'stone'
-              : family === 'inserts'
+              : family === 'inserts' || LAID_IN[family]
                 ? 'wood'
                 : family === 'deck'
                   ? 'stone'

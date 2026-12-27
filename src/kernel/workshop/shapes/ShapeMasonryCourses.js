@@ -1,3 +1,4 @@
+import { addShapeLog, addShapeLogTails, BOARD_COURSE, BOARD_LENGTH, shapeBoardTone, shapeStakeTop, STAKE } from './ShapeBoarding.js';
 import { addWallPatch, wallSolidBands } from './ShapeWallSurface.js';
 import { createShapeRoofSurface } from './ShapeRoofSurface.js';
 import { shapeRandom } from './ShapeMesh.js';
@@ -85,7 +86,7 @@ export function shapeMasonryCeiling(plan, surface) {
  */
 export function buildShapeCourseBand(plan, mesh, recipe, surface, {
   bottom = 0, top, faces, spans = null, ceiling = null, distances = [], openingEdges = new Set(),
-  course = SHAPE_COURSE_HEIGHT, cellWidth = SHAPE_CASTLE_CONFIG.masonry.ashlarLength, stagger = true,
+  course = SHAPE_COURSE_HEIGHT, cellWidth = SHAPE_CASTLE_CONFIG.masonry.ashlarLength, stagger = true, boarding = 'upright',
   domain = 'masonry', key = '', rows = null,
 }) {
   const detail = recipe.detail >= 2, ultra = recipe.detail >= 3, length = surface.length, closed = surface.closed;
@@ -115,7 +116,8 @@ export function buildShapeCourseBand(plan, mesh, recipe, surface, {
   const needsCut = (d, y0, y1) => [-0.004, 0.004].some((s) => surface.gaps(wrap(d + s)).some((g) => g.bottom < y1 && g.top > y0));
 
   const layStone = (left, right, y0, y1, cellKey, sunk) => {
-    const color = shapeStoneTone(recipe, plan, domain, cellKey);
+    const color = domain === 'planks' ? shapeBoardTone(recipe, plan, cellKey) : shapeStoneTone(recipe, plan, domain, cellKey);
+    const thick = 0.8 + shapeRandom(recipe.seed, plan.id, 'log-thick', cellKey) * 0.4;
     // Hand-cut stones: uneven joints, own protrusion, faceted crowned face.
     const stone = detail && domain !== 'planks' ? shapeStoneCut(recipe, plan, domain, cellKey, left, right, y0, y1) : null;
     const protrusion = sunk ? -0.022 : stone?.protrusion ?? 0;
@@ -149,17 +151,23 @@ export function buildShapeCourseBand(plan, mesh, recipe, surface, {
         const c1 = cuts[k + 1] - (stone && last ? (stone.inset[1][0] + stone.inset[2][0]) / 2 : 0);
         if (c1 - c0 < 1e-3) continue;
         // Courses stop under the eave and climb a gable, following the roof underside.
-        const roofed = ceiling ? [ceiling(c0) - 0.012, ceiling(c1) - 0.012] : [y1, y1];
+        const roofed = boarding === 'stakes' ? shapeStakeTop(recipe, plan, cellKey) : ceiling ? [ceiling(c0) - 0.012, ceiling(c1) - 0.012] : [y1, y1];
         for (const band of wallSolidBands(surface, c0, c1, y0, y1, false)) {
           const high = band.top.map((value, i) => Math.min(value, roofed[i]) - capInset(i ? c1 : c0));
           const low = band.bottom.map((value, i) => Math.min(value + bedInset(i ? c1 : c0), high[i]));
           if (Math.max(high[0] - low[0], high[1] - low[1]) < 0.04) continue;
+          if (boarding === 'logs') {
+            for (const face of faces) addShapeLog(mesh, surface, { u0: first && !openingEdges.has(wrap(cuts[k])) ? c0 - 0.012 : c0, u1: last && !openingEdges.has(wrap(cuts[k + 1])) ? c1 + 0.012 : c1, low, high, offset: face.offset - 0.05, color, thick,
+              ends: [first || openingEdges.has(wrap(cuts[k])), last || openingEdges.has(wrap(cuts[k + 1]))], shift: thick * 5 });
+            continue;
+          }
           for (const face of faces) {
             addWallPatch(mesh, surface, c0, c1, low, high, face.offset + Math.sign(face.thickness) * protrusion, face.thickness, color, {
               back: false,
               bevel: detail,
               ...(stone ? { bevelSize: stone.bevel, relief: stone.relief, crown: stone.crown } : {}),
               wear: chips,
+              ...(boarding === 'lying' ? { grainAlong: 'u' } : {}),
               start: k === 0 || openingEdges.has(wrap(cuts[k])),
               end: k === cuts.length - 2 || openingEdges.has(wrap(cuts[k + 1])),
             });
@@ -184,7 +192,9 @@ export function buildShapeCourseBand(plan, mesh, recipe, surface, {
       }
       continue;
     }
-    const shift = stagger ? ((row % 2) * width) / 2 : 0;
+    if (boarding === 'logs' && detail && y1 <= plan.primitive.height + 0.02) addShapeLogTails(mesh, surface, { row, y0, y1, thickness: faces[0].offset * 2 - 0.1, tone: (id) => shapeBoardTone(recipe, plan, `tail:${id}`) });
+    // Boards end wherever one was long enough; courses of stone keep their bond.
+    const shift = boarding === 'lying' || boarding === 'logs' ? shapeRandom(recipe.seed, plan.id, 'board-joint', row) * width : stagger ? ((row % 2) * width) / 2 : 0;
     for (let cell = closed ? 0 : -1; cell < cells; cell++)
       layStone(cell * width + shift + 0.012, (cell + 1) * width + shift - 0.012, y0, y1, `${key}${row}:${cell}`, false);
   }
@@ -192,15 +202,27 @@ export function buildShapeCourseBand(plan, mesh, recipe, surface, {
 
 export function buildShapeMasonryCourses(plan, meshes, recipe, surface, distances, openingEdges) {
   const p = plan.primitive, planks = p.surface === 'planks';
-  const ceiling = p.surface === 'masonry' ? shapeMasonryCeiling(plan, surface) : () => p.height;
+  const ceiling = p.surface === 'masonry' || (planks && p.kind === 'curved-volume') ? shapeMasonryCeiling(plan, surface) : () => p.height;
   const detail = recipe.detail >= 2;
   const baseRows = Math.max(2, Math.ceil(shapeBaseTop(p) / SHAPE_COURSE_HEIGHT));
   const twoSided = p.kind === 'curved-wall' || (p.surface === 'masonry' && hasShapeRuin(p));
-  buildShapeCourseBand(plan, planks ? meshes.inserts : meshes.trim, recipe, surface, {
-    top: Math.max(p.height, ...distances.map(ceiling)),
+  const stakes = planks && p.boarding === 'stakes', lying = planks && !stakes && p.boarding;
+  const stones = p.base?.style !== 'none' && p.grounded !== false ? baseRows * SHAPE_COURSE_HEIGHT : 0;
+  if (lying) {
+    const climb = shapeMasonryCeiling(plan, surface);
+    const face = (side) => ({ offset: side * (p.thickness / 2 + 0.045), thickness: side * 0.055 });
+    const common = { distances, openingEdges, faces: (twoSided ? [-1, 1] : [1]).map(face) };
+    if (stones) buildShapeCourseBand(plan, meshes.trim, recipe, surface, { ...common, top: stones, ceiling: () => p.height, domain: 'masonry' });
+    buildShapeCourseBand(plan, meshes.boards, recipe, surface, { ...common, bottom: stones, top: Math.max(p.height, ...distances.map(climb)), ceiling: climb,
+      domain: 'planks', course: BOARD_COURSE[lying], cellWidth: BOARD_LENGTH[lying], stagger: false, boarding: lying });
+    return;
+  }
+  buildShapeCourseBand(plan, planks ? meshes.boards : meshes.trim, recipe, surface, {
+    top: stakes ? p.height + STAKE.over : Math.max(p.height, ...distances.map(ceiling)),
     faces: (twoSided ? [-1, 1] : [1]).map((side) => ({ offset: side * (p.thickness / 2 + 0.045), thickness: side * 0.055 })),
     ceiling, distances, openingEdges, domain: p.surface,
-    course: planks ? p.height : SHAPE_COURSE_HEIGHT, cellWidth: planks ? 0.24 : undefined, stagger: !planks,
+    course: stakes ? p.height + STAKE.over : planks ? Math.max(p.height, ...distances.map(ceiling)) : SHAPE_COURSE_HEIGHT, cellWidth: stakes ? STAKE.width : planks ? 0.24 : undefined, stagger: !planks,
+    ...(stakes ? { boarding: 'stakes' } : {}),
     rows: (row) => (detail || row === 0) && !(p.surface === 'plaster' && (row >= baseRows || p.grounded === false)),
   });
 }

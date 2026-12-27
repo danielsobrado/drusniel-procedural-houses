@@ -533,7 +533,7 @@ export function createWorkshopMaterials(recipe) {
     )
     : null;
   const woodNormal = highQuality && !timberSet
-    ? proceduralNormalTexture('timber', recipe.seed + 701)
+    ? proceduralNormalTexture('grain', recipe.seed + 701)
     : null;
   const roofNormal = highQuality && !roofSet
     ? proceduralNormalTexture(

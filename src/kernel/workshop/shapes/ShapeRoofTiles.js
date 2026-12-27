@@ -1,6 +1,7 @@
 import { detailedEnvelope, runoff } from '../../craft/Weathering.js';
 import { shapeRandom } from './ShapeMesh.js';
 import { planShapeRoofTiles } from './ShapeRoofLayout.js';
+import { shapeBoardTone } from './ShapeBoarding.js';
 import { irregularityAmount } from '../ProceduralWorkshopIrregularity.js';
 
 /**
@@ -10,6 +11,7 @@ import { irregularityAmount } from '../ProceduralWorkshopIrregularity.js';
  * or darken with moss and soot. All of it is keyed per tile, so edits elsewhere never reshuffle it.
  */
 export function buildShapeRoofTiles(plan, mesh, surface, recipe, hidden) {
+  const boards = plan.primitive.roof.cover === 'boards';
   const p = plan.primitive, amount = irregularityAmount(recipe, 'shingle'), age = p.age ?? 0.22;
   for (const tile of planShapeRoofTiles(plan, surface, recipe.seed, amount)) {
       const { key, u0: left, u1: right, t0: top } = tile;
@@ -17,10 +19,10 @@ export function buildShapeRoofTiles(plan, mesh, surface, recipe, hidden) {
       if (tile.row > 0 && random('missing') < age * 0.02 * (0.5 + amount)) continue;
       const slipped = random('slip') < age * 0.05 * (0.5 + amount);
       // Metres the lower edge moves down-slope: a slow wave along the course, per-tile scatter, slips.
-      const drop = Math.sin(left * 1.7 + tile.row * 2.1) * 0.012 * amount + (random('drop') - 0.35) * 0.03 * amount
+      const drop = Math.sin(left * 1.7 + tile.row * 2.1) * 0.012 * amount + (random('drop') - 0.35) * (boards ? 0.2 : 0.03) * amount
         + (slipped ? 0.05 + random('slip-depth') * 0.05 : 0);
       const bottom = Math.min(1, Math.max(top + (tile.t1 - top) * 0.6, tile.t1 + drop * (tile.t1 - top) / (tile.exposed + 0.055)));
-      const cut = 0.045 + shapeRandom(recipe.seed, p.id, 'tile-corner', key) * 0.025;
+      const cut = (0.045 + shapeRandom(recipe.seed, p.id, 'tile-corner', key) * 0.025) * (boards ? 0.4 : 1);
       const du = (right - left) * cut, dt = (bottom - top) * cut;
       const coordinates = [
         [left, top + dt], [left + du, top], [right - du, top], [right, top + dt],
@@ -36,7 +38,7 @@ export function buildShapeRoofTiles(plan, mesh, surface, recipe, hidden) {
       }, 0);
       if (Math.abs(area) < 1e-8 || hidden(points)) continue;
       const value = 0.82 + shapeRandom(recipe.seed, p.id, 'roof-tiles', key) * 0.15;
-      const base = recipe.topStyle === 'terracotta' ? [value * 1.04, value, value * 0.94]
+      const base = boards ? shapeBoardTone(recipe, plan, `roof:${key}`) : recipe.topStyle === 'terracotta' ? [value * 1.04, value, value * 0.94]
         : [value * 0.93, value, value * 1.05];
       // Old roofs gather moss on some tiles and soot on others; a fresh roof stays clean.
       const weathered = random('moss') < age * 0.28 ? [0.8, 0.9, 0.72] : random('soot') < age * 0.12 ? [0.78, 0.77, 0.76]
@@ -51,7 +53,9 @@ export function buildShapeRoofTiles(plan, mesh, surface, recipe, hidden) {
         const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
         if (Math.abs(up) < 1e-8) continue;
         const triangle = [a, ...(up > 0 ? [b, c] : [c, b])];
-        mesh.triangle(...triangle, tint, triangle.map((v) => surface.uvAt(v[0], v[2])), triangle.map((v) => surface.normalAt(v[0], v[2])));
+        // Along a board runs its grain.
+        const uvs = boards ? triangle.map((v) => boardUv(v, tile, surface, value)) : triangle.map((v) => surface.uvAt(v[0], v[2]));
+        mesh.triangle(...triangle, tint, uvs, triangle.map((v) => surface.normalAt(v[0], v[2])));
       }
       for (let i = 3; i < 7; i++) {
         const a = surface.point(...coordinates[i], liftAt(...coordinates[i]));
@@ -60,4 +64,12 @@ export function buildShapeRoofTiles(plan, mesh, surface, recipe, hidden) {
         mesh.quad(...(area > 0 ? lip.toReversed() : lip), tint.map((v) => v * 0.64));
       }
   }
+}
+
+/** Metres across and along a board, from its upper end. */
+function boardUv(point, { u0, u1, t0, t1 }, surface, shift) {
+  const top = surface.point((u0 + u1) / 2, t0), foot = surface.point((u0 + u1) / 2, t1);
+  const run = foot.map((v, k) => v - top[k]), length = Math.hypot(...run) || 1, flat = Math.hypot(run[0], run[2]) || 1;
+  const from = point.map((v, k) => v - top[k]);
+  return [(from[2] * run[0] - from[0] * run[2]) / flat + shift * 9, from.reduce((sum, v, k) => sum + v * run[k], 0) / length + shift * 5];
 }

@@ -42,7 +42,7 @@ export function addSurroundings(st, kind, primitives) {
   };
   const add = (candidate, ignore) => (fits(candidate, ignore) ? (out.push(candidate), candidate) : null);
   const yardWall = (id, label, at, rot, length) => wall(st, id, label, { at, rotation: rot, length: r2(length), bend: 0,
-    height: st.yard.height, surface: st.yard.surface, thickness: st.yard.surface === 'planks' ? 0.22 : 0.42 });
+    height: st.yard.height, surface: st.yard.surface, ...(st.yard.boarding ? { boarding: st.yard.boarding } : {}), thickness: st.yard.surface === 'planks' ? 0.22 : 0.42 });
 
   let front = [];
   if (wanted.includes('yard')) {

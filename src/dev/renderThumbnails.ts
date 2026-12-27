@@ -1,6 +1,6 @@
 import type { App } from '../app/App';
 import { boxOf } from '../engine/HouseScene';
-import { lookOf, startProject } from '../app/Project';
+import { lookOf, startProject, withPreset } from '../app/Project';
 import { HOUSE_PRESETS, createHouseRecipe } from '../library/presets';
 import { createHouseBuilder } from '../library/three/index';
 
@@ -18,13 +18,15 @@ export async function renderThumbnails(app: App, only: string): Promise<void> {
   const builder = createHouseBuilder({ createWorker: () => new Worker(new URL('../library/worker.ts', import.meta.url), { type: 'module' }), workers: WORKERS });
   const recipes = wanted.map(({ id }) => ({ id, recipe: createHouseRecipe(id) }));
   stage.renderer.setAnimationLoop(null);
-  stage.setLook({ ...startProject().scene, ...lookOf('morning'), figure: false });
+  const start = startProject();
   let left = recipes.length;
   // Built several at a time, pictured one at a time.
   let camera: Promise<void> = Promise.resolve();
   await Promise.all(recipes.map(async ({ id, recipe }) => {
     const [mesh] = await builder.build(recipe);
     camera = camera.then(async () => {
+      // Each in the weather of its own land.
+      stage.setLook({ ...withPreset(start, id).scene, ...lookOf('morning'), figure: false });
       house.present(recipe, mesh as NonNullable<typeof mesh>);
       house.settle();
       const picture = await stage.portrait(boxOf(mesh as NonNullable<typeof mesh>), PIXELS);

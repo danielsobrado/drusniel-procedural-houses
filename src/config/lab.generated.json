@@ -197,7 +197,8 @@
         "prop-torch-post",
         "prop-crates"
       ],
-      "ground": "dirt"
+      "ground": "dirt",
+      "snow": 0.7
     },
     "zuraldi": {
       "label": "Zuraldi",

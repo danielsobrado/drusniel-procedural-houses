@@ -83,9 +83,11 @@ export function volume(st, id, label, o) {
     thickness: Math.floor(clamp(o.thickness ?? st.thickness, 0.12, Math.min(w, d) / 5) * 100) / 100,
     taper: o.taper ?? st.taper, surface,
     ...(surface === 'plaster' ? { facade: o.facade ?? st.facade } : {}),
+    ...(surface === 'planks' && (o.boarding ?? st.boarding) ? { boarding: o.boarding ?? st.boarding } : {}),
     stonework: o.stonework ?? st.stonework,
     roof: roof.family === 'flat' ? { family: 'flat' } : {
       family: roof.family, axis, overhang: roof.overhang, sweep: roof.sweep, sag: conical ? 0 : roof.sag,
+      ...(roof.cover ? { cover: roof.cover } : {}), ...(roof.heads ? { heads: roof.heads } : {}),
       rise: r2(clamp(roof.rise ?? roof.pitch * span * (conical ? 1.3 : 1), 0.4, 12)),
     },
     shutters: o.shutters ?? st.shutters, windowBoxes: o.windowBoxes ?? st.windowBoxes,
@@ -102,7 +104,7 @@ export function volume(st, id, label, o) {
 
 /** Outbuilding in the realm's shed material: no plinth, no window boxes, rougher. */
 export const shed = (st, id, label, o) => volume(st, id, label, {
-  surface: st.shed, base: null, windowBoxes: false, chimney: false, shutters: st.shutters, decorate: false,
+  surface: st.shed, boarding: 'upright', base: null, windowBoxes: false, chimney: false, shutters: st.shutters, decorate: false,
   age: Math.min(1, st.age + 0.15), corner: Math.min(st.corner, 0.2), ...o,
   roof: { sweep: Math.min(st.roof.sweep, 0.35), sag: Math.min(0.3, st.roof.sag + 0.05), ...o.roof },
 });
@@ -111,7 +113,7 @@ export function wall(st, id, label, o) {
   const s = st.wall, surface = o.surface ?? s.surface;
   return {
     kind: 'curved-wall', id, label, position: o.at ?? [0, 0], ...(o.rotation ? { rotation: o.rotation } : {}),
-    surface, stonework: o.stonework ?? s.stonework, length: r2(o.length), bend: o.bend ?? 0,
+    surface, ...(surface === 'planks' && o.boarding ? { boarding: o.boarding } : {}), stonework: o.stonework ?? s.stonework, length: r2(o.length), bend: o.bend ?? 0,
     height: o.height, thickness: o.thickness ?? (surface === 'planks' ? 0.22 : 0.45),
     ...(o.crown === true && s.crown ? { crown: s.crown } : {}),
     ...(o.base ? { base: o.base } : {}), ...(o.automaticGates === false ? { automaticGates: false } : {}),
