@@ -4,6 +4,9 @@ export const SHAPE_OPENING_ROLES = Object.freeze(['door', 'window', 'arch', 'sli
 export const SHAPE_OPENING_PROFILES = Object.freeze(['arched', 'square', 'pointed']);
 export const SHAPE_OPENING_MULLIONS = Object.freeze(['none', 'post', 'bars']);
 
+/** Metres by which a jamb stands before the side of the opening in the wall. In one plane the two would flicker. */
+export const JAMB_PROUD = 0.008;
+
 /** Height of the arched head above its springing line. */
 export function shapeOpeningRise(o) {
   if (o.profile === 'square') return 0;

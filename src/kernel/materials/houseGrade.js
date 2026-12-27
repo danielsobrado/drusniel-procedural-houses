@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   max,
-  abs, attribute, cameraPosition, clamp, dot, float, materialAO, materialColor, materialEmissive, materialNormal, materialRoughness, mix, normalGeometry, normalView, normalWorld,
+  abs, attribute, cameraPosition, clamp, dot, float, materialAO, materialColor, materialEmissive, materialNormal, materialRoughness, mix, normalGeometry, normalView, normalWorld, normalWorldGeometry,
   distance, normalize, positionGeometry, positionWorld, pow, reflect, smoothstep, uniform, vec2, vec3, vertexColor,
 } from 'three/tsl';
 import { familyMean } from './houseMean.js';
@@ -127,11 +127,13 @@ function underWeather(color, roughness, { up, patch, fine, foot = float(0), weat
 
 /** The stone that the roof's water runs over: a film on it mirrors the sky, and dries last. */
 function underEave({ color, roughness }, eave, weather) {
-  const film = smoothstep(eave.w, eave.w.mul(0.6), distance(positionGeometry, eave.xyz)).mul(eave.w.greaterThan(0).select(float(1), float(0)))
+  const film = smoothstep(eave.w, eave.w.mul(0.8), distance(positionGeometry, eave.xyz)).mul(eave.w.greaterThan(0).select(float(1), float(0)))
     .mul(smoothstep(0.02, 0.3, weather.wet)).mul(smoothstep(0, 0.2, weather.snow).oneMinus());
   const sight = normalize(positionWorld.sub(cameraPosition));
-  const grazing = max(dot(sight.negate(), normalWorld), 0).oneMinus();
-  const sky = FILM_SKY.mul(smoothstep(-0.1, 0.45, reflect(sight, normalWorld).y)).mul(mix(float(0.2), float(1), grazing.mul(grazing).mul(grazing)));
+  // Water fills the hollows of a stone: its film is smoother than what lies under it.
+  const smooth = normalize(mix(normalWorldGeometry, normalWorld, 0.3));
+  const grazing = max(dot(sight.negate(), smooth), 0).oneMinus();
+  const sky = FILM_SKY.mul(smoothstep(-0.25, 0.6, reflect(sight, smooth).y)).mul(mix(float(0.4), float(0.8), grazing.mul(grazing).mul(grazing)));
   return { color: color.mul(mix(float(1), float(0.6), film)), roughness: mix(roughness, float(0.08), film), shine: sky.mul(film).mul(weather.dusk.oneMinus()) };
 }
 

@@ -54,7 +54,25 @@ describe('the cider house', () => {
     const at = placeEaveStone(open, new Vector4());
     expect(at.w).toBeGreaterThan(0);
     expect([at.x > 4.5, at.y > 5, at.z > 4]).toEqual([true, true, true]);
+    // The tiles sag over the stones above it.
+    const higher = corners(open.parts, 'stone').filter(({ at: [x, y, z] }) => y > 5 && y < at.y - 0.01 && Math.hypot(x - at.x, z - at.z) < 0.5);
+    expect(higher).toEqual([]);
     expect(placeEaveStone({ parts: open.parts.filter(({ slot }) => slot !== 'stone') }, at).w).toBe(0);
+  });
+
+  it('lays no jamb in one plane with the side of its opening', () => {
+    // The cellar door's near side at 0.91, and the portal's left one at -2.09, over their footings.
+    const planes = [
+      { of: ({ at, n }: Corner) => at[0] < -4.55 && at[1] > 1.1 && at[1] < 1.55 && n[2] > 0.99, axis: 2, near: 0.907 },
+      { of: ({ at, n }: Corner) => at[2] > 4.15 && at[1] > 1.1 && at[1] < 1.55 && n[0] > 0.99, axis: 0, near: -2.09 },
+    ] as const;
+    for (const { of, axis, near } of planes) {
+      const lies = (slot: HouseSlot) => corners(open.parts, slot).filter((corner) => of(corner) && Math.abs(corner.at[axis] - near) < 0.03).map(({ at }) => at[axis]);
+      const [jamb, reveal] = [lies('stone'), lies('mortar')];
+      expect(jamb.length).toBeGreaterThan(0);
+      expect(reveal.length).toBeGreaterThan(0);
+      expect(Math.min(...jamb) - Math.max(...reveal)).toBeGreaterThan(0.005);
+    }
   });
 
   it('stands open to the street, and a cottage does not', () => {

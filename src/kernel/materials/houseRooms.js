@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, cameraProjectionMatrix, cameraViewMatrix, frontFacing, fwidth, hash, instanceIndex, positionGeometry, sin, smoothstep, vec4, abs, attribute, cameraPosition, dot, exp, float, int, length, materialColor, materialEmissive, materialReference, max, min, mix, normalWorld, normalize,
+  Fn, If, Loop, cameraProjectionMatrix, cameraViewMatrix, frontFacing, fwidth, hash, instanceIndex, positionGeometry, sin, smoothstep, vec4, abs, attribute, cameraPosition, dot, exp, float, int, length, materialColor, materialEmissive, materialReference, max, min, mix, normalView, normalWorld, normalize,
   positionWorld, step, uniform, uniformArray, uv, vec2, vec3, vertexColor,
 } from 'three/tsl';
 import { NOISE, planarNoise } from './houseNoise.js';
@@ -106,6 +106,16 @@ export function sheltered(weather) {
   return { ...weather, soil: weather.soil.mul(out), snow: weather.snow.mul(out), wet: weather.wet.mul(out), moss: weather.moss.mul(out), grime: weather.grime.mul(out.mul(0.7).add(0.3)) };
 }
 
+/**
+ * A wall that faces away from the sun gets none of it. Its own shadow is too close to be sure, so where a bump in it leans over
+ * to the sun it would light up as a bright speck.
+ */
+function turnedFromSun(normal, { direction }) {
+  const sun = cameraViewMatrix.transformDirection(direction).negate();
+  const away = smoothstep(0.03, -0.03, dot(normalView, sun));
+  return normalize(normal.sub(sun.mul(dot(normal, sun).max(0)).mul(away)));
+}
+
 /** Lights a finished house material as a room's surface where it is one. */
 export function lightRooms(material, { weather, shafts }) {
   const built = material.colorNode ?? materialColor;
@@ -114,6 +124,7 @@ export function lightRooms(material, { weather, shafts }) {
     material.side = THREE.DoubleSide;
     material.shadowSide = THREE.BackSide;
   }
+  if (material.normalNode) material.normalNode = turnedFromSun(material.normalNode, shafts);
   // Joints and the core of a wall are bare outside only: indoors they were limewashed once, by hand.
   material[LIMEWASH] = 0;
   const across = abs(normalWorld.x).greaterThan(abs(normalWorld.z)).select(positionWorld.zy, positionWorld.xy);

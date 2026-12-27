@@ -1,6 +1,6 @@
 import { addWallPatch } from './ShapeWallSurface.js';
 import { shapeRandom } from './ShapeMesh.js';
-import { shapeOpeningRise } from './ShapeOpenings.js';
+import { JAMB_PROUD, shapeOpeningRise } from './ShapeOpenings.js';
 import { SHAPE_COURSE_HEIGHT } from './ShapeProfile.js';
 import { shapeStoneTone } from './ShapeMasonryCourses.js';
 
@@ -38,8 +38,8 @@ export function buildMonumentalGateArch(plan, meshes, recipe, surface, o) {
   const baseH = Math.min(0.48, Math.max(0.26, (springY - o.bottom) * 0.22));
   const pierW = 0.29;
   for (const s of [-1, 1]) {
-    const a = s < 0 ? center - half - pierW - 0.1 : center + half;
-    const b = s < 0 ? center - half : center + half + pierW + 0.1;
+    const a = s < 0 ? center - half - pierW - 0.1 : center + half - JAMB_PROUD;
+    const b = s < 0 ? center - half + JAMB_PROUD : center + half + pierW + 0.1;
     patchThrough(a, b, o.bottom, o.bottom + baseH * 0.6, 0.23, tone('pier-base', `${s}:0`, 0.96), { bevelSize: 0.02 });
     patchThrough(a + (s < 0 ? 0.045 : 0), b - (s < 0 ? 0 : 0.045), o.bottom + baseH * 0.6, o.bottom + baseH, 0.185, tone('pier-base', `${s}:1`, 1.03), { bevelSize: 0.018 });
   }
@@ -58,8 +58,8 @@ export function buildMonumentalGateArch(plan, meshes, recipe, surface, o) {
       const alt = row % 2 === 0 ? 1.15 : 0.86;
       const w = pierW * alt + (rand('jamb-w', `${s}:${row}`) - 0.5) * 0.048;
       const proud = (rand('jamb-p', `${s}:${row}`) - 0.35) * 0.028;
-      const a = s < 0 ? center - half - w : center + half;
-      const b = s < 0 ? center - half : center + half + w;
+      const a = s < 0 ? center - half - w : center + half - JAMB_PROUD;
+      const b = s < 0 ? center - half + JAMB_PROUD : center + half + w;
       const depthBlocks = detail ? Math.max(1, Math.min(3, Math.round(p.thickness / 0.6))) : 1;
       for (let d = 0; d < depthBlocks; d++) {
         const zPad = 0.165 + proud;

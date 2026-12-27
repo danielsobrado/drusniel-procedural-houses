@@ -176,7 +176,9 @@ made again with `npm run lab`. All pictures and timings are from one Windows des
 | Stray leads in the glass | A pane was made of closed strips whose hidden sides were drawn, and a bent wall broke the pattern | One sheet, leaded by its own coordinates in metres (`windowGlass.js`) |
 | Stepped door tops | Every plank ended square | Planks are cut to the arch (`ShapeOpenDoor.js`) |
 | Unfurnished floor through the open portal | The shut house has no rooms | A house with an open arch is shown with its rooms as soon as they are built (`HouseScene.furnish`) |
-| No wet stone at the eave | | The last stone at the front end of the eaves mirrors the sky when it is wet, and dries last (`eaveStone.ts`) |
+| No wet stone at the eave | | The lowest stone at the front end of the eaves, which no tile covers, mirrors the sky when it is wet, and dries last (`eaveStone.ts`) |
+| Pale patch on door and portal jambs | A stone jamb and the side of the opening in the wall lay in one plane | Jambs stand 8 mm proud (`JAMB_PROUD`) |
+| Light specks on the gable wall indoors | Bumps in a wall that faces away from the sun leaned over to it | Such a wall gets no sun (`turnedFromSun` in `houseRooms.js`) |
 
 Seen from the street, those rooms showed more, which is fixed too: beams that ran out through the wall over an arch and through the roof, a roof
 underside lit as if outdoors, and dark spots on plaster. Such a house now stands with its doors open. In a village the houses still open only when
@@ -187,11 +189,11 @@ The room was slower than the one it replaced, because walls behind walls were sh
 
 | 1600×900, milliseconds a frame | Before (`f521683`) | Milestone 1 (`a04be22`) | Now |
 |---|---:|---:|---:|
-| `house-cottage` from outside, overcast | 7.9 | 6.8 | 6.7 |
-| `house-cottage`, first room, overcast | 14.9 | 13.6 | 8.8 |
-| `zuraldi-inn-tavern` from outside, overcast | | 7.8 | 7.4 |
+| `house-cottage` from outside, overcast | 7.9 | 6.8 | 6.8 |
+| `house-cottage`, first room, overcast | 14.9 | 13.6 | 8.9 |
+| `zuraldi-inn-tavern` from outside, overcast | | 7.8 | 7.5 |
 | `zuraldi-inn-tavern`, first room, overcast | 13.9 | 18.5 | 11.1 |
-| `zuraldi-inn-tavern`, first room, noon | | 17.0 | 12.3 |
+| `zuraldi-inn-tavern`, first room, noon | | 17.0 | 12.6 |
 
 An open house sends about twice as many triangles for it. That is cheap on this desktop and has not been measured on a phone.
 
