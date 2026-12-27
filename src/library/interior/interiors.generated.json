@@ -1,6 +1,14 @@
 {
   "uses": [
     {
+      "design": "*-post-*",
+      "use": "guard"
+    },
+    {
+      "design": "*-ice-store",
+      "use": "store"
+    },
+    {
       "design": "*mountain-gate",
       "use": "guard"
     },

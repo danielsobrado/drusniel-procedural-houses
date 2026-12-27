@@ -1,49 +1,50 @@
 # Wyrmreach Dominion — storm coasts and mystery frontier (docs/asset-bible/regions/wyrmreach.md).
-# Deliberately no unified civilisation: squat, patched, storm-bleached boards on heavy stone
-# footings, low sagging roofs lashed down against the wind, storm shutters kept closed, ash-grey
-# stone. Here and there, impossibly smooth black precursor stone that nobody built.
+# A land of fire mountains: battered walls of rough lava rock, steep sharp roofs of split obsidian, pointed openings
+# lit from below like cracks in a crust. Harbours keep some charred boards. Here and there, impossibly smooth black
+# precursor stone that nobody built.
 group: Wyrmreach · storm frontier
 palette:
-  recipe: { style: granite, finish: masonry, topStyle: slate, weathering: 0.85, irregularity: 0.8 }
-  planks: { color: "#8d867c", roughness: 0.97, label: Storm-bleached boards }
-  masonry: { color: "#7a7b7e", roughness: 0.95, normal: 1.4, label: Storm granite }
-  plaster: { color: "#99958c", label: Salt-crusted render }
-  roof: { color: "#4e5156", roughness: 0.92, label: Tarred canvas and slate }
-  trim: { color: "#66676a", label: Ash-grey stone }
-  timber: { color: "#4a4540", label: Driftwood beams }
-  metal: { color: "#5e4a3a", metalness: 0.4, roughness: 0.8, label: Rusted iron }
-  glass: { color: "#4a5a5e", label: Salt-fogged glass }
+  recipe: { style: granite, finish: masonry, topStyle: slate, weathering: 0.35, irregularity: 0.85 }
+  masonry: { color: "#38373b", roughness: 0.92, normal: 1.6, label: Lava rock }
+  plaster: { color: "#6a5148", label: Cinder render }
+  planks: { color: "#54453c", roughness: 0.97, label: Charred boards }
+  roof: { color: "#121118", roughness: 0.24, normal: 0.9, label: Obsidian slabs }
+  trim: { color: "#1d1b23", roughness: 0.18, normal: 0.6, label: Cut obsidian }
+  timber: { color: "#33261f", label: Burnt beams }
+  metal: { color: "#8a4a28", metalness: 0.5, roughness: 0.7, label: Ember-red iron }
+  glass: { color: "#d9601f", roughness: 0.3, label: Lava-lit glass }
 precursor: &precursor
   masonry: { color: "#141417", roughness: 0.18, normal: 0.2, label: Precursor black stone }
   trim: { color: "#18181c", roughness: 0.15, normal: 0.2, label: Precursor black stone }
   roof: { color: "#121215", roughness: 0.2, label: Precursor black stone }
 style:
-  details: [windows, hood, bay]
-  surroundings: [path, yard, woodshed]
+  details: [windows, hood, buttresses]
+  surroundings: [path, yard]
   yard: { surface: masonry, height: 1.35, depth: 4 }
-  surface: planks
+  surface: masonry
   facade: plain
-  shed: planks
+  shed: masonry
   stonework: fieldstone
-  corner: 0.4
-  scale: 0.95
-  storey: 2.5
-  thickness: 0.3
-  roof: { family: hip, pitch: 0.34, overhang: 0.4, sweep: 0.15, sag: 0.22 }
-  door: square
-  window: square
-  shutters: true
+  corner: 0
+  scale: 0.98
+  storey: 2.6
+  thickness: 0.5
+  taper: 0.94
+  roof: { family: hip, pitch: 0.78, overhang: 0.18, sweep: 0, sag: 0 }
+  door: pointed
+  window: pointed
+  shutters: false
   windowBoxes: false
   chimney: true
-  ivy: 0.08
-  age: 0.85
-  base: { style: plinth, height: 1.4, out: 0.2 }
-  tower: { surface: masonry, stonework: fieldstone, footprint: rounded, roof: hip }
-  wall: { surface: masonry, stonework: fieldstone, crown: null }
-  path: { floor: timber, railing: timber }
+  ivy: 0
+  age: 0.45
+  base: { style: batter, height: 1.1, out: 0.22 }
+  tower: { surface: masonry, stonework: fieldstone, footprint: rounded, roof: spire, crown: { style: corbelled, projection: 0.35, height: 0.7, corbelSpacing: 0.7 } }
+  wall: { surface: masonry, stonework: fieldstone, crown: { style: parapet, height: 0.8, merlons: stepped, merlonWidth: 0.8, merlonGap: 0.6 } }
+  path: { floor: stone, railing: stone }
 kit:
-  - { id: wyrmreach-house-cottage, label: "House · Rock windbreak hut", blueprint: house-cottage, style: { surface: masonry } }
-  - { id: wyrmreach-house-longhouse, label: "House · Storm-coast waystation", blueprint: house-longhouse }
+  - { id: wyrmreach-house-cottage, label: "House · Rock windbreak hut", blueprint: house-cottage }
+  - { id: wyrmreach-house-longhouse, label: "House · Storm-coast waystation", blueprint: house-longhouse, style: { surface: planks, taper: 1 } }
   - { id: wyrmreach-house-round, label: "House · Shingle round-hut", blueprint: house-round, style: { surface: masonry, roof: { family: cone, pitch: 0.45 } } }
   - { id: wyrmreach-house-double, label: "House · Patched twin houses", blueprint: house-double }
   - { id: wyrmreach-house-hillside, label: "House · Cliff-step house", blueprint: house-hillside }
@@ -54,7 +55,7 @@ kit:
   - { id: wyrmreach-inn-tavern, label: "Inn · Wreckers' tavern", blueprint: inn-tavern }
   - { id: wyrmreach-inn-lodge, label: "Inn · Expedition lodge", blueprint: inn-lodge }
   - { id: wyrmreach-shop-general, label: "Shop · Salvage trader", blueprint: shop-general }
-  - { id: wyrmreach-shop-stalls, label: "Shop · Mixed-community market shed", blueprint: shop-stalls }
+  - { id: wyrmreach-shop-stalls, label: "Shop · Mixed-community market shed", blueprint: shop-stalls, style: { surface: planks, taper: 1 } }
   - { id: wyrmreach-shop-warehouse, label: "Shop · Cargo shed", blueprint: shop-warehouse }
   - { id: wyrmreach-shop-corner, label: "Shop · Chart maker", blueprint: shop-corner }
   - { id: wyrmreach-shop-baker, label: "Shop · Fish smokehouse", blueprint: shop-baker }
@@ -67,9 +68,15 @@ kit:
   - { id: wyrmreach-stair-switchback, label: "Stairs · Cliff path", blueprint: stair-switchback }
   - { id: wyrmreach-stair-bridge, label: "Stairs · Gully footbridge", blueprint: stair-bridge }
   - { id: wyrmreach-stair-grand, label: "Stairs · Ancient smooth stair", blueprint: stair-grand, palette: *precursor, style: { wall: { stonework: ashlar } } }
-  - { id: wyrmreach-house-row, label: "House · Patched harbour row", blueprint: house-row }
+  - { id: wyrmreach-house-row, label: "House · Patched harbour row", blueprint: house-row, style: { surface: planks, taper: 1 } }
   - { id: wyrmreach-plaza-fountain, label: "Plaza · Cistern square", blueprint: plaza-fountain }
   - { id: wyrmreach-plaza-market, label: "Plaza · Mixed-community market", blueprint: plaza-market }
+  - { id: wyrmreach-post-watch, label: "Post · Ash-plain watch post", blueprint: post-watch }
+  - { id: wyrmreach-post-camp, label: "Post · Survey camp", blueprint: post-camp }
+  - { id: wyrmreach-ruin-house, label: "Ruin · Ash-buried hut", blueprint: ruin-house }
+  - { id: wyrmreach-ruin-tower, label: "Ruin · Split obsidian tower", blueprint: ruin-tower }
+  - { id: wyrmreach-ruin-hall, label: "Ruin · Hall under the crust", blueprint: ruin-hall }
+  - { id: wyrmreach-ruin-wall, label: "Ruin · Black wall remnant", blueprint: ruin-wall }
 presets:
   - id: wyrmreach-black-wall
     label: "Landmark · Pre-kingdom black wall"

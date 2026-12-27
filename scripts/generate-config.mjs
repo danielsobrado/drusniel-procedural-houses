@@ -12,7 +12,9 @@ const PLAIN = {
   'config/extensions.yaml': 'src/library/extend/extensions.generated.json',
   'config/lab.yaml': 'src/config/lab.generated.json',
   'config/interiors.yaml': 'src/library/interior/interiors.generated.json',
-  'config/looks.yaml': 'src/library/three/looks.generated.json'
+  'config/looks.yaml': 'src/library/three/looks.generated.json',
+  'config/sites.yaml': 'src/kernel/workshop/shapes/config/sites.generated.json',
+  'config/sounds.yaml': 'src/audio/sounds.generated.json'
 };
 /** What a value of a look may be. */
 const LOOK_LIMITS = { calm: [0, 1], relief: [0, 2], fine: [0, 2], chroma: [0, 2], timber: [0.5, 2], traces: [0, 3], amber: [0, 1] };

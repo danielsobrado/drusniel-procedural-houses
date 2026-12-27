@@ -4,8 +4,11 @@ import {
 } from '../kernel/workshop/ProceduralWorkshopArchetypeCatalog.js';
 import { SHAPE_PRESETS } from '../kernel/workshop/shapes/ShapePresets.js';
 import { BUILTIN_WORKSHOP_MATERIAL_PRESETS } from '../kernel/workshop/ProceduralWorkshopMaterialConfig.js';
+import { siteChange } from '../kernel/workshop/shapes/cities/ShapeCitySite.js';
 import { contextOf } from './interior/interiorConfig';
 import { normalizeHouseRecipe, type HouseArchetype, type HouseRecipe, type HouseRecipeInput } from './HouseRecipe';
+import { HOUSE_LIMITS } from './HouseRecipe';
+import type { HouseSite } from './site';
 
 /** A design to start from. */
 export interface HousePreset {
@@ -28,8 +31,8 @@ interface ShapeEntry {
   readonly id: string;
   readonly label: string;
   readonly group: string;
-  create(): object[];
-  materials?(primitives: object[]): { recipe: HouseRecipeInput; document: HouseRecipeInput };
+  create(site?: HouseSite): object[];
+  materials?(primitives: object[], site?: HouseSite): { recipe: HouseRecipeInput; document: HouseRecipeInput };
 }
 
 const CASTLE: readonly { id: HouseArchetype; label: string; recipe?: HouseRecipeInput }[] = [
@@ -41,7 +44,7 @@ const CASTLE: readonly { id: HouseArchetype; label: string; recipe?: HouseRecipe
 ];
 
 interface Entry extends HousePreset {
-  recipe(): HouseRecipeInput;
+  recipe(site?: HouseSite): HouseRecipeInput;
 }
 
 function variants(archetype: 'house' | 'prop'): Entry[] {
@@ -69,9 +72,9 @@ const ENTRIES: ReadonlyMap<string, Entry> = new Map([
     label: shape.label,
     group: shape.group,
     kind: 'composition',
-    recipe: () => {
-      const primitives = shape.create();
-      const look = shape.materials?.(primitives);
+    recipe: (site) => {
+      const primitives = shape.create(site);
+      const look = shape.materials?.(primitives, site);
       return { composition: { version: 1, primitives }, ...look?.recipe, ...look?.document };
     }
   })),
@@ -83,11 +86,30 @@ export const HOUSE_PRESETS: readonly HousePreset[] = Object.freeze(
   [...ENTRIES.values()].map(({ id, label, group, kind }) => Object.freeze({ id, label, group, kind }))
 );
 
-/** The recipe of a preset, with anything you want different. */
-export function createHouseRecipe(presetId: string, changes: HouseRecipeInput = {}): HouseRecipe {
+/** Ivy that a place grows or kills, on houses that either have it or not. */
+const IVY_COMES = 0.3;
+const IVY_GOES = -0.5;
+
+/** A house of one archetype as a place shapes it: roof, age and ivy. */
+function settled(recipe: HouseRecipe, site: HouseSite): HouseRecipeInput {
+  if (recipe.archetype !== 'house' && recipe.archetype !== 'manor') return recipe;
+  const { pitch, overhang, age, ivy } = siteChange(site, null);
+  const within = (value: number, [low, high]: readonly [number, number]): number => Math.round(Math.min(high, Math.max(low, value)) * 100) / 100;
+  return {
+    ...recipe,
+    roofPitch: within(recipe.roofPitch * pitch, HOUSE_LIMITS.roofPitch),
+    roofOverhang: within(recipe.roofOverhang * overhang, HOUSE_LIMITS.roofOverhang),
+    weathering: within(recipe.weathering + age, HOUSE_LIMITS.weathering),
+    ivy: ivy >= IVY_COMES || (recipe.ivy && ivy > IVY_GOES)
+  };
+}
+
+/** The recipe of a preset, with anything you want different. With a `site` it is built as its people would build it there. */
+export function createHouseRecipe(presetId: string, changes: HouseRecipeInput = {}, site: HouseSite | null = null): HouseRecipe {
   const entry = ENTRIES.get(presetId);
   if (!entry) throw new Error(`Unknown house preset: ${presetId}.`);
-  return normalizeHouseRecipe({ context: contextOf(presetId), ...entry.recipe(), ...changes });
+  const recipe = { context: contextOf(presetId), ...entry.recipe(site ?? undefined) };
+  return normalizeHouseRecipe({ ...(site && entry.kind === 'archetype' ? settled(normalizeHouseRecipe(recipe), site) : recipe), ...changes });
 }
 
 /** A material that a region or a family can be given by its id. */

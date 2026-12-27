@@ -1,33 +1,39 @@
 # Contian Theocracy — academy and temple cities of the mage-priests (docs/asset-bible/regions/contian.md).
-# Precise pale cut-stone, crisp corners, dark basalt dressings, bronze hardware, verdigris
+# Townspeople live as in the old German towns: tall gables to the street, ox-red oak frames, beaver-tail tiles,
+# window boxes. What belongs to the mage-priests is of another kind. Precise pale cut-stone, crisp corners, dark basalt dressings, bronze hardware, verdigris
 # copper roofs, tall arched research windows glowing arcane blue, measured towers and
 # observatories over sober institutional massing. Tall storeys, almost no weathering.
 group: Contia · mage theocracy
 palette:
   recipe: { style: limestone, finish: masonry, topStyle: slate, weathering: 0.15, irregularity: 0.15 }
-  masonry: { color: "#ddd6c6", roughness: 0.8, label: Precision limestone }
-  plaster: { color: "#e9e4d8", label: Academy render }
+  masonry: { color: "#d3c4a6", roughness: 0.85, label: Yellow sandstone }
+  plaster: { color: "#efe3c8", label: Lime render }
   planks: { color: "#6b5a48", label: Archive oak }
-  roof: { color: "#5d8b81", roughness: 0.6, metalness: 0.2, label: Verdigris copper }
+  roof: { color: "#97503a", roughness: 0.88, label: Beaver-tail tiles }
   trim: { color: "#3b3c42", roughness: 0.6, label: Dark basalt dressing }
-  timber: { color: "#4a3a2c", label: Archive oak beams }
+  timber: { color: "#5a2f20", label: Ox-red oak frame }
   metal: { color: "#9c7a3c", metalness: 0.85, roughness: 0.35, label: Aged bronze }
   glass: { color: "#6f9cc4", roughness: 0.2, label: Arcane blue glass }
+copper: &copper { roof: { color: "#5d8b81", roughness: 0.6, metalness: 0.2, label: Verdigris copper }, masonry: { color: "#ddd6c6", roughness: 0.8, label: Precision limestone } }
+green: &green { plaster: { color: "#dfe3c4", label: Pale green render }, timber: { color: "#3b2a20", label: Black oak frame } }
+rose: &rose { plaster: { color: "#ecc9ae", label: Rose render } }
+stone: &learned { surface: masonry, stonework: ashlar, gable: width, door: arched, window: arched, shutters: false, windowBoxes: false, roof: { family: hip, pitch: 0.45, overhang: 0.3, sweep: 0.05, sag: 0 }, details: [windows, buttresses, hood, dormers, turret] }
 style:
-  details: [windows, buttresses, hood, dormers, turret]
+  details: [windows, hood, dormers, oriel]
   surroundings: [path, yard, well]
   yard: { surface: masonry, height: 1, depth: 4.8 }
-  surface: masonry
+  surface: plaster
   stonework: ashlar
-  facade: plain
+  facade: timber
+  gable: depth
   corner: 0.08
-  storey: 3.2
-  thickness: 0.42
-  roof: { family: hip, pitch: 0.45, overhang: 0.3, sweep: 0.05, sag: 0 }
+  storey: 2.9
+  thickness: 0.34
+  roof: { family: gable, pitch: 1.05, overhang: 0.38, sweep: 0.16, sag: 0.04 }
   door: arched
-  window: arched
-  shutters: false
-  windowBoxes: false
+  window: square
+  shutters: true
+  windowBoxes: true
   chimney: true
   ivy: 0.05
   age: 0.12
@@ -36,40 +42,46 @@ style:
   wall: { surface: masonry, stonework: ashlar, crown: { style: parapet, height: 0.7, merlons: square, merlonWidth: 0.9, merlonGap: 0.45 } }
   path: { floor: stone, railing: stone }
 kit:
-  - { id: contia-house-townhouse, label: "House · Scribe rowhouse", blueprint: house-townhouse }
+  - { id: contia-house-townhouse, label: "House · Scribe rowhouse", blueprint: house-townhouse, palette: *rose }
   - { id: contia-house-cottage, label: "House · Acolyte cottage", blueprint: house-cottage }
-  - { id: contia-house-double, label: "House · Magisters' paired houses", blueprint: house-double }
-  - { id: contia-house-courtyard, label: "House · Scholar's court house", blueprint: house-courtyard }
-  - { id: contia-house-tower, label: "House · Mage's tower house", blueprint: house-tower, style: { roof: { family: spire, pitch: 1.1 } } }
+  - { id: contia-house-double, label: "House · Magisters' paired houses", blueprint: house-double, palette: *green }
+  - { id: contia-house-courtyard, label: "House · Scholar's court house", blueprint: house-courtyard, style: *learned, palette: *copper }
+  - { id: contia-house-tower, label: "House · Mage's tower house", blueprint: house-tower, style: { roof: { family: gable, pitch: 1.3 } }, palette: *rose }
   - { id: contia-house-hillside, label: "House · Terrace residence", blueprint: house-hillside }
   - { id: contia-farm-farmstead, label: "Farm · Temple farm", blueprint: farm-farmstead }
   - { id: contia-farm-barnyard, label: "Farm · Tithe granary", blueprint: farm-barnyard }
   - { id: contia-farm-croft, label: "Farm · Herb-grower's croft", blueprint: farm-croft }
   - { id: contia-inn-roadside, label: "Inn · Pilgrim hostel", blueprint: inn-roadside }
-  - { id: contia-inn-tavern, label: "Inn · Inkwell tavern", blueprint: inn-tavern }
-  - { id: contia-inn-lodge, label: "Inn · Visiting scholars' lodge", blueprint: inn-lodge }
-  - { id: contia-shop-instruments, label: "Shop · Magical instrument shop", blueprint: shop-curio-tower }
-  - { id: contia-shop-corner, label: "Shop · Lens grinder", blueprint: shop-corner }
+  - { id: contia-inn-tavern, label: "Inn · Inkwell tavern", blueprint: inn-tavern, palette: *rose }
+  - { id: contia-inn-lodge, label: "Inn · Visiting scholars' lodge", blueprint: inn-lodge, style: *learned, palette: *copper }
+  - { id: contia-shop-instruments, label: "Shop · Magical instrument shop", blueprint: shop-curio-tower, style: *learned, palette: *copper }
+  - { id: contia-shop-corner, label: "Shop · Lens grinder", blueprint: shop-corner, palette: *green }
   - { id: contia-shop-general, label: "Shop · Scriptorium supply", blueprint: shop-general }
   - { id: contia-shop-warehouse, label: "Shop · Reagent store", blueprint: shop-warehouse }
   - { id: contia-shop-baker, label: "Shop · Refectory bakery", blueprint: shop-baker }
-  - { id: contia-tower-watch, label: "Tower · Inquisitor watch", blueprint: tower-watch }
-  - { id: contia-tower-signal, label: "Tower · Measured sighting tower", blueprint: tower-signal }
-  - { id: contia-tower-keep, label: "Tower · Archive keep", blueprint: tower-keep }
-  - { id: contia-wall-town, label: "Wall · Theocratic ward wall", blueprint: wall-town }
+  - { id: contia-tower-watch, label: "Tower · Inquisitor watch", blueprint: tower-watch, palette: *copper }
+  - { id: contia-tower-signal, label: "Tower · Measured sighting tower", blueprint: tower-signal, palette: *copper }
+  - { id: contia-tower-keep, label: "Tower · Archive keep", blueprint: tower-keep, palette: *copper }
+  - { id: contia-wall-town, label: "Wall · Theocratic ward wall", blueprint: wall-town, palette: *copper }
   - { id: contia-wall-garden, label: "Wall · Cloister walls", blueprint: wall-garden }
   - { id: contia-wall-retaining, label: "Wall · Plaza terrace", blueprint: wall-retaining }
   - { id: contia-stair-grand, label: "Stairs · Academy stair", blueprint: stair-grand }
   - { id: contia-stair-switchback, label: "Stairs · Observatory switchback", blueprint: stair-switchback }
   - { id: contia-stair-bridge, label: "Stairs · Measured bridge", blueprint: stair-bridge }
-  - { id: contia-house-row, label: "House · Scribes' row", blueprint: house-row }
+  - { id: contia-house-row, label: "House · Scribes' row", blueprint: house-row, palette: *green }
   - { id: contia-plaza-fountain, label: "Plaza · Geometric fountain court", blueprint: plaza-fountain }
   - { id: contia-plaza-market, label: "Plaza · Survey-plinth market", blueprint: plaza-market }
+  - { id: contia-post-toll, label: "Post · Inquisitor checkpoint", blueprint: post-toll }
+  - { id: contia-ruin-house, label: "Ruin · Sealed scholar's house", blueprint: ruin-house }
+  - { id: contia-ruin-tower, label: "Ruin · Failed observatory tower", blueprint: ruin-tower }
+  - { id: contia-ruin-hall, label: "Ruin · Condemned lecture hall", blueprint: ruin-hall }
+  - { id: contia-ruin-wall, label: "Ruin · Broken ward wall", blueprint: ruin-wall }
 styles:
   cut: &cut { kind: curved-volume, surface: masonry, stonework: ashlar, thickness: 0.45, shutters: false, windowBoxes: false, chimney: false, ivyDensity: 0.05, age: 0.12, base: { style: plinth, height: 0.68, out: 0.12 } }
 presets:
   - id: contia-academy-court
     label: "Landmark · Academy court with matched arcades"
+    palette: *copper
     primitives:
       - <<: *cut
         id: north-wing
@@ -122,6 +134,7 @@ presets:
 
   - id: contia-observatory
     label: "Landmark · Measured observatory with instrument deck"
+    palette: *copper
     primitives:
       - <<: *cut
         id: base-block
@@ -150,6 +163,7 @@ presets:
 
   - id: contia-archive-vault
     label: "Landmark · Archive vault with scribe vestibule"
+    palette: *copper
     primitives:
       - <<: *cut
         id: vault
@@ -175,6 +189,7 @@ presets:
 
   - id: contia-inquisitor-gate
     label: "Landmark · Inquisitor check gate with guard booth"
+    palette: *copper
     primitives:
       - <<: *cut
         id: gate

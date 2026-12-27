@@ -193,6 +193,11 @@ help:
       - [Work on it, 'Shape, Paint or Walk']
       - [Try a material on, 'Paint, then rest on it. A tap keeps it']
       - [Back to the design, 'The round arrow among the tools']
+  - title: Region and land
+    rows:
+      - [Who builds, 'Library: every region has a shelf']
+      - [Where it stands, 'Scene, then Land and climate']
+      - [Take it home again, 'At home, the first of the biomes']
   - title: Settings
     rows:
       - [Change a value, 'Drag across its bar']

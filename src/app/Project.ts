@@ -1,7 +1,7 @@
 import { LAB, type Climate, type GroundId, type PeopleId, type TimeId } from '../config/labConfig';
 import {
-  HOUSE_RESHAPE_LIMITS, NO_EDITS, editHouse, isEdited, normalizeHouseEdits, normalizeHouseRecipe, reshapeHouse, withLastingEdits,
-  type HouseEdits, type HouseLevel, type HouseRecipe, type HouseRecipeInput, type HouseReshape
+  HOUSE_BIOMES, HOUSE_RESHAPE_LIMITS, NO_EDITS, editHouse, isEdited, normalizeHouseEdits, normalizeHouseRecipe, normalizeHouseSite, reshapeHouse, siteKey, siteWeather, withLastingEdits,
+  type HouseEdits, type HouseLevel, type HouseRecipe, type HouseRecipeInput, type HouseReshape, type HouseSite
 } from '../library/index';
 import { HOUSE_PRESETS, createHouseRecipe } from '../library/presets';
 import { HOUSE_LOOKS, type HouseLookId } from '../library/three/looks';
@@ -59,6 +59,8 @@ export interface Project {
   readonly edits: HouseEdits;
   readonly reshape: HouseReshape;
   readonly level: HouseLevel;
+  /** The place it stands in. Null is as designed: the land its people come from. */
+  readonly site: Required<HouseSite> | null;
   readonly scene: SceneLook;
   readonly village: VillageLook;
   readonly walls: WallsLook;
@@ -79,7 +81,7 @@ const VILLAGE: VillageLook = { people: 'village', houses: 16, spacing: 1, props:
 
 export function startProject(preset: string = LAB.app.startPreset): Project {
   return {
-    mode: 'house', preset, custom: null, edits: NO_EDITS, reshape: AS_DESIGNED, level: 'near', scene: SCENE, village: VILLAGE, walls: exampleWalls(),
+    mode: 'house', preset, custom: null, edits: NO_EDITS, reshape: AS_DESIGNED, level: 'near', site: null, scene: SCENE, village: VILLAGE, walls: exampleWalls(),
     changes: preset === LAB.app.startPreset ? { seed: LAB.app.startSeed } : {}
   };
 }
@@ -87,31 +89,68 @@ export function startProject(preset: string = LAB.app.startPreset): Project {
 /** The snow of the land a design comes from: its name begins with its people's. */
 const snowOf = (preset: string): Climate => ({ snow: LAB.peoples[preset.split('-')[0] as PeopleId]?.climate?.snow ?? SCENE.snow });
 
+/** What the weather and the ground of a place decide about the scene. */
+type Air = Partial<Pick<SceneLook, 'snow' | 'flakes' | 'time' | 'moss' | 'grime' | 'wear' | 'wet' | 'ground' | 'blades'>>;
+
+const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
+
+/** The air of a people's land, or that of the place they were put in instead. */
+function airOf({ snow, flakes, time }: Climate, site: HouseSite | null, own: GroundId = SCENE.ground): Air {
+  const home = { ...(snow === undefined ? {} : { snow }), ...(flakes === undefined ? {} : { flakes }), ...(time === undefined ? {} : { time }), ground: own };
+  if (!site) return home;
+  const weather = siteWeather(site);
+  const { ground, blades } = biomeOf(site);
+  const share = (value: number): number => clamp(value, 0, 1);
+  const more = (value: number): number => clamp(Math.round((1 + value) * 100) / 100, 0, 2);
+  // Whoever paves their streets does so anywhere.
+  return {
+    ...home, snow: share(weather.snow), flakes: share(weather.flakes), wet: share(weather.wet), moss: more(weather.moss), grime: more(weather.grime), wear: more(weather.wear),
+    ground: own === 'cobble' ? own : ground as GroundId, blades
+  };
+}
+
+export const biomeOf = ({ biome }: HouseSite): (typeof HOUSE_BIOMES)[number] => HOUSE_BIOMES.find(({ id }) => id === biome) as (typeof HOUSE_BIOMES)[number];
+
 /** Weather comes and goes with the land, unless somebody has set it themselves. */
-function travel(scene: SceneLook, from: Climate = {}, to: Climate = {}): SceneLook {
-  const { snow, flakes, time } = SCENE;
-  const [old, next] = [{ snow, flakes, time, ...from }, { snow, flakes, time, ...to }];
+function travel(scene: SceneLook, from: Air, to: Air): SceneLook {
+  const [old, next] = [{ ...SCENE, ...from }, { ...SCENE, ...to }];
+  const names = ['snow', 'flakes', 'wet', 'moss', 'grime', 'wear', 'ground', 'blades'] as const;
   return {
     ...scene,
-    ...(scene.snow === old.snow ? { snow: next.snow } : {}),
-    ...(scene.flakes === old.flakes ? { flakes: next.flakes } : {}),
+    ...Object.fromEntries(names.filter((name) => scene[name] === old[name]).map((name) => [name, next[name]])),
     ...(scene.time === old.time && old.time !== next.time ? lookOf(next.time) : {})
   };
+}
+
+/** Where the houses on the stage come from. */
+function homeOf({ mode, preset, village }: Project): readonly [Climate, GroundId?] {
+  if (mode !== 'village') return [snowOf(preset)];
+  const { climate = {}, ground } = LAB.peoples[village.people];
+  return [climate, ground];
+}
+
+/** The same houses in another place, built and weathered as that place asks. Null takes them home. */
+export function withSite(project: Project, site: HouseSite | null): Project {
+  const next = normalizeHouseSite(site);
+  const [climate, ground] = homeOf(project);
+  return { ...project, site: next, scene: travel(project.scene, airOf(climate, project.site, ground), airOf(climate, next, ground)) };
 }
 
 /** Another people's village, on their ground and in their weather. */
 export function withPeople(project: Project, people: PeopleId): Project {
   const { ground, climate, hills } = LAB.peoples[people];
-  const { village } = project;
+  const { village, site } = project;
+  const old = LAB.peoples[village.people];
+  const air = airOf(climate ?? {}, site, ground);
   return {
     ...project, village: { ...village, people, hills: village.hills === LAB.peoples[village.people].hills ? hills : village.hills },
-    scene: { ...travel(project.scene, LAB.peoples[project.village.people].climate, climate), ground }
+    scene: { ...travel(project.scene, airOf(old.climate ?? {}, site, old.ground), air), ground: air.ground ?? ground }
   };
 }
 
 /** Another design on the same stage. */
 export function withPreset(project: Project, preset: string): Project {
-  const scene = travel(project.scene, snowOf(project.preset), snowOf(preset));
+  const scene = travel(project.scene, airOf(snowOf(project.preset), project.site), airOf(snowOf(preset), project.site));
   return { ...project, scene, mode: project.mode === 'walls' && project.walls.house ? 'walls' : 'house', preset, custom: null, changes: {}, edits: NO_EDITS, reshape: AS_DESIGNED, level: 'near' };
 }
 
@@ -127,18 +166,21 @@ export const isAltered = (project: Project): boolean => madeOf(project) !== made
 
 /** Where the controls go back to on a double tap. */
 export function startingPoint(project: Project): Project {
-  return { ...project, changes: {}, edits: NO_EDITS, reshape: AS_DESIGNED, level: 'near', scene: { ...SCENE, ...lookOf(project.scene.time) }, village: { ...VILLAGE, people: project.village.people, hills: LAB.peoples[project.village.people].hills }, walls: { ...project.walls, list: [], next: LAB.walls.look } };
+  const site = normalizeHouseSite(project.site && { biome: project.site.biome });
+  return { ...project, site, changes: {}, edits: NO_EDITS, reshape: AS_DESIGNED, level: 'near', scene: { ...travel(SCENE, {}, site ? airOf({}, site) : {}), ...lookOf(project.scene.time) }, village: { ...VILLAGE, people: project.village.people, hills: LAB.peoples[project.village.people].hills }, walls: { ...project.walls, list: [], next: LAB.walls.look } };
 }
 
+/** Designs in their places, as many as somebody goes back and forth between. */
+const MOST_BASES = 80;
 const bases = new Map<string, HouseRecipe>();
 
-export function baseRecipe({ preset, custom }: Project): HouseRecipe {
+export function baseRecipe({ preset, custom, site }: Project): HouseRecipe {
   if (custom) return normalizeHouseRecipe(custom);
-  let base = bases.get(preset);
-  if (!base) {
-    base = createHouseRecipe(preset);
-    bases.set(preset, base);
-  }
+  const key = `${preset}@${siteKey(site)}`;
+  const base = bases.get(key) ?? createHouseRecipe(preset, {}, site);
+  bases.delete(key);
+  bases.set(key, base);
+  if (bases.size > MOST_BASES) bases.delete(bases.keys().next().value as string);
   return base;
 }
 
@@ -191,8 +233,6 @@ function fitted<T extends object>(shape: T, data: unknown): T {
   })) as T;
 }
 
-const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
-
 /** A project from a file, a link or storage, which may hold anything. Throws when its recipe cannot be built. */
 export function normalizeProject(data: unknown): Project {
   if (!isRecord(data)) throw new Error('This is not a house project.');
@@ -214,6 +254,7 @@ export function normalizeProject(data: unknown): Project {
       const [low, high] = HOUSE_RESHAPE_LIMITS[name as keyof HouseReshape];
       return [name, clamp(value, low, high)];
     })) as unknown as HouseReshape,
+    site: normalizeHouseSite(data.site),
     level: data.level === 'middle' || data.level === 'far' ? data.level : 'near',
     scene: {
       ...scene,

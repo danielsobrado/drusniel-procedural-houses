@@ -63,6 +63,11 @@ kit:
   - { id: lumeshire-house-row, label: "House · Burghers' row", blueprint: house-row }
   - { id: lumeshire-plaza-fountain, label: "Plaza · Fountain square of the Divine Light", blueprint: plaza-fountain }
   - { id: lumeshire-plaza-market, label: "Plaza · Market cross square", blueprint: plaza-market }
+  - { id: lumeshire-post-toll, label: "Post · Imperial toll post", blueprint: post-toll }
+  - { id: lumeshire-ruin-house, label: "Ruin · Imperial road house", blueprint: ruin-house }
+  - { id: lumeshire-ruin-tower, label: "Ruin · Fallen signal tower", blueprint: ruin-tower }
+  - { id: lumeshire-ruin-hall, label: "Ruin · Burned chapter hall", blueprint: ruin-hall }
+  - { id: lumeshire-ruin-wall, label: "Ruin · Old border wall", blueprint: ruin-wall }
 presets:
   - id: lumeshire-paladin-chapterhouse
     label: "Landmark · Paladin chapterhouse with oath tower and drill yard"

@@ -9,7 +9,7 @@ uses the same modules, so there is one implementation.
 ```text
 @drusniel/procedural-house
         +-- .            recipes and typed-array meshes; no DOM, no renderer
-        +-- ./presets    424 designs and the built-in materials
+        +-- ./presets    485 designs and the built-in materials
         +-- ./collision  one solid mesh, or wall lines for a walker
         +-- ./three      objects, materials, weather, levels of detail, GLB
         +-- ./worker     geometry off the page's thread
@@ -147,6 +147,25 @@ const house = editHouse(recipe, edits);
 - An extension with `posts: true` stands on posts, and a lean-to on posts is an open porch.
 - Sizes and distances are in [`config/extensions.yaml`](../config/extensions.yaml).
 
+## Where a house stands
+
+A design says what its people build. A *site* says what the land makes of it:
+
+```ts
+import { siteKey, siteWeather, type HouseSite } from '@drusniel/procedural-house';
+
+const site: HouseSite = { biome: 'taiga', height: 900, humidity: 0.6, sea: 12 };
+const recipe = createHouseRecipe('contia-house-townhouse', { seed: 4 }, site);
+```
+
+- `biome` is one of Azgaar's 13 standard biomes. `HOUSE_BIOMES` lists them in its order, so the place in the list is the id in its maps. `height` is in metres,
+  `humidity` 0 to 1 and `sea` in kilometres; what you leave out is as usual for the biome.
+- The numbers come to seven traits (cold, hot, damp, dry, high, coast, bare) of three steps each. All places with the same steps get the same recipe, so a thousand
+  places cost some dozens of shapes. Use `siteKey(site)` in your own caches, never the numbers.
+- `siteWeather(site)` gives snow, moss, dirt and wear to add to the [weather](#weather). It is light and colour only, and builds nothing anew.
+- The rules are rows in `config/sites.yaml`: what each trait does, what a region does its own way, and what only several traits bring about together.
+- Without a site a design is as it was drawn.
+
 ## Materials
 
 ```ts
@@ -238,6 +257,9 @@ const builder = createHouseBuilder({ createWorker, workers: 3, memory: 200, stor
 
 `memory` keeps that many megabytes of finished houses at hand. `store` keeps them in the browser between visits, up to 160 MB unless
 you give `megabytes`, and drops what was used longest ago. Both are off by default. A new version of the generators never shows old meshes.
+
+Scanned surfaces are uploaded once for all houses that lay them in the same way. When the last of these houses is disposed of they stay for a while, up to 48 MB, for the
+next one; so dispose of houses you no longer show.
 
 ## Walls
 

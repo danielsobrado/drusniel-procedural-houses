@@ -1,0 +1,662 @@
+{
+  "biomes": {
+    "marine": {
+      "label": "Shore",
+      "warmth": 13,
+      "humidity": 0.7,
+      "timber": 0.3,
+      "sea": 0.1,
+      "ground": "sand",
+      "blades": 0,
+      "trees": [
+        "juniper"
+      ],
+      "plants": [
+        "coastal_sea_holly",
+        "coastal_driftwood_snag"
+      ]
+    },
+    "hotDesert": {
+      "label": "Hot desert",
+      "warmth": 29,
+      "humidity": 0.05,
+      "timber": 0,
+      "ground": "sand",
+      "blades": 0,
+      "trees": [
+        "juniper"
+      ],
+      "plants": [
+        "steppe_big_sagebrush"
+      ]
+    },
+    "coldDesert": {
+      "label": "Cold desert",
+      "warmth": 4,
+      "humidity": 0.1,
+      "timber": 0.05,
+      "ground": "dirt",
+      "blades": 0,
+      "trees": [
+        "juniper",
+        "dead"
+      ],
+      "plants": [
+        "steppe_big_sagebrush"
+      ]
+    },
+    "savanna": {
+      "label": "Savanna",
+      "warmth": 24,
+      "humidity": 0.35,
+      "timber": 0.3,
+      "ground": "grass",
+      "blades": 0.6,
+      "trees": [
+        "juniper",
+        "dead"
+      ],
+      "plants": [
+        "steppe_big_sagebrush",
+        "bush"
+      ]
+    },
+    "grassland": {
+      "label": "Grassland",
+      "warmth": 11,
+      "humidity": 0.45,
+      "timber": 0.4,
+      "ground": "grass",
+      "blades": 0.8,
+      "trees": [
+        "oak",
+        "birch"
+      ],
+      "plants": [
+        "grassland_yarrow_clump",
+        "bush"
+      ]
+    },
+    "tropicalSeasonal": {
+      "label": "Tropical seasonal forest",
+      "warmth": 24,
+      "humidity": 0.65,
+      "timber": 0.9,
+      "ground": "grass",
+      "blades": 0.7,
+      "trees": [
+        "alder",
+        "poplar"
+      ],
+      "plants": [
+        "bush",
+        "fern_lady"
+      ]
+    },
+    "temperateDeciduous": {
+      "label": "Deciduous forest",
+      "warmth": 11,
+      "humidity": 0.55,
+      "timber": 1,
+      "ground": "grass",
+      "blades": 0.7,
+      "trees": [
+        "oak",
+        "beech",
+        "maple"
+      ],
+      "plants": [
+        "bush",
+        "deciduous_foxglove_spire",
+        "deciduous_bluebells"
+      ]
+    },
+    "tropicalRainforest": {
+      "label": "Tropical rainforest",
+      "warmth": 26,
+      "humidity": 0.95,
+      "timber": 1,
+      "ground": "grass",
+      "blades": 0.6,
+      "trees": [
+        "alder",
+        "beech"
+      ],
+      "plants": [
+        "fern_lady",
+        "bush"
+      ]
+    },
+    "temperateRainforest": {
+      "label": "Temperate rainforest",
+      "warmth": 9,
+      "humidity": 0.88,
+      "timber": 1,
+      "ground": "grass",
+      "blades": 0.7,
+      "trees": [
+        "spruce",
+        "alder"
+      ],
+      "plants": [
+        "fern_lady",
+        "floor_moss_cushions"
+      ]
+    },
+    "taiga": {
+      "label": "Taiga",
+      "warmth": 0,
+      "humidity": 0.5,
+      "timber": 1,
+      "ground": "grass",
+      "blades": 0.4,
+      "trees": [
+        "spruce",
+        "pine",
+        "larch"
+      ],
+      "plants": [
+        "dwarf_birch",
+        "taiga_pine_windfall_snag"
+      ]
+    },
+    "tundra": {
+      "label": "Tundra",
+      "warmth": -7,
+      "humidity": 0.4,
+      "timber": 0.05,
+      "ground": "dirt",
+      "blades": 0.2,
+      "trees": [
+        "juniper"
+      ],
+      "plants": [
+        "dwarf_birch",
+        "tundra_crowberry_cushion"
+      ]
+    },
+    "glacier": {
+      "label": "Glacier",
+      "warmth": -16,
+      "humidity": 0.35,
+      "timber": 0,
+      "ground": "dirt",
+      "blades": 0,
+      "trees": [],
+      "plants": []
+    },
+    "wetland": {
+      "label": "Wetland",
+      "warmth": 11,
+      "humidity": 1,
+      "timber": 0.4,
+      "ground": "grass",
+      "blades": 0.9,
+      "trees": [
+        "alder",
+        "dead"
+      ],
+      "plants": [
+        "wetland_cattails",
+        "bramble_bush"
+      ]
+    }
+  },
+  "start": {
+    "height": 150,
+    "sea": 60
+  },
+  "lapse": 6.5,
+  "traits": {
+    "cold": {
+      "of": "warmth",
+      "below": [
+        3,
+        -9
+      ]
+    },
+    "hot": {
+      "of": "warmth",
+      "above": [
+        20,
+        25.5
+      ]
+    },
+    "damp": {
+      "of": "humidity",
+      "above": [
+        0.62,
+        0.84
+      ]
+    },
+    "dry": {
+      "of": "humidity",
+      "below": [
+        0.28,
+        0.12
+      ]
+    },
+    "high": {
+      "of": "height",
+      "above": [
+        900,
+        2000
+      ]
+    },
+    "coast": {
+      "of": "sea",
+      "below": [
+        6,
+        0.6
+      ]
+    },
+    "bare": {
+      "of": "timber",
+      "below": [
+        0.16,
+        0.02
+      ]
+    }
+  },
+  "effects": {
+    "cold": [
+      {
+        "pitch": 1.1,
+        "thickness": 1.08,
+        "base": 0.12,
+        "ivy": -0.4,
+        "set": {
+          "shutters": true,
+          "windowBoxes": false
+        }
+      },
+      {
+        "pitch": 1.24,
+        "thickness": 1.2,
+        "base": 0.25,
+        "ivy": -1,
+        "set": {
+          "shutters": true,
+          "windowBoxes": false
+        }
+      }
+    ],
+    "hot": [
+      {
+        "pitch": 0.88,
+        "overhang": 1.2,
+        "set": {
+          "shutters": true
+        }
+      },
+      {
+        "pitch": 0.72,
+        "overhang": 1.35,
+        "thickness": 1.15,
+        "set": {
+          "shutters": true
+        },
+        "tint": {
+          "plaster": [
+            "#f6ead2",
+            0.4
+          ]
+        }
+      }
+    ],
+    "damp": [
+      {
+        "pitch": 1.08,
+        "overhang": 1.15,
+        "base": 0.15,
+        "ivy": 0.12,
+        "age": 0.08
+      },
+      {
+        "pitch": 1.16,
+        "overhang": 1.3,
+        "base": 0.35,
+        "stilts": 1.2,
+        "ivy": 0.3,
+        "age": 0.15,
+        "tint": {
+          "planks": [
+            "#4f4a3a",
+            0.25
+          ],
+          "roof": [
+            "#55603f",
+            0.2
+          ]
+        }
+      }
+    ],
+    "dry": [
+      {
+        "pitch": 0.88,
+        "ivy": -0.5,
+        "stilts": -9
+      },
+      {
+        "pitch": 0.74,
+        "ivy": -1,
+        "stilts": -9,
+        "tint": {
+          "plaster": [
+            "#d9b988",
+            0.35
+          ],
+          "masonry": [
+            "#c9ab7c",
+            0.22
+          ],
+          "planks": [
+            "#a88d68",
+            0.3
+          ]
+        }
+      }
+    ],
+    "high": [
+      {
+        "overhang": 0.8,
+        "base": 0.2,
+        "thickness": 1.08,
+        "ivy": -0.2,
+        "set": {
+          "shutters": true
+        }
+      },
+      {
+        "pitch": 0.92,
+        "overhang": 0.6,
+        "base": 0.4,
+        "thickness": 1.18,
+        "ivy": -0.6,
+        "set": {
+          "shutters": true,
+          "windowBoxes": false
+        }
+      }
+    ],
+    "coast": [
+      {
+        "overhang": 0.85,
+        "age": 0.06,
+        "tint": {
+          "planks": [
+            "#a9a79e",
+            0.25
+          ],
+          "timber": [
+            "#8f8b80",
+            0.2
+          ]
+        }
+      },
+      {
+        "pitch": 0.88,
+        "overhang": 0.6,
+        "base": 0.2,
+        "age": 0.14,
+        "ivy": -0.3,
+        "set": {
+          "shutters": true,
+          "windowBoxes": false
+        },
+        "tint": {
+          "planks": [
+            "#b4b3ab",
+            0.5
+          ],
+          "timber": [
+            "#9a968b",
+            0.4
+          ],
+          "metal": [
+            "#8a4f30",
+            0.6
+          ]
+        }
+      }
+    ],
+    "bare": [
+      {
+        "set": {
+          "shed": "masonry",
+          "yard": {
+            "surface": "masonry"
+          }
+        }
+      },
+      {
+        "set": {
+          "shed": "masonry",
+          "yard": {
+            "surface": "masonry"
+          },
+          "wall": {
+            "surface": "masonry"
+          }
+        }
+      }
+    ]
+  },
+  "regions": {
+    "frostgard": {
+      "bare": [
+        null,
+        {
+          "set": {
+            "surface": "masonry"
+          }
+        }
+      ],
+      "dry": [
+        {
+          "stilts": 0
+        },
+        {
+          "stilts": 0,
+          "tint": {
+            "roof": [
+              "#8d7a50",
+              0.8
+            ]
+          }
+        }
+      ]
+    },
+    "elenoria": {
+      "damp": [
+        {
+          "ivy": 0.1
+        },
+        {
+          "ivy": 0.1
+        }
+      ]
+    },
+    "zuraldi": {
+      "damp": [
+        {
+          "tint": {
+            "timber": [
+              "#2f5a3e",
+              0.7
+            ],
+            "planks": [
+              "#3b6648",
+              0.7
+            ]
+          }
+        },
+        {
+          "overhang": 1.1,
+          "tint": {
+            "timber": [
+              "#2f5a3e",
+              0.8
+            ],
+            "planks": [
+              "#3b6648",
+              0.8
+            ]
+          }
+        }
+      ]
+    },
+    "contia": {
+      "high": [
+        {
+          "tint": {
+            "roof": [
+              "#4b525b",
+              0.75
+            ]
+          }
+        },
+        {
+          "tint": {
+            "roof": [
+              "#4b525b",
+              0.95
+            ]
+          }
+        }
+      ],
+      "coast": [
+        null,
+        {
+          "set": {
+            "surface": "masonry",
+            "facade": "plain"
+          },
+          "tint": {
+            "masonry": [
+              "#9c4f38",
+              0.8
+            ]
+          }
+        }
+      ]
+    },
+    "lumeshire": {
+      "high": [
+        null,
+        {
+          "set": {
+            "surface": "masonry"
+          }
+        }
+      ]
+    }
+  },
+  "together": [
+    {
+      "region": "frostgard",
+      "when": {
+        "bare": 2,
+        "cold": 1
+      },
+      "set": {
+        "stonework": "ashlar"
+      },
+      "tint": {
+        "masonry": [
+          "#b4d9e8",
+          0.92
+        ],
+        "trim": [
+          "#8fc3d8",
+          0.9
+        ]
+      },
+      "gloss": {
+        "masonry": 0.22,
+        "trim": 0.2
+      }
+    },
+    {
+      "when": {
+        "hot": 2,
+        "dry": 2
+      },
+      "thickness": 1.1,
+      "overhang": 0.7,
+      "set": {
+        "windowBoxes": false
+      }
+    }
+  ],
+  "weather": {
+    "snow": {
+      "cold": [
+        0.45,
+        0.9
+      ],
+      "high": [
+        0,
+        0.25
+      ],
+      "dry": [
+        -0.2,
+        -0.45
+      ],
+      "bare": [
+        0,
+        0
+      ]
+    },
+    "flakes": {
+      "cold": [
+        0,
+        0.35
+      ]
+    },
+    "moss": {
+      "damp": [
+        0.4,
+        0.8
+      ],
+      "dry": [
+        -0.6,
+        -1
+      ],
+      "cold": [
+        0,
+        -0.7
+      ]
+    },
+    "grime": {
+      "damp": [
+        0.2,
+        0.4
+      ],
+      "coast": [
+        0,
+        0.3
+      ]
+    },
+    "wear": {
+      "cold": [
+        0.1,
+        0.3
+      ],
+      "coast": [
+        0.1,
+        0.4
+      ],
+      "hot": [
+        0,
+        0.2
+      ]
+    },
+    "wet": {
+      "damp": [
+        0,
+        0.25
+      ]
+    }
+  }
+}

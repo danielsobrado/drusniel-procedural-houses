@@ -3,7 +3,7 @@ import { frontDoor } from './ShapeSidePlacement.js';
 
 /** Building kinds that sit in a lived-in plot; towers, walls and stairs stand alone. */
 const PLOT_KINDS = new Set(['house', 'farm', 'inn', 'shop']);
-export const CITY_SURROUNDING_KINDS = Object.freeze(['path', 'yard', 'well', 'woodshed']);
+export const CITY_SURROUNDING_KINDS = Object.freeze(['path', 'yard', 'well', 'woodshed', 'crag']);
 
 /** World-space bounds of a shape (with a little clearance), from its own local frame. */
 function bounds(p) {
@@ -44,6 +44,21 @@ export function addSurroundings(st, kind, primitives) {
   const yardWall = (id, label, at, rot, length) => wall(st, id, label, { at, rotation: rot, length: r2(length), bend: 0,
     height: st.yard.height, surface: st.yard.surface, ...(st.yard.boarding ? { boarding: st.yard.boarding } : {}), thickness: st.yard.surface === 'planks' ? 0.22 : 0.42 });
 
+  // The rock the house was cut out of. It takes the back wall in and stands over the roof.
+  // A stall or a shed is not worth a hill.
+  if (wanted.includes('crag') && w >= 4.5 && main.height >= 2.3) {
+    const top = main.height + (main.roof?.rise ?? 0.6) * 0.5;
+    // No two faces alike: three blunt blocks lean into each other, each cut to another number of sides.
+    const block = (id, x, back, wide, deep, high, sides, turn) => volume({ ...st, scale: 1 }, id, 'Living rock', {
+      at: beside(main, [r2(x), r2(-(d / 2 + back))]), rotation: rotation + turn, w: r2(Math.max(2.2, wide)), d: r2(Math.max(2.2, deep)), h: r2(Math.max(1.4, high)),
+      surface: 'plaster', facade: 'plain', taper: 0.68, roof: { family: 'hip', rise: r2(high * 0.16), overhang: 0.05, sweep: 0, sag: 0 }, footprint: 'polygon', sides,
+      base: null, crown: null, chimney: false, windowBoxes: false, shutters: false, interior: 'none', decorate: false, ivy: 0, thickness: 0.4 });
+    // All of it lies behind the back wall, which it takes in: the sides stay free to build on.
+    const behind = (deep, wide, turn) => deep / 2 * Math.cos(turn * Math.PI / 180) + wide / 2 * Math.sin(Math.abs(turn) * Math.PI / 180) * 0.6 - 0.5;
+    const rock = (id, x, wide, deep, high, sides, turn) => block(id, x, behind(deep, wide, turn), wide, deep, high, sides, turn);
+    out.push(rock('crag', w * 0.1, w * 0.95, d * 0.95, top, 7, 11), rock('crag-low', -w * 0.3, w * 0.55, d * 0.8, top * 0.62, 5, -17),
+      rock('crag-side', w * 0.4, w * 0.4, d * 0.7, top * 0.44, 6, 24));
+  }
   let front = [];
   if (wanted.includes('yard')) {
     const half = w / 2 + 0.8, gate = GATE / 2;

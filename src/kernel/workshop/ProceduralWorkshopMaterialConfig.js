@@ -162,7 +162,7 @@ function normalizePreset(presetId, input) {
     if (WORKSHOP_PBR_ASSET_LAYOUTS[`${folder}/${set}`] !== maps) {
       throw new Error(`Unknown PBR texture asset: ${folder}/${set}.`);
     }
-    pbrAsset = Object.freeze({ folder, set, maps });
+    pbrAsset = Object.freeze({ folder, set, maps, ...(asset.relief === true ? { relief: true } : {}) });
   }
   return Object.freeze({
     ...(proceduralSurface ? { proceduralSurface } : {}),

@@ -3,6 +3,7 @@ import { SHAPE_CITY_CATALOGS } from './config/ShapeCityPresets.generated.js';
 import { buildCityKitPreset } from './cities/ShapeCityKit.js';
 import { cityMaterialDocument } from './cities/ShapeCityPalette.js';
 import { CITY_STYLE_DEFAULTS, cityStyle } from './cities/ShapeCityParts.js';
+import { siteChange, sitePalette, siteShapes, siteStyle } from './cities/ShapeCitySite.js';
 
 const opening = (id, at, role = 'window', bottom = 1) => ({
   id,
@@ -288,15 +289,21 @@ export const SHAPE_PRESETS = Object.freeze(
         features: [{ id: 'curved-balcony', kind: 'balcony', at: 0.18, width: 4.2, depth: 1.05, bottom: 3.1, height: 1.1 }],
       })],
     },
-  ].map((preset) => ({ group: 'Cottages and gardens', ...preset })),
+  ].map((preset) => ({ group: 'Cottages and gardens', ...preset, create: (site) => (site ? siteShapes(preset.create(), siteChange(site, null)) : preset.create()) })),
   // Realm cities: blueprint kit entries drawn in the realm's style, then its landmarks.
   ...SHAPE_CITY_CATALOGS.flatMap((c) => {
-    const materials = (style, palette) => (primitives) =>
-      cityMaterialDocument(c.realm, { ...c.palette, ...palette, recipe: { ...c.palette.recipe, ...palette?.recipe } }, primitives, cityStyle(CITY_STYLE_DEFAULTS, c.style, style).surface);
+    const changeOf = (site) => (site ? siteChange(site, c.realm) : null);
+    const materials = (style, palette) => (primitives, site) => {
+      const change = changeOf(site);
+      const st = cityStyle(CITY_STYLE_DEFAULTS, c.style, style);
+      const slots = { ...c.palette, ...palette, recipe: { ...c.palette.recipe, ...palette?.recipe } };
+      return cityMaterialDocument(c.realm, change ? sitePalette(slots, change) : slots, primitives, (change ? siteStyle(st, change) : st).surface);
+    };
+    const placed = (preset) => ({ ...preset, create: (site) => (site ? siteShapes(preset.create(), changeOf(site)) : preset.create()) });
     return [
       ...c.kit.map((entry) => ({ id: entry.id, label: entry.label, group: c.group,
-        create: () => buildCityKitPreset(c.style, entry), materials: materials(entry.style, entry.palette) })),
-      ...c.presets.map((preset) => ({ ...dataPreset(preset, c.group), materials: materials(undefined, preset.palette) })),
+        create: (site) => buildCityKitPreset(c.style, entry, changeOf(site)), materials: materials(entry.style, entry.palette) })),
+      ...c.presets.map((preset) => ({ ...placed(dataPreset(preset, c.group)), materials: materials(undefined, preset.palette) })),
     ];
   }),
   ].map((preset) => Object.freeze(preset)),

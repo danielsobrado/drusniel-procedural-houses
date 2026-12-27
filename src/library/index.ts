@@ -34,4 +34,8 @@ export {
   JOINS, type PartGrip, type PartMeasure, type PartMove, type PartRing, type PartStop, type Pulled, type Tried
 } from './extend/index';
 export { withHouseMaterial } from './houseMaterial';
+export {
+  HOUSE_BIOMES, HOUSE_SITE_LIMITS, normalizeHouseSite, siteKey, siteTraits, siteWeather,
+  type BiomeId, type HouseBiome, type HouseSite, type SiteTrait, type SiteWeather
+} from './site';
 export { HOUSE_RESHAPE_LIMITS, reshapeHouse, type HouseReshape } from './reshapeHouse';

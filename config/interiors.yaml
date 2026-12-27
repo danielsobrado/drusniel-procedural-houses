@@ -1,6 +1,8 @@
 # What a building is for, where it stands, and what that does to its rooms. Compiled to src/library/interior/interiors.generated.json.
 # `*` stands for any text, and the first line that fits is taken.
 uses:
+  - { design: '*-post-*', use: guard }
+  - { design: '*-ice-store', use: store }
   - { design: '*mountain-gate', use: guard }
   - { design: '*cathedral', use: nave }
   - { design: '*church', use: nave }

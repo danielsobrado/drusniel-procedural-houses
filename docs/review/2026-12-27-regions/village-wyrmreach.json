@@ -1,0 +1,72 @@
+{
+  "shot": {
+    "mode": "village",
+    "village": {
+      "people": "wyrmreach"
+    },
+    "time": "sunset",
+    "camera": {
+      "street": 1.65
+    }
+  },
+  "triangles": 1152711,
+  "drawCalls": 124,
+  "generator": "2ad0e476b3fd03bb",
+  "recipe": "3b4ce5bda199",
+  "seed": 7,
+  "time": "sunset",
+  "scene": {
+    "look": "designed",
+    "time": "sunset",
+    "sun": 9,
+    "turn": -62,
+    "power": 1,
+    "exposure": 1,
+    "fog": 0.3,
+    "dusk": 0.65,
+    "rays": 0.5,
+    "snow": 0,
+    "flakes": 0,
+    "wet": 0,
+    "moss": 1,
+    "grime": 1,
+    "wear": 1,
+    "ground": "dirt",
+    "blades": 0.7,
+    "figure": false,
+    "wireframe": false
+  },
+  "camera": {
+    "position": [
+      -33.071,
+      3.104,
+      20.704
+    ],
+    "target": [
+      -22.872,
+      2.991,
+      14.319
+    ],
+    "fieldOfView": 40
+  },
+  "backend": "WebGPU",
+  "pixels": [
+    1280,
+    800
+  ],
+  "scale": 1,
+  "pixelRatio": 1,
+  "browser": "Chrome/159.0.0.0 Safari/537.36",
+  "buildSteps": {
+    "shape": 235,
+    "weld": 32,
+    "occlusion": 54,
+    "eaves": 45
+  },
+  "commit": "3433022+changes",
+  "cache": "new page",
+  "window": [
+    1280,
+    800
+  ]
+}

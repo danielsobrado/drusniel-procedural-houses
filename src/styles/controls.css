@@ -412,3 +412,8 @@
 @media (pointer: coarse), (max-width: 1023px), (max-height: 499px) {
   .tile-star { top: 0; right: 0; width: 44px; height: 44px; opacity: 1; }
 }
+.sound-row { display: grid; grid-template-columns: 74px minmax(0, 1fr) 44px; gap: 10px; align-items: center; min-height: max(36px, var(--target)); padding: 0 10px; }
+.sound-row input[type="range"] { width: 100%; accent-color: var(--accent); }
+.sound-row .switch { grid-column: 3; justify-self: end; }
+.sound-row output { text-align: right; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+.sound-row:has(input:disabled) { opacity: 0.55; }

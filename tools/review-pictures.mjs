@@ -27,6 +27,15 @@ const SHOTS = {
   'village-frostgard-street': { mode: 'village', village: { people: 'frostgard' }, time: 'night', scene: winter, camera: { street: 1.65 } },
   'village-zuraldi-street': { mode: 'village', village: { people: 'zuraldi' }, time: 'morning', camera: { street: 1.65 } }
 };
+const REGIONS = {
+  'village-wyrmreach': { mode: 'village', village: { people: 'wyrmreach' }, time: 'sunset', camera: { street: 1.65 } },
+  'village-contia': { mode: 'village', village: { people: 'contia' }, time: 'morning', camera: { street: 1.65 } },
+  'village-frostgard-glacier': { mode: 'village', village: { people: 'frostgard' }, site: { biome: 'glacier' }, time: 'morning' },
+  'village-contia-desert': { mode: 'village', village: { people: 'contia' }, site: { biome: 'hotDesert' }, time: 'morning' },
+  'village-zuraldi-wetland': { mode: 'village', village: { people: 'zuraldi' }, site: { biome: 'wetland' }, time: 'overcast' },
+  'look-goblin-post': { design: 'grukmar-goblin-post-watch', time: 'morning' }
+};
+Object.assign(SHOTS, REGIONS);
 const target = join(ROOT, folder);
 await mkdir(target, { recursive: true });
 const lab = new Lab();

@@ -13,6 +13,9 @@ palette:
   timber: { color: "#7c6857", label: Smoked pine beams }
   metal: { color: "#474c52", metalness: 0.7, roughness: 0.5, label: Cold iron }
   glass: { color: "#6e5a36", label: Firelit horn panes }
+# Blocks sawn from the lake: blue, smooth and wet-looking, under the same timber roofs.
+ice: &ice { masonry: { color: "#b7dcea", roughness: 0.2, normal: 0.7, label: Lake ice }, trim: { color: "#93c6da", roughness: 0.16, normal: 0.6, label: Blue ice }, plaster: { color: "#d6eaf1", roughness: 0.3, label: Packed snow } }
+iceStyle: &iceStyle { surface: masonry, stonework: ashlar, corner: 0.12, thickness: 0.5, base: { style: batter, height: 0.8, out: 0.24 }, tower: { surface: masonry, stonework: ashlar }, wall: { surface: masonry, stonework: ashlar, crown: { style: parapet, height: 0.7, merlons: stepped, merlonWidth: 1, merlonGap: 0.5 } }, yard: { surface: masonry } }
 sod: &sod { roof: { color: "#55634a", roughness: 0.99, label: Sod roof } }
 style:
   details: [windows, porch, dormers]
@@ -68,6 +71,17 @@ kit:
   - { id: frostgard-house-row, label: "House · Fjord street row", blueprint: house-row }
   - { id: frostgard-plaza-fountain, label: "Plaza · Hot-spring basin square", blueprint: plaza-fountain }
   - { id: frostgard-plaza-market, label: "Plaza · Thing-stone market", blueprint: plaza-market }
+  - { id: frostgard-ice-house, label: "House · Ice-block cottage", blueprint: house-cottage, style: *iceStyle, palette: *ice }
+  - { id: frostgard-ice-longhouse, label: "House · Ice longhouse", blueprint: house-longhouse, style: *iceStyle, palette: *ice }
+  - { id: frostgard-ice-store, label: "Shop · Ice store", blueprint: shop-warehouse, style: *iceStyle, palette: *ice }
+  - { id: frostgard-ice-tower, label: "Tower · Ice watch tower", blueprint: tower-watch, style: *iceStyle, palette: *ice }
+  - { id: frostgard-ice-keep, label: "Tower · Ice keep", blueprint: tower-keep, style: *iceStyle, palette: *ice }
+  - { id: frostgard-ice-wall, label: "Wall · Ice rampart", blueprint: wall-town, style: *iceStyle, palette: *ice }
+  - { id: frostgard-post-watch, label: "Post · Giant-border post", blueprint: post-watch }
+  - { id: frostgard-ruin-house, label: "Ruin · Snowed-in steading", blueprint: ruin-house }
+  - { id: frostgard-ruin-tower, label: "Ruin · Giant-struck tower", blueprint: ruin-tower }
+  - { id: frostgard-ruin-hall, label: "Ruin · Roofless mead hall", blueprint: ruin-hall }
+  - { id: frostgard-ruin-wall, label: "Ruin · Fallen border wall", blueprint: ruin-wall }
 styles:
   logs: &logs { kind: curved-volume, surface: planks, boarding: logs, thickness: 0.34, shutters: true, windowBoxes: false, chimney: true, ivyDensity: 0, age: 0.5, base: { style: plinth, height: 0.6, out: 0.16 } }
 presets:

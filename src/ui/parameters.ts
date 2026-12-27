@@ -1,8 +1,8 @@
-import { baseRecipe, isFreeForm, lookOf, recipeOf, withPeople, type Project, type SceneLook, type VillageLook } from '../app/Project';
+import { baseRecipe, isFreeForm, lookOf, recipeOf, withPeople, withSite, type Project, type SceneLook, type VillageLook } from '../app/Project';
 import { LAB, type GroundId, type PeopleId, type TimeId } from '../config/labConfig';
 import {
-  HOUSE_LIMITS, HOUSE_RESHAPE_LIMITS, resizedHouse, withHouseMaterial,
-  type HouseLevel, type HouseRecipe, type HouseReshape
+  HOUSE_BIOMES, HOUSE_LIMITS, HOUSE_RESHAPE_LIMITS, HOUSE_SITE_LIMITS, resizedHouse, withHouseMaterial,
+  type HouseLevel, type HouseRecipe, type HouseReshape, type HouseSite
 } from '../library/index';
 import type { Control, ControlGroup, Option, Range, RangeControl, ToggleControl } from './controls';
 import { HOUSE_LOOKS, type HouseLookId } from '../library/three/looks';
@@ -193,6 +193,33 @@ function materialGroups(project: Project): ControlGroup[] {
   }];
 }
 
+/** Height, humidity and the sea are asked for once there is a biome. */
+function siteGroup({ custom, mode, site }: Project): ControlGroup[] {
+  if (mode === 'walls' || (custom && mode === 'house')) return [];
+  const number = (id: keyof typeof HOUSE_SITE_LIMITS, label: string, step: number, words: string): RangeControl => {
+    const [min, max] = HOUSE_SITE_LIMITS[id];
+    return {
+      type: 'range', id: `site-${id}`, label, words, fixed: true, range: { min, max, step },
+      read: (project) => project.site?.[id] ?? min,
+      write: (project, value) => (project.site ? withSite(project, { ...project.site, [id]: value }) : project)
+    };
+  };
+  return [{
+    id: 'site', tab: 'scene', label: 'Land and climate', note: 'Built as its people would build it there: roofs, feet, walls, wear and plants follow.',
+    controls: [
+      {
+        type: 'chips', id: 'site-biome', label: 'Biome', fixed: true, words: 'biome azgaar climate region desert tundra forest taiga glacier wetland savanna',
+        options: [{ id: AS_DESIGNED, label: 'At home' }, ...HOUSE_BIOMES.map(({ id, label }) => ({ id, label }))],
+        read: (project) => project.site?.biome ?? AS_DESIGNED,
+        write: (project, value) => withSite(project, value === AS_DESIGNED ? null : { biome: value as HouseSite['biome'] })
+      },
+      ...(site ? [
+        number('height', 'Height, m', 50, 'mountain altitude'), number('humidity', 'Humidity', 0.01, 'rain dry damp'), number('sea', 'To the sea, km', 0.5, 'coast shore salt')
+      ] : [])
+    ]
+  }];
+}
+
 const villageGroups = (): ControlGroup[] => [
   {
     id: 'people', tab: 'look', label: 'People', controls: [{
@@ -266,5 +293,5 @@ const wearGroup = (): ControlGroup => ({
 /** Every group that applies to what is on stage. */
 export function controlGroups(project: Project, selectedWall: string | null): ControlGroup[] {
   const own = { house: () => houseGroups(project), village: villageGroups, walls: () => [...wallGroups(project, selectedWall), wearGroup()] }[project.mode]();
-  return [...own, ...stageGroups()];
+  return [...own, ...siteGroup(project), ...stageGroups()];
 }

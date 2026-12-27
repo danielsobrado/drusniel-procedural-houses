@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { houseTextureUrl } from '../assets/assetUrl.js';
+import { HOUSE_MAPS } from './SharedMaps.js';
 import { createWorkshopProceduralPixels } from './ProceduralWorkshopSynthTextures.js';
 
 const MAX_CACHED_SETS = 24;
@@ -31,8 +32,8 @@ function configureMap(texture, colorSpace, repeat, rotationDeg) {
   return texture;
 }
 
-function loadBaseSet({ folder, set, maps }) {
-  const key = `${folder}/${set}`;
+function loadBaseSet({ folder, set, maps, relief = false }) {
+  const key = `${folder}/${set}${relief ? ':relief' : ''}`;
   if (BASE_SET_CACHE.has(key)) {
     const existing = BASE_SET_CACHE.get(key);
     BASE_SET_CACHE.delete(key);
@@ -66,9 +67,10 @@ function loadBaseSet({ folder, set, maps }) {
     rough: null,
     promise: null,
   };
-  const suffixes = maps === 'arm'
+  // Relief alone: the colour stays what the palette says, and its picture is never fetched.
+  const suffixes = (maps === 'arm'
     ? [['color', THREE.SRGBColorSpace], ['normal', THREE.NoColorSpace], ['arm', THREE.NoColorSpace]]
-    : [['color', THREE.SRGBColorSpace], ['normal', THREE.NoColorSpace], ['rough', THREE.NoColorSpace]];
+    : [['color', THREE.SRGBColorSpace], ['normal', THREE.NoColorSpace], ['rough', THREE.NoColorSpace]]).filter(([suffix]) => !relief || suffix !== 'color');
   entry.promise = Promise.all(suffixes.map(([suffix, cs]) => load(suffix, cs).then((tex) => [suffix, tex])))
     .then((pairs) => {
       for (const [suffix, tex] of pairs) entry[suffix] = tex;
@@ -84,15 +86,19 @@ function loadBaseSet({ folder, set, maps }) {
 }
 
 function bindDecodedSet(material, base, preset, owned, initialMaps = null) {
+  const repeat = preset.repeat ?? 1, rotation = preset.rotation ?? 0;
+  // Every house that lays a surface in the same way shares one upload of it.
   const wrap = (source, colorSpace) => {
-    const clone = source.clone();
-    clone.image = source.image;
-    configureMap(clone, colorSpace, preset.repeat ?? 1, preset.rotation ?? 0);
-    owned.push(clone);
-    return clone;
+    const shared = HOUSE_MAPS.take([source.name, repeat, rotation].join('|'), () => {
+      const clone = source.clone();
+      clone.image = source.image;
+      return configureMap(clone, colorSpace, repeat, rotation);
+    });
+    owned.push(shared);
+    return shared.texture;
   };
   const canBind = slot => !initialMaps || material[slot] === initialMaps[slot];
-  if (canBind('map')) material.map = wrap(base.color, THREE.SRGBColorSpace);
+  if (base.color && canBind('map')) material.map = wrap(base.color, THREE.SRGBColorSpace);
   if (canBind('normalMap')) material.normalMap = wrap(base.normal, THREE.NoColorSpace);
   if (canBind('bumpMap')) material.bumpMap = null;
   if (['aoMap', 'roughnessMap', 'metalnessMap'].every(canBind)) {
@@ -119,7 +125,7 @@ export function applyWorkshopPbrAssetMaps(material, preset) {
   let disposed = false;
   const dispose = () => {
     disposed = true;
-    owned.forEach((map) => map.dispose());
+    owned.forEach((map) => map.release());
     owned.length = 0;
     material.removeEventListener('dispose', dispose);
   };
@@ -182,7 +188,7 @@ export function applyWorkshopProceduralMaps(material, preset) {
   const base = loadProceduralSet(preset.proceduralKind);
   const owned = [];
   const dispose = () => {
-    owned.forEach((map) => map.dispose());
+    owned.forEach((map) => map.release());
     owned.length = 0;
     material.removeEventListener('dispose', dispose);
   };

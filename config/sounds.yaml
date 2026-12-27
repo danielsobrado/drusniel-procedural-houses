@@ -1,0 +1,42 @@
+# What the Lab sounds like. Compiled to src/audio/sounds.generated.json by scripts/generate-config.mjs.
+# A piece of music is public/audio/music/<id>.mp3. A sound is one of its `files` in public/audio, taken in turn by chance.
+# A sound without files is still to be made with ElevenLabs, from the words in `prompt`, and is not heard until then.
+start: { sounds: 0.7, music: 0.35 }
+# Seconds: how long one piece of music gives way to the next, or to its own beginning.
+fade: 3
+# gain: loudness beside the others, 0 to 1   gap: milliseconds before the same sound may be heard again
+# vary: how much its pitch changes from one time to the next   seconds: how long it is made
+cues:
+  tap: { files: [page], gain: 0.5, gap: 40, vary: 0.06, seconds: 0.5, prompt: 'One soft tap of a fingertip on a small wooden game piece, dry, close, no reverb' }
+  switch: { files: [page], gain: 0.45, gap: 40, vary: 0.04, seconds: 0.5, prompt: 'One small brass latch click, crisp and gentle, dry, close' }
+  page: { files: [page], gain: 0.45, gap: 120, vary: 0.05, seconds: 0.8, prompt: 'One thick parchment page of an old book turned slowly, close, dry' }
+  dice: { gain: 0.6, gap: 200, vary: 0.05, seconds: 1.2, prompt: 'One twenty-sided die rolled on a wooden table, short roll that comes to rest' }
+  refuse: { gain: 0.5, gap: 400, vary: 0.02, seconds: 0.6, prompt: 'Two dull soft knocks on hollow wood, muted, a gentle no' }
+  done: { files: [done], gain: 0.4, gap: 400, vary: 0, seconds: 1.5, prompt: 'One small warm handbell chime, soft, short decay, medieval' }
+  grab: { gain: 0.4, gap: 80, vary: 0.05, seconds: 0.5, prompt: 'A hand takes hold of a rope and a wooden handle creaks once, short, close' }
+  stretch: { gain: 0.3, gap: 110, vary: 0.12, seconds: 0.5, prompt: 'One single click of a wooden ratchet winch, short, dry' }
+  stone: { files: [gravel-2, gravel-3], gain: 0.6, gap: 130, vary: 0.12, seconds: 0.6, prompt: 'One heavy stone block set down on another stone, short grind and thud, dry' }
+  timber: { gain: 0.6, gap: 130, vary: 0.1, seconds: 0.6, prompt: 'One wooden mallet blow that drives an oak peg into a timber beam, dry, close' }
+  roof: { gain: 0.5, gap: 150, vary: 0.1, seconds: 0.7, prompt: 'A few clay roof tiles laid on each other, light ceramic clack, short' }
+  raise: { files: [raise], gain: 0.6, gap: 500, vary: 0.05, seconds: 1.8, prompt: 'A small timber and stone building set in place, wood creaks, stones settle, a final soft thud' }
+  gravel: { files: [gravel-1, gravel-2, gravel-3], gain: 0.5, gap: 150, vary: 0.12, seconds: 0.7, prompt: 'A shovel of gravel spread on a path, short, dry' }
+  carve: { files: [gravel-1], gain: 0.55, gap: 150, vary: 0.1, seconds: 0.6, prompt: 'One chisel blow on sandstone with a few crumbs falling, short, dry' }
+  brush: { files: [leaves-1, leaves-2], gain: 0.5, gap: 200, vary: 0.08, seconds: 0.8, prompt: 'One wide stroke of a limewash brush on a rough plaster wall, close' }
+  remove: { files: [raise], gain: 0.5, gap: 200, vary: 0.08, seconds: 1, prompt: 'A few small stones and planks tumble softly into a heap, short' }
+# designs: what the name of a design, or of the people of a village, begins with. The first piece is for everything else.
+# frame: what is heard when its houses are worked on. The pieces are the world builder's score; `from` is its name there.
+music:
+  hearth: { gain: 1, frame: timber, designs: [], from: town-day-01 }
+  market: { gain: 1, frame: timber, designs: [contia, zuraldi], from: town-day-02 }
+  keep:
+    gain: 1
+    frame: stone
+    designs: [tower, square, gatehouse, wall, round, crenellated, corbelled, castle, machicolated, detailed, octagonal, hexagonal, royal, heraldic, twin, closed, asymmetric, citadel, buttressed]
+    from: explore-green-01
+  north: { gain: 1, frame: timber, designs: [frostgard], from: explore-cold-02 }
+  grove: { gain: 1, frame: timber, designs: [elenoria], from: explore-forest-01 }
+  bog: { gain: 1, frame: timber, designs: [grukmar], from: explore-wet-01 }
+  ash: { gain: 1, frame: stone, designs: [wyrmreach], from: explore-dry-01 }
+  deep: { gain: 1, frame: stone, designs: [umbrakor], from: place-deep-02 }
+  hold: { gain: 1, frame: stone, designs: [stonehold], from: place-hold-01 }
+  ruin: { gain: 1, frame: stone, designs: [ruined], from: place-ruin-01 }

@@ -8,6 +8,32 @@ verified and what is open. **That plan is not finished yet**: 06 waits for a pho
 versions can be laid side by side. The `.json` beside each one gives the recipe, seed, camera, light, commit, triangles and draw calls.
 The `use` and `phone` pictures are taken on the way by `tools/check-editor.mjs`, `tools/check-towers.mjs`, `tools/check-paths.mjs` and `tools/check-surfaces.mjs`, which work the Lab with a real pointer.
 
+## 2026-12-27, third version · ten regions in any land
+
+New: every region builds in its own way, with ruins and outposts, and a house or a village can stand in any of Azgaar's 13 biomes, at any height, humidity and
+way to the sea. There is music for each region. All from headless Chrome on one desktop computer: **no phone was used**, so the frame rate in the corner says nothing.
+
+| Picture | What it shows |
+|---|---|
+| [ten regions](../images/regions.jpg), [ruins and posts](2026-12-27-regions/ruins-and-posts.jpg) | The same kinds of building side by side, one row to a region |
+| [lands](../images/lands.jpg) | A German town house and a northern cottage, each in five lands |
+| [Wyrmreach](2026-12-27-regions/village-wyrmreach.jpg), [Contia](2026-12-27-regions/village-contia.jpg) | Two streets at eye height |
+| [Frostgard on a glacier](2026-12-27-regions/village-frostgard-glacier.jpg), [Contia in the desert](2026-12-27-regions/village-contia-desert.jpg), [Zuraldi in a wetland](2026-12-27-regions/village-zuraldi-wetland.jpg) | A people far from home |
+| [goblin post](2026-12-27-regions/look-goblin-post.jpg) | Stakes, a lookout and a hut |
+| [choosing a land](2026-12-27-regions/use-land-glacier.jpg), [with a village](2026-12-27-regions/use-land-village.jpg), [phone](2026-12-27-regions/phone-land-desert.jpg) | Scene, then Land and climate |
+
+`node tools/measure-villages.mjs`, one run on that computer without people in the streets: a village shown for the first time took 8 to 10 s, one that was shown before 1.1 to 1.3 s
+(5 to 5.6 s without the shelf of designs). Sharing textures saved 56 MB in a village of Umbra'kor.
+
+Weak points to be seen in them:
+
+- From far away walls of ice look like pale stone: the plain levels of a house have no gloss.
+- Roofs of obsidian sparkle in single dots at a low sun.
+- Ruins are bare: no rubble lies at their feet, and they are the same four plans in every region.
+- Elenoria's ruins are of stone, though its people grow their houses.
+- A paved village keeps its paving in the desert and on the ice.
+- Six sounds have no recording yet and are silent: the die, a refusal, taking hold, pulling, timber and roof tiles.
+
 ## 2026-12-27, second version · the editor as an old rulebook
 
 How houses, walls and villages look has not changed since the version below, so its `look`, `walls` and `village` pictures still hold. What

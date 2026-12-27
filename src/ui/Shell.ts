@@ -86,12 +86,15 @@ export class Shell {
   public readonly library: HTMLElement;
   public readonly inspector: HTMLElement;
   public readonly pad: HTMLElement;
+  public readonly sound: HTMLElement;
   public readonly fileInput: HTMLInputElement;
 
   private readonly sheet: Sheet;
   private readonly compact = window.matchMedia(COMPACT);
   private readonly low = window.matchMedia(LOW);
   private readonly commands = new Map<string, () => void>();
+  /** Hears when something went wrong and was said. */
+  public onError: (() => void) | null = null;
   private toastTimer = 0;
   private panel: Panel | null = null;
   private tab: TabId = 'look';
@@ -123,7 +126,7 @@ export class Shell {
         <nav class="tabs" aria-label="Panels">${tabButton('library', 'Library')}${LAB.tabs.map(({ id, label }) => tabButton(id, label)).join('')}</nav>
         <aside class="sheet library-sheet" aria-label="Library"><button class="sheet-handle" type="button" aria-label="Resize panel"></button><div class="panel" data-role="library"></div></aside>
         <aside class="sheet inspector-sheet" aria-label="Settings"><button class="sheet-handle" type="button" aria-label="Resize panel"></button><div class="panel" data-role="inspector"></div></aside>
-        <div class="popover menu" id="lab-menu" popover>${MENU.map((rows) => `<div class="menu-section">${rows.map(menuRow).join('')}</div>`).join('')}</div>
+        <div class="popover menu" id="lab-menu" popover>${MENU.map((rows) => `<div class="menu-section">${rows.map(menuRow).join('')}</div>`).join('')}<div class="menu-section" data-role="sound"></div></div>
         <div class="popover camera-menu" id="camera-menu" popover>
           <div class="menu-section">${menuRow({ id: 'frame', label: 'Frame the scene', icon: 'frame' })}${menuRow({ id: 'turntable', label: 'Turntable', icon: 'turntable' })}</div>
           <div class="menu-section view-grid">${VIEWS.map((id) => `<button class="chip" type="button" data-view="${id}">${id.charAt(0).toUpperCase()}${id.slice(1)}</button>`).join('')}</div>
@@ -137,6 +140,7 @@ export class Shell {
     this.viewport = required(host, '.viewport');
     this.library = this.role('library');
     this.inspector = this.role('inspector');
+    this.sound = this.role('sound');
     this.pad = required(host, '.walk-stick');
     this.fileInput = required(host, 'input[type="file"]');
     this.sheet = new Sheet(this.root, host.querySelectorAll<HTMLElement>('.sheet-handle'), () => this.openPanel(null));
@@ -274,6 +278,7 @@ export class Shell {
     const toast = this.role('toast');
     toast.textContent = message;
     toast.dataset.kind = kind;
+    if (kind === 'error') this.onError?.();
     toast.classList.add('is-visible');
     this.toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), kind === 'error' ? 6000 : 3000);
   }

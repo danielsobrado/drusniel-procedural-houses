@@ -18,6 +18,7 @@ const shotFields = {
   design: z.string().optional().describe('A design from lab_options, such as house-tavern'),
   recipe: z.record(z.string(), z.unknown()).optional().describe('Laid over the design, such as {"seed": 9, "stories": 2}'),
   edits: z.record(z.string(), z.unknown()).optional().describe('Walls pulled out and extensions added, such as {"extensions": [{"id": "wing-1", "kind": "wing", "host": "structure-main", "side": "back", "at": 0, "width": 3.2, "depth": 2.8, "rise": 1.4}]}. What has no room moves or shrinks'),
+  site: z.object({ biome: z.string(), height: z.number().optional(), humidity: z.number().optional(), sea: z.number().optional() }).optional().describe('The place it stands in: a biome of Azgaar (marine, hotDesert, coldDesert, savanna, grassland, tropicalSeasonal, temperateDeciduous, tropicalRainforest, temperateRainforest, taiga, tundra, glacier, wetland), metres above the sea, humidity 0 to 1, kilometres to the coast'),
   reshape: z.record(z.string(), z.number()).optional().describe('roofRise, roofOverhang, roofSweep, roofSag, age'),
   village: z.object({ people: z.string(), houses: z.number(), spacing: z.number(), props: z.number(), folk: z.number(), greenery: z.number(), hills: z.number(), seed: z.number() }).partial().optional(),
   walls: z.string().optional().describe('Walls to start from: garden, ways, courtyard, arcade, ruin'),

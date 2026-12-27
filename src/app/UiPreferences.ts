@@ -1,3 +1,5 @@
+import type { SoundSettings } from '../audio/Sounds';
+import { SOUNDS } from '../audio/soundConfig';
 import { LAB } from '../config/labConfig';
 
 const RECENT = 8;
@@ -10,6 +12,7 @@ export class UiPreferences {
   /** Designs this person marked, and those they last took, the newest first. */
   public readonly favourites: Set<string>;
   public recent: readonly string[];
+  public sound: SoundSettings;
   private readonly answers: Record<string, boolean>;
 
   public constructor() {
@@ -24,12 +27,20 @@ export class UiPreferences {
     this.locked = new Set(strings(raw.locked));
     this.favourites = new Set(strings(raw.favourites));
     this.recent = strings(raw.recent).slice(0, RECENT);
+    const { sounds, music, muted } = (raw.sound ?? {}) as Record<string, unknown>;
+    const share = (value: unknown, fallback: number): number => (typeof value === 'number' && value >= 0 && value <= 1 ? value : fallback);
+    this.sound = { sounds: share(sounds, SOUNDS.start.sounds), music: share(music, SOUNDS.start.music), muted: muted === true };
     this.answers = Object.fromEntries(Object.entries(raw.answers ?? {}).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean'));
   }
 
   public remember(design: string): void {
     if (this.recent[0] === design) return;
     this.recent = [design, ...this.recent.filter((id) => id !== design)].slice(0, RECENT);
+    this.keep();
+  }
+
+  public setSound(sound: SoundSettings): void {
+    this.sound = sound;
     this.keep();
   }
 
@@ -52,7 +63,7 @@ export class UiPreferences {
 
   private keep(): void {
     try {
-      window.localStorage.setItem(KEY, JSON.stringify({ folded: [...this.folded], locked: [...this.locked], favourites: [...this.favourites], recent: this.recent, answers: this.answers }));
+      window.localStorage.setItem(KEY, JSON.stringify({ folded: [...this.folded], locked: [...this.locked], favourites: [...this.favourites], recent: this.recent, sound: this.sound, answers: this.answers }));
     } catch {
       // The choice then lasts until reload.
     }

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { HouseMesh } from '../library/index';
+import { siteKey, type HouseMesh, type HouseSite } from '../library/index';
 import { createHouseBuilder, createWallBuilder } from '../library/three/index';
 import { HouseScene, boxOf } from '../engine/HouseScene';
 import { LabStage } from '../engine/LabStage';
@@ -8,6 +8,10 @@ import { VillageScene } from '../engine/VillageScene';
 import { Walk, type WalkPlan } from '../engine/Walk';
 import { WallScene } from '../engine/WallScene';
 import { LAB } from '../config/labConfig';
+import { Sounds } from '../audio/Sounds';
+import { cueOf, musicOf } from '../audio/cues';
+import { buttonCue } from '../ui/buttonCues';
+import { SoundMenu } from '../ui/SoundMenu';
 import { watchLoading } from '../engine/loading';
 import { CompareBar, type Side } from '../ui/CompareBar';
 import { ExportDialog } from '../ui/ExportDialog';
@@ -21,7 +25,7 @@ import type { ControlGroup } from '../ui/controls';
 import { controlGroups } from '../ui/parameters';
 import { Shell, type ShownMode } from '../ui/Shell';
 import { downloadBlob } from '../utils/download';
-import { baseRecipe, isAltered, presetLabel, recipeOf, resetHouse, startProject, withPreset, type Project, type StageMode } from './Project';
+import { baseRecipe, isAltered, presetLabel, recipeOf, resetHouse, startProject, withPreset, withSite, type Project, type StageMode } from './Project';
 import { differences, withMaterialsOf, withShapeOf } from './compare';
 import { FLAT_LAND } from './land';
 import { ProjectStore } from './ProjectStore';
@@ -38,7 +42,11 @@ import { builtWalls } from './walls';
 /** A drag asks for many houses; only the last of a burst is built. */
 const BURST_MS = 60;
 /** Megabytes of finished houses kept for undo and for coming back. */
-const HOUSES_AT_HAND = 96;
+/** A device with little memory keeps half. */
+const ROOM = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 ? 0.5 : 1;
+const HOUSES_AT_HAND = 96 * ROOM;
+/** The same for village designs that are on the graphics card, ready to be set down again. */
+const DESIGNS_AT_HAND = 128 * ROOM;
 const WORKERS = Math.min(4, Math.max(2, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
 
 /** What decides the house, and so what makes a new one necessary. */
@@ -46,8 +54,8 @@ const WORKERS = Math.min(4, Math.max(2, Math.floor((navigator.hardwareConcurrenc
 const PART_IN_SIGHT = 0.3;
 /** CSS pixels. */
 const SMALL_STAGE = 700;
-const houseKey = ({ preset, custom, changes, edits, reshape, level }: Project): string => JSON.stringify([preset, custom, changes, edits, reshape, level]);
-const villageKey = ({ village }: Project): string => JSON.stringify(village);
+const houseKey = ({ preset, custom, changes, edits, reshape, level, site }: Project): string => JSON.stringify([preset, custom, changes, edits, reshape, level, custom ? '' : siteKey(site)]);
+const villageKey = ({ village, site }: Project): string => JSON.stringify([village, siteKey(site)]);
 
 /** Brings project, stage and interface together. */
 export class App {
@@ -73,6 +81,9 @@ export class App {
   private readonly surfaces: SurfaceTool;
   private readonly preferences = new UiPreferences();
   private readonly exports: ExportDialog;
+  private readonly sounds = new Sounds(this.preferences.sound);
+  /** A material is only tried on, which is not heard. */
+  private trying = false;
   private walker: Walk | null = null;
   private painting = false;
   private resizing = false;
@@ -95,7 +106,7 @@ export class App {
     this.shell = shell;
     this.store = new ProjectStore(project);
     this.house = new HouseScene(stage, this.builder);
-    this.village = new VillageScene(stage, this.builder);
+    this.village = new VillageScene(stage, this.builder, DESIGNS_AT_HAND);
     this.walls = new WallScene(stage, createWallBuilder({
       createWorker: () => new Worker(new URL('../library/walls/worker.ts', import.meta.url), { type: 'module' })
     }), (error) => this.report(error));
@@ -109,8 +120,12 @@ export class App {
     this.resizer = new ResizeEditor(shell.viewport, stage, this.house, {
       project: () => this.store.project,
       commit: (next) => this.store.update(next),
-      pulling: () => this.draw(),
-      refused: (reason) => this.parts.say(reason)
+      pulling: (on) => {
+        if (on) this.sounds.play('grab');
+        this.draw();
+      },
+      stepped: () => this.sounds.play('stretch'),
+      refused: (reason) => this.refuse(reason)
     });
     this.parts = new PartBar(shell.viewport, { select: (id) => this.choosePart(id), act: (action) => this.actOnPart(action), join: (on) => { this.resizer.joins = on; }, close: () => this.setResizing(false) });
     this.files = new ProjectFiles(this.builder, () => this.store.project, async () => {
@@ -152,8 +167,16 @@ export class App {
       list: () => void this.surfaces.ready()
     });
     this.paint = new PaintBar(shell.viewport, {
-      pick: (scope, material) => this.paintWith(scope, material, true),
-      attempt: (scope, material) => (material === undefined ? this.store.cancel() : this.paintWith(scope, material, false)),
+      pick: (scope, material) => {
+        this.sounds.play('brush');
+        this.paintWith(scope, material, true);
+      },
+      attempt: (scope, material) => {
+        this.trying = true;
+        if (material === undefined) this.store.cancel();
+        else this.paintWith(scope, material, false);
+        this.trying = false;
+      },
       close: () => this.setPainting(false)
     });
     this.exports = new ExportDialog(shell.root, (level, options) => this.attempt(() => this.files.saveHouse(level, options)));
@@ -199,8 +222,8 @@ export class App {
     return this.jobs === 0 && this.furnishing === 0 && this.pending === 0;
   }
 
-  public get tools(): { readonly stage: LabStage; readonly house: HouseScene; readonly walls: WallScene; readonly village: VillageScene; readonly store: ProjectStore; readonly walk: Walk | null; readonly resizer: ResizeEditor; readonly surfaces: SurfaceTool; pick(id: string): void } {
-    return { stage: this.stage, house: this.house, walls: this.walls, village: this.village, store: this.store, walk: this.walker, resizer: this.resizer, surfaces: this.surfaces, pick: (id) => this.pickPreset(id) };
+  public get tools(): { readonly stage: LabStage; readonly house: HouseScene; readonly walls: WallScene; readonly village: VillageScene; readonly store: ProjectStore; readonly walk: Walk | null; readonly resizer: ResizeEditor; readonly surfaces: SurfaceTool; readonly sounds: Sounds; pick(id: string): void; settle(site: HouseSite | null): void } {
+    return { stage: this.stage, house: this.house, walls: this.walls, village: this.village, store: this.store, walk: this.walker, resizer: this.resizer, surfaces: this.surfaces, sounds: this.sounds, pick: (id) => this.pickPreset(id), settle: (site) => this.store.update(withSite(this.store.project, site)) };
   }
 
   /** Turns to a mode, as the buttons at the top do. */
@@ -228,7 +251,22 @@ export class App {
     // Who comes for the first time sees the house and three things to do with it.
     this.preferences.decide('panels', this.preferences.answer('panels', ProjectStore.used));
     shell.setPanels(this.preferences.answer('panels', true));
-    store.onChange((project, before) => this.follow(project, before));
+    store.onChange((project, before) => {
+      const cue = this.trying ? null : cueOf(project, before);
+      if (cue) this.sounds.play(cue);
+      this.sounds.accompany(musicOf(project));
+      this.follow(project, before);
+    });
+    this.sounds.accompany(musicOf(store.project));
+    new SoundMenu(shell.sound, this.preferences.sound, (sound) => {
+      this.preferences.setSound(sound);
+      this.sounds.set(sound);
+    });
+    shell.root.addEventListener('click', ({ target }) => {
+      const cue = buttonCue(target as Element);
+      if (cue) this.sounds.play(cue);
+    }, true);
+    shell.onError = () => this.sounds.play('refuse');
     stage.onStatsChange((stats) => shell.setStats(stats));
     shell.onTab((tab) => this.inspector.show(tab));
     shell.onPick('mode', (mode) => this.setMode(mode as ShownMode));
@@ -272,14 +310,21 @@ export class App {
       share: () => void this.attempt(async () => {
         const message = await this.files.share();
         if (message) shell.toast(message);
+        this.sounds.play('done');
       }),
-      snapshot: () => void this.attempt(async () => downloadBlob(await stage.picture(), `${this.files.name()}.png`)),
+      snapshot: () => void this.attempt(async () => {
+        downloadBlob(await stage.picture(), `${this.files.name()}.png`);
+        this.sounds.play('done');
+      }),
       export: () => (store.project.mode === 'village' ? this.exports.explain() : void this.attempt(() => (store.project.mode === 'walls'
         ? this.files.saveWalls()
         : this.exports.open(() => this.builder.build(recipeOf(store.project), { levels: ['near', 'middle', 'far'] }))))),
       'export-recipe': () => this.files.saveRecipe(),
       open: () => shell.fileInput.click(),
-      save: () => this.files.save(),
+      save: () => {
+        this.files.save();
+        this.sounds.play('done');
+      },
       restart: () => {
         this.endCompare();
         store.update(startProject());
@@ -518,7 +563,8 @@ export class App {
     if (key !== this.shownVillage) {
       this.shownVillage = key;
       try {
-        if (!(await this.village.show(project.village, (done, all) => this.describe(`Building ${done} of ${all} designs`)))) {
+        this.populated = '';
+        if (!(await this.village.show(project.village, project.site, (done, all) => this.describe(`Building ${done} of ${all} designs`)))) {
           if (this.shownVillage === key) this.shownVillage = '';
           return;
         }
@@ -539,11 +585,20 @@ export class App {
     }
   }
 
+  private populated = '';
+
   /** People, trees and ground come when the houses stand. */
   private async populate(project: Project): Promise<void> {
+    // The same town on the same land stands already.
+    const town = `${villageKey(project)} ${project.site?.biome ?? ''}`;
+    if (town === this.populated) return;
+    this.populated = town;
     this.furnishing += 1;
     try {
-      await this.village.fill(project.village);
+      await this.village.fill(project.village, project.site);
+    } catch (error) {
+      this.populated = '';
+      throw error;
     } finally {
       this.furnishing -= 1;
     }
@@ -688,9 +743,15 @@ export class App {
     const { project, part, message } = withPartAction(this.store.project, this.resizer.selected, action);
     if (project !== this.store.project) this.store.update(project);
     if (part) this.resizer.select(part);
-    this.parts.say(message);
+    this.refuse(message);
     this.draw();
     if (part) this.facePart();
+  }
+
+  /** Says why something could not be done, or with null takes back what was said. */
+  private refuse(reason: string | null): void {
+    if (reason) this.sounds.play('refuse');
+    this.parts.say(reason);
   }
 
   /** Walks round the house when the part with the grips is behind it, and on a small stage up to it: grips need room for a finger. */

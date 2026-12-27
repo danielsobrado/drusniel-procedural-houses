@@ -1,11 +1,13 @@
 import * as THREE from 'three/webgpu';
-import type { VillageLook } from '../app/Project';
+import { biomeOf, type VillageLook } from '../app/Project';
+import { Shelf } from './Shelf';
 import { matchPresets } from '../app/peoples';
 import { FLAT_LAND, shapeLand, type Land, type Pad } from '../app/land';
 import { distanceToLine, planVillage, seededRandom, type Footprint, type Placement, type VillagePlan } from '../app/villageLayout';
-import { LAB, type GroundId } from '../config/labConfig';
+import { LAB, type GroundId, type TownLook } from '../config/labConfig';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
-import { createFootprint, type Footprint as Foot, type HouseLevel, type HouseMesh } from '../library/index';
+import { createFootprint, siteKey, type Footprint as Foot, type HouseLevel, type HouseMesh, type HouseSite } from '../library/index';
+import { meshBytes } from '../library/HouseMesh';
 import { createHouseRecipe } from '../library/presets';
 import { createGroundContact, createHouseCrowd, createHouseObject, type GroundContact, type HouseCrowd, type HouseBuilder, type HouseObject } from '../library/three/index';
 import { distanceToFeet, placesAtFeet, wearFeet } from './feet';
@@ -31,7 +33,16 @@ interface Design {
   readonly height: number;
   walk: HouseWalkMap | null;
   readonly foot: Foot;
+  readonly bytes: number;
+  dispose(): void;
   readonly contact: GroundContact;
+}
+
+/** The trees, plants and earth of a place, among the people's own rocks and paving. */
+function townIn(look: TownLook, site: HouseSite | null): TownLook {
+  if (!site) return look;
+  const { trees, plants, ground } = biomeOf(site);
+  return { ...look, trees, plants, land: ground as GroundId };
 }
 
 /** A village of one people: some designs, each built once and set down several times. */
@@ -40,6 +51,8 @@ export class VillageScene {
 
   private soil: GroundId = 'grass';
   private readonly designs = new Map<string, Design>();
+  /** Designs of villages that were shown before. */
+  private readonly shelf: Shelf<Design>;
   private readonly placed: { readonly design: Design; readonly placement: Placement; /** Metres its ground lies above the plaza. */ readonly y: number; readonly object: { visible: boolean } }[] = [];
   private crowds: HouseCrowd[] = [];
   private plan: VillagePlan | null = null;
@@ -50,7 +63,8 @@ export class VillageScene {
   private town: TownCompany | null = null;
   private filling: AbortController | null = null;
 
-  public constructor(private readonly stage: LabStage, private readonly builder: HouseBuilder) {
+  public constructor(private readonly stage: LabStage, private readonly builder: HouseBuilder, megabytesAtHand: number) {
+    this.shelf = new Shelf(megabytesAtHand * 1e6);
     stage.scene.add(this.group);
     this.group.add(this.fires.object, this.smoke.object);
     this.group.visible = false;
@@ -74,12 +88,19 @@ export class VillageScene {
     return this.shape;
   }
 
+  /** Bytes of the designs that stand, and of those kept for later. */
+  public get memory(): { readonly standing: number; readonly atHand: number } {
+    return { standing: [...this.designs.values()].reduce((sum, { bytes }) => sum + bytes, 0), atHand: this.shelf.bytes };
+  }
+
   public get designCount(): number {
     return this.designs.size;
   }
 
   public setVisible(visible: boolean): void {
     this.group.visible = visible;
+    // Who looks at one house needs no villages on the graphics card; the builder still has their meshes.
+    if (!visible) this.shelf.clear();
     this.stage.ground.setLand(visible ? this.shape : FLAT_LAND);
     this.pave(visible);
   }
@@ -89,7 +110,7 @@ export class VillageScene {
   }
 
   /** Builds what is missing and lays the village out. False when a newer order overtook it. */
-  public async show(look: VillageLook, onProgress: (done: number, all: number) => void): Promise<boolean> {
+  public async show(look: VillageLook, site: HouseSite | null, onProgress: (done: number, all: number) => void): Promise<boolean> {
     this.building?.abort();
     const building = new AbortController();
     this.building = building;
@@ -103,19 +124,22 @@ export class VillageScene {
       return picked;
     };
     const seed = 1 + Math.floor(random() * 90000);
-    const names = (ids: readonly string[]): string[] => ids.map((id, index) => `${id}@${seed + index}`);
+    const names = (ids: readonly string[]): string[] => ids.map((id, index) => `${id}@${seed + index}@${siteKey(site)}`);
     const houses = names(pick(people.houses, Math.min(MOST_DESIGNS, Math.ceil(look.houses / 2) + 1)));
     const centre = names(pick(people.centre, 1));
     const props = names(pick(people.props, MOST_PROPS));
     const wanted = new Set([...houses, ...centre, ...props]);
+    for (const name of wanted) {
+      const kept = this.designs.has(name) ? undefined : this.shelf.take(name);
+      if (kept) this.designs.set(name, kept);
+    }
     let done = [...wanted].filter((name) => this.designs.has(name)).length;
     onProgress(done, wanted.size);
     try {
       await Promise.all([...wanted].filter((name) => !this.designs.has(name)).map(async (name) => {
-        const design = await this.build(name, signal);
+        const design = await this.build(name, site, signal);
         if (signal.aborted) {
-          design.house.dispose();
-          design.contact.dispose();
+          design.dispose();
           return;
         }
         this.designs.set(name, design);
@@ -130,9 +154,8 @@ export class VillageScene {
     this.clear();
     for (const [name, design] of this.designs) {
       if (wanted.has(name)) continue;
-      design.house.dispose();
-      design.contact.dispose();
       this.designs.delete(name);
+      this.shelf.put(name, design);
     }
     const of = (list: readonly string[]): Design[] => list.map((name) => this.designs.get(name) as Design);
     this.layOut(look, of(houses), of(centre)[0], of(props));
@@ -172,9 +195,10 @@ export class VillageScene {
   }
 
   /** Brings the people, trees, rocks and ground of the land. Their code is loaded with the first village. */
-  public async fill(look: VillageLook): Promise<void> {
+  public async fill(look: VillageLook, site: HouseSite | null): Promise<void> {
     const { plan, stage } = this;
     if (!plan) return;
+    const land = townIn(LAB.towns[look.people], site);
     this.filling?.abort();
     const filling = new AbortController();
     this.filling = filling;
@@ -189,12 +213,12 @@ export class VillageScene {
     this.setWeather();
     const away = distanceToFeet(this.placed.map(({ design, placement: { x, z, yaw } }) => ({ footprint: design.foot, x, z, yaw })));
     try {
-      if (!(await this.town.settle({ look: LAB.towns[look.people], plan, seed: look.seed, folk: look.folk, greenery: look.greenery, away, land: this.shape }, filling.signal))) return;
+      if (!(await this.town.settle({ look: land, plan, seed: look.seed, folk: look.folk, greenery: look.greenery, away, land: this.shape }, filling.signal))) return;
     } catch (error) {
       if (filling.signal.aborted) return;
       throw error;
     }
-    this.soil = LAB.towns[look.people].land;
+    this.soil = land.land;
     this.pave(this.group.visible);
     stage.invalidate();
   }
@@ -242,13 +266,22 @@ export class VillageScene {
     return { x, z, yaw: Math.atan2(x, z) };
   }
 
-  private async build(name: string, signal: AbortSignal): Promise<Design> {
+  private async build(name: string, site: HouseSite | null, signal: AbortSignal): Promise<Design> {
     const [id, seed] = name.split('@') as [string, string];
-    const recipe = createHouseRecipe(id, { seed: Number(seed) });
+    const recipe = createHouseRecipe(id, { seed: Number(seed) }, site);
     const meshes = await this.builder.build(recipe, { levels: LEVELS, signal });
     const { min, max } = (meshes[0] as (typeof meshes)[number]).bounds;
     const foot = createFootprint((meshes[1] ?? meshes[0]) as HouseMesh);
-    return { name, house: createHouseObject(recipe, meshes), footprint: { min: [min[0], min[2]], max: [max[0], max[2]] }, height: max[1], walk: null, foot, contact: createGroundContact(foot) };
+    const house = createHouseObject(recipe, meshes);
+    const contact = createGroundContact(foot);
+    return {
+      name, house, bytes: meshes.reduce((sum, mesh) => sum + meshBytes(mesh), 0),
+      dispose: () => {
+        house.dispose();
+        contact.dispose();
+      },
+      footprint: { min: [min[0], min[2]], max: [max[0], max[2]] }, height: max[1], walk: null, foot, contact
+    };
   }
 
   private layOut(look: VillageLook, houses: Design[], centre: Design | undefined, props: Design[]): void {

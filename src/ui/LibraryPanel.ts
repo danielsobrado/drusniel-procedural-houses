@@ -52,7 +52,7 @@ function tile({ id, label }: HousePreset, shelf: string): string {
 }
 
 const TAGS = tags as Readonly<Record<string, DesignTags>>;
-const USES: Readonly<Record<string, string>> = { home: 'Home', hall: 'Hall', tavern: 'Tavern or inn', shop: 'Shop', bakery: 'Bakery', smithy: 'Smithy', workshop: 'Workshop', stable: 'Stable', store: 'Store', study: 'Study', nave: 'Church or temple', guard: 'Guard and walls' };
+const USES: Readonly<Record<string, string>> = { home: 'Home', hall: 'Hall', tavern: 'Tavern or inn', shop: 'Shop', bakery: 'Bakery', smithy: 'Smithy', workshop: 'Workshop', stable: 'Stable', store: 'Store', study: 'Study', nave: 'Church or temple', guard: 'Guard and walls', post: 'Outpost', ruin: 'Ruin' };
 /** What else designs are filtered by. An empty value filters nothing. */
 const FILTERS = [
   { id: 'use', label: 'Use', options: [['', 'Any use'], ...Object.entries(USES)], fits: (tag: DesignTags, value: string) => tag.use === value },

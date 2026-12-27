@@ -20,7 +20,7 @@ style:
   surroundings: [path, yard, well]
   yard: { surface: masonry, height: 1.15, depth: 5 }
   surface: plaster
-  facade: plain
+  facade: timber
   stonework: ashlar
   corner: 0.18
   gable: depth
@@ -69,6 +69,11 @@ kit:
   - { id: zuraldi-house-row, label: "House · Kale street row", blueprint: house-row }
   - { id: zuraldi-plaza-fountain, label: "Plaza · Village fountain plaza", blueprint: plaza-fountain }
   - { id: zuraldi-plaza-market, label: "Plaza · Market-day plaza", blueprint: plaza-market }
+  - { id: zuraldi-post-toll, label: "Post · Mountain pass post", blueprint: post-toll }
+  - { id: zuraldi-ruin-house, label: "Ruin · Roofless baserri", blueprint: ruin-house }
+  - { id: zuraldi-ruin-tower, label: "Ruin · Old casa-torre", blueprint: ruin-tower }
+  - { id: zuraldi-ruin-hall, label: "Ruin · Deserted ermita hall", blueprint: ruin-hall }
+  - { id: zuraldi-ruin-wall, label: "Ruin · Fallen terrace wall", blueprint: ruin-wall }
 styles:
   baserri: &baserri { kind: curved-volume, surface: plaster, facade: plain, stonework: ashlar, thickness: 0.45, shutters: true, windowBoxes: true, chimney: true, ivyDensity: 0.12, age: 0.25, base: { style: plinth, height: 0.9, out: 0.08 } }
   stone: &stone { kind: curved-volume, surface: masonry, stonework: fieldstone, thickness: 0.5, shutters: true, windowBoxes: false, chimney: false, ivyDensity: 0.2, age: 0.35 }

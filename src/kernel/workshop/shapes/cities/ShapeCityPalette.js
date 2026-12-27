@@ -1,4 +1,5 @@
 import { TEXTURE_METRES } from '../../../assets/godsEnd/houseTextureData.js';
+import { WORKSHOP_PBR_PRESETS } from '../../ProceduralWorkshopPbrPresets.js';
 import { WORKSHOP_UV_DENSITY } from '../../WorkshopProjectedUv.js';
 
 /**
@@ -16,13 +17,17 @@ const shade = (hex, k) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice
 /**
  * One realm material. `color` is the albedo itself (the shapes' vertex colours only add
  * near-neutral occlusion), so it should sit near the workshop defaults' brightness. An optional
+ * `scan` lays the relief of one of the scanned rocks over it, and
  * `surface` multiplies in a generated texture set, which is dark; it suits only pale colours.
  */
 function preset(realm, slot, entry) {
   const surface = entry.surface;
+  const scan = entry.scan ? WORKSHOP_PBR_PRESETS[entry.scan] : null;
+  if (entry.scan && !scan) throw new Error(`Unknown scan: ${entry.scan}.`);
   return {
     id: `${realm}-${slot}`, label: `${entry.label ?? `${realm} ${slot}`}`.slice(0, 64), family: SLOTS[slot],
     ...(surface ? { proceduralSurface: surface, repeat: Math.min(16, Math.max(0.1, 1 / (TEXTURE_METRES[surface] * WORKSHOP_UV_DENSITY))) } : {}),
+    ...(scan ? { pbrAsset: { ...scan.pbrAsset, relief: true }, repeat: entry.repeat ?? scan.repeat } : {}),
     baseColor: entry.color ?? '#ffffff', tint: entry.tint ?? '#ffffff',
     roughness: entry.roughness ?? (slot === 'glass' ? 0.35 : slot === 'metal' ? 0.45 : 0.9),
     metalness: entry.metalness ?? (slot === 'metal' ? 0.65 : slot === 'glass' ? 0.2 : 0),

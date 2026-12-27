@@ -21,6 +21,18 @@ The Lab's villages also contain the author's [NPCs](https://github.com/danielsob
 [textures](https://github.com/danielsobrado/drusniel-procedural-textures) (Apache-2.0, the others MIT).
 They are parts of the Lab only, not of the library.
 
+## Sounds
+
+The music in `public/audio/music/` was made with ElevenLabs Music for the
+[Drusniel world builder](https://github.com/danielsobrado/drusniel-world-builder) and is reused here by its author. It is not CC0: it falls
+under the ElevenLabs terms of the account that made it. The short sounds are CC0 1.0:
+
+| In `public/audio/` | Source |
+|---|---|
+| `gravel-1` | [Steps on gravel](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud), kddekadenz |
+| `gravel-2`, `gravel-3`, `leaves-1`, `leaves-2` | [Fantozzi's footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone), Fantozzi |
+| `page`, `done`, `raise` | OpenGameArt.org, from the CC0 bank of the world builder |
+
 ## Textures
 
 All are CC0 1.0 Universal, so no credit is required. They were made smaller, converted to WebP, and some

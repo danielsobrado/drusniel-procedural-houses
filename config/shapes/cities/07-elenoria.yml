@@ -68,6 +68,11 @@ kit:
   - { id: elenoria-house-row, label: "House · Bough-street row", blueprint: house-row }
   - { id: elenoria-plaza-fountain, label: "Plaza · Moonwell glade", blueprint: plaza-fountain }
   - { id: elenoria-plaza-market, label: "Plaza · Leaf-market ring", blueprint: plaza-market }
+  - { id: elenoria-post-watch, label: "Post · Ranger post", blueprint: post-watch }
+  - { id: elenoria-ruin-house, label: "Ruin · Overgrown home", blueprint: ruin-house }
+  - { id: elenoria-ruin-tower, label: "Ruin · Overgrown ranger watch", blueprint: ruin-tower }
+  - { id: elenoria-ruin-hall, label: "Ruin · Lost grove hall", blueprint: ruin-hall }
+  - { id: elenoria-ruin-wall, label: "Ruin · Root-split wall", blueprint: ruin-wall }
 styles:
   grown: &grown { kind: curved-volume, surface: planks, thickness: 0.28, taper: 0.9, shutters: false, windowBoxes: true, chimney: false, ivyDensity: 0.9, age: 0.18, base: { style: batter, height: 0.7, out: 0.25 } }
 presets:

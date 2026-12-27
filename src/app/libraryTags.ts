@@ -23,7 +23,7 @@ export function designTags(): Record<string, DesignTags> {
     const { parts, reason } = editableParts(recipe, NO_EDITS);
     const levels = volumesOf(recipe).filter((volume) => volume.kind === 'curved-volume' && volume.interior !== 'none').map((volume) => volume.levels ?? 1);
     return [id, {
-      use: contextOf(id)?.use ?? '',
+      use: /ruin/u.test(id) ? 'ruin' : id.includes('-post-') ? 'post' : contextOf(id)?.use ?? '',
       storeys: Math.max(0, ...hosts.map(({ tops }) => tops.length), ...levels),
       pull: kind === 'archetype' || parts.some(({ grips }) => grips.length > 0),
       build: reason === null

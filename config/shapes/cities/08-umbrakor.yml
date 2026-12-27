@@ -6,7 +6,7 @@ group: Umbra'kor · dark-elf caverns
 palette:
   recipe: { style: granite, finish: masonry, topStyle: slate, weathering: 0.4, irregularity: 0.3 }
   masonry: { color: "#4a4852", roughness: 0.82, normal: 1.2, label: Cavern basalt }
-  plaster: { color: "#56545c", label: Ash render }
+  plaster: { color: "#3b3a47", roughness: 0.7, normal: 1.9, scan: pbr-cave-rock, label: Hewn black basalt }
   planks: { color: "#3a3036", label: Blackwood }
   roof: { color: "#2d2c33", roughness: 0.7, label: Basalt shingle }
   trim: { color: "#4d4b58", roughness: 0.7, label: Violet dressing }
@@ -15,9 +15,9 @@ palette:
   glass: { color: "#8762c4", roughness: 0.25, label: Violet phosphor glass }
 style:
   details: [windows, buttresses, balcony, turret]
-  surroundings: [path, yard]
+  surroundings: [crag, path, yard]
   yard: { surface: masonry, height: 1.5, depth: 4.2 }
-  surface: masonry
+  surface: plaster
   stonework: ashlar
   facade: plain
   corner: 0.12
@@ -67,6 +67,11 @@ kit:
   - { id: umbrakor-house-row, label: "House · Terrace-street row", blueprint: house-row }
   - { id: umbrakor-plaza-fountain, label: "Plaza · Black-water basin court", blueprint: plaza-fountain }
   - { id: umbrakor-plaza-market, label: "Plaza · House market cross", blueprint: plaza-market }
+  - { id: umbrakor-post-toll, label: "Post · Deep-road post", blueprint: post-toll }
+  - { id: umbrakor-ruin-house, label: "Ruin · Exile's house", blueprint: ruin-house }
+  - { id: umbrakor-ruin-tower, label: "Ruin · Silent warden tower", blueprint: ruin-tower }
+  - { id: umbrakor-ruin-hall, label: "Ruin · Struck-out temple hall", blueprint: ruin-hall }
+  - { id: umbrakor-ruin-wall, label: "Ruin · Collapsed ward wall", blueprint: ruin-wall }
 styles:
   basalt: &basalt { kind: curved-volume, surface: masonry, stonework: ashlar, thickness: 0.5, shutters: false, windowBoxes: false, chimney: false, ivyDensity: 0, age: 0.35, base: { style: plinth, height: 0.68, out: 0.12 } }
 presets:

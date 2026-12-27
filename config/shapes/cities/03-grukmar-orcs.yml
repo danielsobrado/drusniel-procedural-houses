@@ -64,6 +64,13 @@ kit:
   - { id: grukmar-orc-house-row, label: "House · Clan row-houses", blueprint: house-row }
   - { id: grukmar-orc-plaza-fountain, label: "Plaza · Totem water pit", blueprint: plaza-fountain }
   - { id: grukmar-orc-plaza-market, label: "Plaza · Raid-spoils market", blueprint: plaza-market }
+  - { id: grukmar-orc-post-watch, label: "Post · Orc watch post", blueprint: post-watch }
+  - { id: grukmar-orc-post-toll, label: "Post · Orc road gate", blueprint: post-toll }
+  - { id: grukmar-orc-post-camp, label: "Post · Orc war camp", blueprint: post-camp }
+  - { id: grukmar-orc-ruin-house, label: "Ruin · Raided hearth", blueprint: ruin-house }
+  - { id: grukmar-orc-ruin-tower, label: "Ruin · Toppled drum tower", blueprint: ruin-tower }
+  - { id: grukmar-orc-ruin-hall, label: "Ruin · Broken clan hall", blueprint: ruin-hall }
+  - { id: grukmar-orc-ruin-wall, label: "Ruin · Broken ridge wall", blueprint: ruin-wall }
 styles:
   hall: &hall { kind: curved-volume, surface: masonry, stonework: fieldstone, thickness: 0.6, taper: 0.93, shutters: false, windowBoxes: false, chimney: true, ivyDensity: 0.05, age: 0.7, base: { style: batter, height: 1, out: 0.35 } }
   logs: &logs { kind: curved-volume, surface: planks, thickness: 0.22, chimney: false, windowBoxes: false, shutters: false, age: 0.7 }

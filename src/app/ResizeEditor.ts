@@ -14,6 +14,8 @@ export interface ResizeHost {
   commit(project: Project): void;
   /** A pull began or ended. Until it ends the project is still the old one. */
   pulling(on: boolean): void;
+  /** A pull changed what is asked for. */
+  stepped(): void;
   /** What stopped the last pull, or null when nothing did. */
   refused(reason: string | null): void;
 }
@@ -223,6 +225,7 @@ export class ResizeEditor {
     const step = pull.follow(this.sight(event), this.joins !== event.shiftKey);
     if (!step || (step.text === pull.step.text && step.project === pull.step.project)) return;
     pull.step = step;
+    this.host.stepped();
     pull.asked ||= event.timeStamp;
     this.stage.invalidate();
   }

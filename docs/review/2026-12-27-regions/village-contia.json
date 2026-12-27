@@ -1,0 +1,72 @@
+{
+  "shot": {
+    "mode": "village",
+    "village": {
+      "people": "contia"
+    },
+    "time": "morning",
+    "camera": {
+      "street": 1.65
+    }
+  },
+  "triangles": 1241282,
+  "drawCalls": 152,
+  "generator": "2ad0e476b3fd03bb",
+  "recipe": "3b4ce5bda199",
+  "seed": 7,
+  "time": "morning",
+  "scene": {
+    "look": "designed",
+    "time": "morning",
+    "sun": 32,
+    "turn": -28,
+    "power": 1,
+    "exposure": 1,
+    "fog": 0.24,
+    "dusk": 0,
+    "rays": 0.5,
+    "snow": 0,
+    "flakes": 0,
+    "wet": 0,
+    "moss": 1,
+    "grime": 1,
+    "wear": 1,
+    "ground": "cobble",
+    "blades": 0.7,
+    "figure": false,
+    "wireframe": false
+  },
+  "camera": {
+    "position": [
+      -32.002,
+      2.85,
+      20.006
+    ],
+    "target": [
+      -21.799,
+      2.737,
+      13.627
+    ],
+    "fieldOfView": 40
+  },
+  "backend": "WebGPU",
+  "pixels": [
+    1280,
+    800
+  ],
+  "scale": 1,
+  "pixelRatio": 1,
+  "browser": "Chrome/159.0.0.0 Safari/537.36",
+  "buildSteps": {
+    "shape": 235,
+    "weld": 32,
+    "occlusion": 54,
+    "eaves": 45
+  },
+  "commit": "3433022+changes",
+  "cache": "same page",
+  "window": [
+    1280,
+    800
+  ]
+}

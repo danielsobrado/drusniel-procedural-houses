@@ -10,9 +10,24 @@ mouse and on a phone.
 
 The headings V0.2 and V0.1 mark stages of the Lab, newest first. Each picture was rendered from the code of that stage.
 
+## Since V0.2: ten regions in any land
+
+- **Every region builds in its own way.** Wyrmreach in lava rock and obsidian, Frostgard in logs and in blocks of ice, Contia in tall German
+  half-timber, Zuraldi in whitewashed Basque farmhouses, Elenoria in grown wood. Stonehold is hewn out of granite and Umbra'kor out of black rock, with the living rock still behind the houses.
+- **Ruins and outposts:** each region has a fallen house, tower, hall and wall, and orcs and goblins have watch posts, road gates and camps.
+- **The land has its say:** *Scene, Land and climate* puts a house or a whole village into one of Azgaar's 13 biomes, at any height, humidity and way to the
+  sea. Roofs grow steep under snow and flat in the desert, the wet lifts houses on stilts, the coast shortens eaves and bleaches boards, and each people answers in its own way.
+- **Music of each region, and some sounds** for building. Both have a volume of their own.
+- **Quick to come back to:** a village that was shown before stands again in about 1.3 s instead of 5, houses share their textures, and what is
+  kept has a limit in bytes.
+
+![Ten regions, eight kinds of building each](docs/images/regions.jpg)
+
+![The same houses in other lands](docs/images/lands.jpg)
+
 ## V0.2 step inside
 
-- **Every house can be walked,** outside and indoors: all 424 designs, in the village and among your own walls too. Rooms are furnished, and
+- **Every house can be walked,** outside and indoors: every design, in the village and among your own walls too. Rooms are furnished, and
   stairs and ladders lead to those upstairs.
 - **Sunbeams indoors:** the sun falls through the windows in dusty beams and lies on the floor in the shape of the panes. At night there is
   candlelight. *Sunbeams indoors* says how dusty the air is.
@@ -37,7 +52,7 @@ npm install
 npm run dev
 ```
 
-- **House:** 424 designs to start from. Change the shape, roofs, materials, age and seed, shuffle with locks on what should stay,
+- **House:** 485 designs to start from. Change the shape, roofs, materials, age and seed, shuffle with locks on what should stay,
   give single walls and roofs a material of their own, and compare two versions: what differs is listed, and one can take the shape or the materials of the other.
 - **Library:** mark favourites, come back to recent designs, and filter by use, storeys and what can be changed.
 - **Tap a roof, a wall or a window** and it says whose it is. Shape, Paint and Walk then start from there, and it stays chosen when the house is built again.
@@ -107,7 +122,7 @@ npm run verify
 npm run pack:check
 ```
 
-`verify` runs the configuration check, all tests and both builds. `npm run test:every` walks through every room of all 424 designs, which
+`verify` runs the configuration check, all tests and both builds. `npm run test:every` walks through every room of all 485 designs, which
 takes some minutes. `pack:check` installs the packed library in a separate project
 and uses it there.
 

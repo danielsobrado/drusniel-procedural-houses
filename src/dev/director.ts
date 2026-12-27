@@ -1,11 +1,12 @@
 import type { App } from '../app/App';
-import { lookOf, recipeOf, startProject, withPeople, withPreset, type Project, type SceneLook, type StageMode, type VillageLook } from '../app/Project';
+import { lookOf, recipeOf, startProject, withPeople, withPreset, withSite, type Project, type SceneLook, type StageMode, type VillageLook } from '../app/Project';
 import { wallsOfExample } from '../app/walls';
 import { LAB, type TimeId } from '../config/labConfig';
 import { GENERATOR_VERSION } from '../library/generatorVersion.generated';
 import { normalizeHouseEdits, type HouseEditsInput } from '../library/extend/index';
 import { serializeHouseRecipe } from '../library/HouseRecipe';
 import { HOUSE_PRESETS } from '../library/presets';
+import { normalizeHouseSite, type HouseSite } from '../library/site';
 
 type Triple = readonly [number, number, number];
 
@@ -18,6 +19,8 @@ export interface Shot {
   /** Walls pulled out and extensions added by hand. */
   readonly edits?: HouseEditsInput;
   readonly reshape?: Record<string, number>;
+  /** The place it stands in, such as `{ "biome": "taiga", "height": 900 }`. */
+  readonly site?: HouseSite;
   readonly village?: Partial<VillageLook>;
   /** One of the walls to start from, such as `ways`. */
   readonly walls?: string;
@@ -76,7 +79,7 @@ async function until(ready: () => boolean, what: string): Promise<void> {
   }
 }
 
-function projectOf({ mode, design, recipe, edits, reshape, village, walls, time, scene }: Shot): Project {
+function projectOf({ mode, design, recipe, edits, reshape, village, walls, time, scene, site }: Shot): Project {
   if (design && !HOUSE_PRESETS.some(({ id }) => id === design)) throw new Error(`There is no design called ${design}.`);
   if (time && !(time in LAB.times)) throw new Error(`There is no time called ${time}, only ${Object.keys(LAB.times).join(', ')}.`);
   if (village?.people && !(village.people in LAB.peoples)) throw new Error(`There is no people called ${village.people}, only ${Object.keys(LAB.peoples).join(', ')}.`);
@@ -84,7 +87,9 @@ function projectOf({ mode, design, recipe, edits, reshape, village, walls, time,
   if (walls && !example) throw new Error(`There are no walls called ${walls}, only ${LAB.walls.examples.map(({ id }) => id).join(', ')}.`);
   const start = startProject();
   const placed = design ? withPreset(start, design) : start;
-  const project = village?.people ? withPeople(placed, village.people) : placed;
+  if (site && !normalizeHouseSite(site)) throw new Error(`There is no biome called ${String(site.biome)}.`);
+  const home = { ...(village?.people ? withPeople(placed, village.people) : placed), mode: mode ?? 'house' };
+  const project = site ? withSite(home, site) : home;
   return {
     ...project,
     mode: mode ?? (example ? 'walls' : 'house'),

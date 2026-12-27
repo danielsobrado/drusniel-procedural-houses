@@ -67,6 +67,13 @@ kit:
   - { id: grukmar-goblin-house-row, label: "House · Stilt row", blueprint: house-row }
   - { id: grukmar-goblin-plaza-fountain, label: "Plaza · Rain-barrel square", blueprint: plaza-fountain }
   - { id: grukmar-goblin-plaza-market, label: "Plaza · Barter cross", blueprint: plaza-market }
+  - { id: grukmar-goblin-post-watch, label: "Post · Goblin lookout post", blueprint: post-watch }
+  - { id: grukmar-goblin-post-toll, label: "Post · Goblin bridge toll", blueprint: post-toll }
+  - { id: grukmar-goblin-post-camp, label: "Post · Goblin salvage camp", blueprint: post-camp }
+  - { id: grukmar-goblin-ruin-house, label: "Ruin · Sunken hut footing", blueprint: ruin-house }
+  - { id: grukmar-goblin-ruin-tower, label: "Ruin · Drowned lookout", blueprint: ruin-tower }
+  - { id: grukmar-goblin-ruin-hall, label: "Ruin · Silted barter hall", blueprint: ruin-hall }
+  - { id: grukmar-goblin-ruin-wall, label: "Ruin · Washed-out dyke", blueprint: ruin-wall }
 styles:
   hut: &hut { kind: curved-volume, surface: planks, thickness: 0.16, shutters: true, windowBoxes: false, chimney: false, ivyDensity: 0.3, age: 0.75, taper: 1.04 }
   deck: &deck { kind: traversal, mode: walkway, support: piers, railing: true, style: { floor: timber, supports: timber, railing: timber } }
