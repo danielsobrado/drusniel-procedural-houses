@@ -1,49 +1,19 @@
-/* Wide screens: library, viewport and inspector side by side. */
+/* The scene fills the window; everything else lies on it. */
 .app-shell {
-  --bar: 48px;
+  --bar: 74px;
   --tabs: 52px;
 
   position: fixed;
   inset: 0;
-  display: grid;
-  grid-template: var(--bar) auto minmax(0, 1fr) / 272px minmax(0, 1fr) 320px;
-  grid-template-areas:
-    "bar bar bar"
-    "library stage tabs"
-    "library stage inspector";
   background: var(--ground);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
 
-.topbar {
-  z-index: 6;
-  grid-area: bar;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  padding: 0 10px;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
-}
+.topbar { z-index: 6; display: flex; align-items: center; }
 
-.brand {
-  margin-right: auto;
-  padding: 0 6px;
-  font-size: var(--text-title);
-  font-weight: 620;
-  letter-spacing: -0.01em;
-}
-
-.mode-switch { margin: 0 auto 0 10px; }
-
-.viewport {
-  position: relative;
-  grid-area: stage;
-  overflow: hidden;
-  min-width: 0;
-}
+.viewport { position: absolute; inset: 0; overflow: hidden; }
 
 .lab-canvas {
   position: absolute;
@@ -54,14 +24,25 @@
   touch-action: none;
 }
 
-.tabs {
-  grid-area: tabs;
-  display: flex;
-  height: var(--tabs);
-  border-left: 1px solid var(--line);
-  background: var(--panel);
+/* Worked out on each tile, from its own colour. */
+:is(.topbar, .steps) button, .tab, .tool-rail, .mode-switch {
+  --stone: linear-gradient(color-mix(in srgb, var(--tile), #fff 22%), color-mix(in srgb, var(--tile), #4a402e 9%));
 }
 
+/* What a tool is for shows in its colour. */
+[data-mode="house"], [data-panel="library"] { --tile: #dfb08c; }
+[data-mode="village"], [data-panel="shape"] { --tile: #dcc182; }
+[data-mode="walls"], [data-panel="surface"] { --tile: #c9c2b2; }
+[data-mode="walk"], [data-panel="scene"] { --tile: #b3c691; }
+[data-command="reroll"], [data-panel="look"] { --tile: #d8a29a; }
+[data-command="camera"] { --tile: #a2b8c4; }
+[data-command="compare"], [data-panel="material"] { --tile: #b9aecb; }
+[data-command="panels"] { --tile: #93bfae; }
+[data-panel="light"] { --tile: #e6cd77; }
+[data-command="share"] { --tile: #c6cf9f; }
+[data-command="export"] { --tile: #d3b996; }
+
+.tabs { display: flex; height: var(--tabs); background: var(--panel); }
 .tabs [data-panel="library"] { display: none; }
 
 .sheet {
@@ -71,8 +52,6 @@
   background: var(--panel);
 }
 
-.library-sheet { grid-area: library; border-right: 1px solid var(--line); }
-.inspector-sheet { grid-area: inspector; border-left: 1px solid var(--line); }
 .sheet-handle { display: none; }
 
 .panel {
@@ -101,9 +80,93 @@
   scrollbar-color: var(--raised-strong) transparent;
 }
 
+/* Wide screens: one row of tiles at the foot of the scene, and panels that float beside it. */
 @media (min-width: 1024px) and (min-height: 500px) {
-  [data-panels="hidden"].app-shell { grid-template-columns: 0 minmax(0, 1fr) 0; }
-  [data-panels="hidden"] :is(.tabs, .sheet) { display: none; }
+  .app-shell { --middle: 50%; }
+  [data-panels="shown"].app-shell { --middle: calc(50% - 24px); }
+
+  .topbar {
+    position: absolute;
+    bottom: 0;
+    left: var(--middle);
+    gap: 5px;
+    align-items: flex-end;
+    height: var(--bar);
+    padding-bottom: 14px;
+    transform: translateX(-50%);
+  }
+  .topbar .mode-switch, .topbar .tool-rail { position: static; display: flex; overflow: visible; gap: 5px; align-items: flex-end; padding: 0; background: none; }
+  .topbar .mode-switch { margin: 0 9px; }
+  .topbar .tool-rail { margin-right: 9px; }
+  .topbar button {
+    position: relative;
+    display: grid;
+    flex: none;
+    width: 42px;
+    height: 42px;
+    min-height: 0;
+    place-items: center;
+    padding: 0;
+    border-radius: 9px;
+    background: var(--stone);
+    box-shadow: var(--stone-edge);
+    color: #3d3a33;
+    transition: width 140ms, height 140ms;
+  }
+  .topbar button .icon { width: 23px; height: 23px; transition: width 140ms, height 140ms; }
+  .topbar button span { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
+  /* What is chosen stands out of the row. */
+  .app-shell .topbar button[aria-pressed="true"] { width: 56px; height: 55px; background: var(--stone); color: #23211c; }
+  .topbar button[aria-pressed="true"] .icon { width: 32px; height: 32px; }
+  .topbar button:hover:not(:disabled) { background: var(--stone); filter: brightness(1.07); }
+  .topbar button:active:not(:disabled) { transform: translateY(1px); }
+  .topbar button:disabled { opacity: 1; color: rgb(61 58 51 / 0.36); }
+  .topbar button[data-tip]:is(:hover, :focus-visible)::after {
+    position: absolute;
+    z-index: 1;
+    bottom: calc(100% + 9px);
+    left: 50%;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: var(--panel);
+    box-shadow: 0 2px 8px rgb(20 18 12 / 0.35);
+    color: var(--ink);
+    font-size: var(--text);
+    font-weight: 540;
+    white-space: nowrap;
+    content: attr(data-tip);
+    pointer-events: none;
+    transform: translateX(-50%);
+  }
+
+  /* A step back and a step on hang over the scene. */
+  .steps { position: absolute; z-index: 3; top: 10px; left: var(--middle); display: flex; gap: 6px; transform: translateX(-50%); }
+  .steps .icon-button { width: 44px; height: 38px; background: none; color: #fff; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.55)); }
+  .steps .icon-button:hover:not(:disabled) { background: rgb(255 255 255 / 0.2); }
+  .steps .icon { width: 27px; height: 27px; stroke-width: 2.6; }
+  .viewport > .compare-bar { top: 54px; }
+
+  .sheet, .tabs { position: absolute; z-index: 5; box-shadow: 0 0 0 1px rgb(66 60 48 / 0.4), 0 8px 26px rgb(20 18 12 / 0.3); }
+  .sheet { overflow: hidden; bottom: 14px; border-radius: 14px; }
+  .library-sheet { top: 14px; left: 14px; width: 272px; }
+  .inspector-sheet { top: calc(14px + var(--tabs)); right: 14px; width: 320px; border-radius: 0 0 14px 14px; }
+  .tabs { z-index: 6; top: 14px; right: 14px; overflow: hidden; width: 320px; border-radius: 14px 14px 0 0; box-shadow: 0 0 0 1px rgb(66 60 48 / 0.4); }
+  [data-panels="hidden"] :is(.tabs, .sheet), [data-panels="hidden"] :is(.stage-label p, .performance-hud) { display: none; }
+  [data-panels="shown"] .stage-label { left: 302px; }
+  [data-panels="shown"] .performance-hud { top: 64px; bottom: auto; left: 302px; }
+  .viewport > :is(.wall-bar, .paint-bar, .quick-bar) { bottom: calc(var(--bar) + 4px); left: var(--middle); }
+  .app-shell > .toast, .viewport > .compare-bar { left: var(--middle); }
+  .viewport > .walk-help { bottom: 26px; }
+}
+
+@media (min-width: 1024px) and (max-width: 1399px) and (min-height: 500px) {
+  /* Between two panels there is less room: smaller tiles, and what the menu holds as well stays there. */
+  [data-panels="shown"] .topbar, [data-panels="shown"] .topbar :is(.mode-switch, .tool-rail) { gap: 3px; }
+  [data-panels="shown"] .topbar :is(.mode-switch, .tool-rail) { margin: 0 4px 0 0; }
+  [data-panels="shown"] .topbar button { width: 36px; height: 38px; }
+  [data-panels="shown"] .topbar button[aria-pressed="true"] { width: 44px; height: 47px; }
+  [data-panels="shown"] .topbar :is([data-command="share"], [data-command="export"]) { display: none; }
+  [data-panels="shown"] .viewport > :is(.wall-bar, .paint-bar, .quick-bar) { max-width: calc(100% - 650px); }
 }
 .button[aria-pressed="true"] { background: var(--raised-strong); }
 
@@ -137,22 +200,62 @@
   background: var(--overlay);
 }
 
-.tool-rail .icon-button { width: 40px; height: 40px; border-radius: 0; }
+.tool-rail .icon-button { width: 40px; height: 40px; }
 
 .compare-bar {
   position: absolute;
   z-index: 3;
   top: 12px;
   left: 50%;
-  display: flex;
-  gap: 4px;
   padding: 4px;
   border-radius: calc(var(--radius) + 4px);
   background: var(--overlay);
   transform: translateX(-50%);
 }
 
+.compare-row { display: flex; gap: 4px; align-items: center; }
 .compare-bar .segmented button { min-width: 48px; font-weight: 700; }
+.compare-more { display: none; gap: 10px; width: min(430px, calc(100vw - 32px)); padding: 6px; }
+.compare-bar.is-open .compare-more { display: grid; }
+.compare-more table { display: block; overflow: auto; max-height: min(260px, 34vh); border-collapse: collapse; font-size: var(--text-small); }
+.compare-more :is(th, td) { padding: 5px 14px 5px 0; border-top: 1px solid var(--line); font-weight: 400; text-align: left; vertical-align: top; }
+.compare-more thead th { border: 0; color: var(--ink-soft); }
+.compare-more tbody th { width: 60%; }
+
+/* What is on its way. A short wait needs no words. */
+.stage-state {
+  position: absolute;
+  z-index: 3;
+  top: 56px;
+  left: var(--middle, 50%);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--overlay);
+  box-shadow: 0 1px 5px rgb(20 18 12 / 0.35);
+  font-weight: 540;
+  animation: arrive 160ms 500ms both;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+@keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
+
+.stage-notice {
+  position: absolute;
+  z-index: 5;
+  top: 56px;
+  left: var(--middle, 50%);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: max-content;
+  max-width: min(520px, calc(100% - 24px));
+  padding: 8px 8px 8px 14px;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: inset 4px 0 0 var(--changed), 0 4px 18px rgb(20 18 12 / 0.4);
+  transform: translateX(-50%);
+}
+.stage-notice p { flex: 1; }
 
 .performance-hud {
   position: absolute;
@@ -174,8 +277,9 @@
   max-width: min(440px, calc(100% - 32px));
   padding: 10px 16px;
   border-radius: 12px;
-  background: var(--ink);
-  color: #1b1c1d;
+  background: var(--panel);
+  box-shadow: 0 2px 10px rgb(20 18 12 / 0.4);
+  color: var(--ink);
   font-weight: 550;
   opacity: 0;
   pointer-events: none;
@@ -215,29 +319,26 @@
 @media (max-width: 1023px), (max-height: 499px) {
   .app-shell {
     --bar: calc(52px + var(--safe-top));
-    --tabs-bar: calc(56px + var(--safe-bottom));
-    display: block;
+    --tabs-bar: calc(60px + var(--safe-bottom));
   }
 
-  .viewport { position: absolute; inset: 0; }
   .viewport::after { top: var(--bar); }
 
-  /* Not quite opaque: Chromium drops the wrong strip of a canvas that lies under
-     an opaque bar, leaving a dark line along the opposite edge. */
-  .topbar, .tabs { background: rgb(29 30 32 / 0.97); }
-
-  .topbar .wide-only, .brand, .performance-hud { display: none; }
+  .topbar .wide-only, .mode-switch .icon, .performance-hud { display: none; }
 
   .topbar {
     position: absolute;
     top: 0;
     right: 0;
     left: 0;
-    gap: 0;
+    gap: 4px;
     height: var(--bar);
-    padding: var(--safe-top) max(2px, var(--safe-right)) 0 max(2px, var(--safe-left));
+    padding: var(--safe-top) max(6px, var(--safe-right)) 0 max(6px, var(--safe-left));
   }
 
+  .topbar > .icon-button, .tool-rail, .mode-switch { background: var(--stone); box-shadow: var(--stone-edge); }
+  .topbar > .icon-button { height: 40px; }
+  .topbar > .icon-button:disabled { opacity: 1; color: rgb(61 58 51 / 0.38); }
   .mode-switch { flex: 0 1 262px; margin: 0 auto; }
   .mode-switch button { flex: 1 1 auto; min-width: 0; padding: 0 3px; }
 
@@ -248,17 +349,21 @@
     bottom: 0;
     left: 0;
     height: var(--tabs-bar);
-    padding: 0 2px var(--safe-bottom);
-    border: 0;
-    border-top: 1px solid var(--line);
+    gap: 4px;
+    padding: 5px 5px calc(5px + var(--safe-bottom));
+    background: none;
   }
+
+  .tabs .tab { border-radius: 9px; background: var(--stone); box-shadow: var(--stone-edge); color: #3d3a33; }
+  .tabs .tab[aria-pressed="true"] { box-shadow: var(--stone-edge), inset 0 0 0 2px var(--accent); color: #23211c; }
 
   .tabs [data-panel="library"] { display: grid; }
 
   .stage-label { top: calc(var(--bar) + 10px); left: 8px; }
   .tool-rail { top: calc(var(--bar) + 10px); right: 8px; }
-  .tool-rail .icon-button { width: 46px; height: 46px; }
+  .tool-rail .icon-button { width: 46px; height: 46px; border-radius: 0; }
   .compare-bar { top: calc(var(--bar) + 10px); }
+  .stage-state, .stage-notice { top: calc(var(--bar) + 10px); }
   .viewport:has(.compare-bar:not([hidden])) .stage-label { display: none; }
 
   .sheet {
@@ -323,9 +428,7 @@
     flex-direction: column;
     width: var(--side);
     height: auto;
-    padding: 0 0 var(--safe-bottom) var(--safe-left);
-    border-top: 0;
-    border-right: 1px solid var(--line);
+    padding: 2px 4px calc(4px + var(--safe-bottom)) calc(4px + var(--safe-left));
   }
 
   .stage-label { left: calc(var(--side) + 12px); }

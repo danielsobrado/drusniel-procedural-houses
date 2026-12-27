@@ -1,6 +1,11 @@
 import { LAB } from '../config/labConfig';
 import { normalizeProject, startProject, type Project } from './Project';
 
+/** Why the browser does not keep the project: no room is left, or it does not allow it at all. */
+export type StorageTrouble = 'full' | 'refused';
+/** What was kept last time but could not be read stays under this name, for whoever wants to rescue it. */
+const DAMAGED = `${LAB.app.storageKey}.damaged`;
+
 type Listener = (project: Project, before: Project) => void;
 
 /** The project on stage, with undo, and a copy kept in the browser. */
@@ -11,6 +16,9 @@ export class ProjectStore {
   /** Where the running drag began. */
   private pending: Project | null = null;
   private readonly listeners: Listener[] = [];
+  private trouble: StorageTrouble | null = null;
+  /** Hears when the browser stops keeping the project, and with null when it does so again. */
+  public onTrouble: ((trouble: StorageTrouble | null) => void) | null = null;
 
   public constructor(project: Project) {
     this.present = project;
@@ -92,11 +100,15 @@ export class ProjectStore {
   }
 
   private keep(): void {
+    let trouble: StorageTrouble | null = null;
     try {
       window.localStorage.setItem(LAB.app.storageKey, JSON.stringify(this.present));
-    } catch {
-      // Without storage the project lasts until the page closes.
+    } catch (error) {
+      trouble = (error as Error | null)?.name === 'QuotaExceededError' ? 'full' : 'refused';
     }
+    if (trouble === this.trouble) return;
+    this.trouble = trouble;
+    this.onTrouble?.(trouble);
   }
 
   /** Whether somebody has been here before. */
@@ -108,12 +120,19 @@ export class ProjectStore {
     }
   }
 
-  public static stored(): Project {
+  /** The project of the last visit. One that cannot be read is put aside, not written over. */
+  public static stored(): { readonly project: Project; readonly damaged: boolean } {
+    let text: string | null = null;
     try {
-      const text = window.localStorage.getItem(LAB.app.storageKey);
-      return text ? normalizeProject(JSON.parse(text)) : startProject();
+      text = window.localStorage.getItem(LAB.app.storageKey);
+      return { project: text ? normalizeProject(JSON.parse(text)) : startProject(), damaged: false };
     } catch {
-      return startProject();
+      try {
+        if (text) window.localStorage.setItem(DAMAGED, text);
+      } catch {
+        // There is no room for it.
+      }
+      return { project: startProject(), damaged: text !== null };
     }
   }
 }

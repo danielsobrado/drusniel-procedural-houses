@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu';
 import type { HouseScene } from '../engine/HouseScene';
 import type { LabStage } from '../engine/LabStage';
-import { SizeOverlay } from '../engine/SizeOverlay';
+import { SizeOverlay, type SizeGrip } from '../engine/SizeOverlay';
 import { sketchHouse } from '../library/index';
 import { isFreeForm, recipeOf, type Project } from './Project';
 import type { PartChoice } from '../ui/PartBar';
-import { partsOf, pulledTo, pullHandle, roomOf, sizeHandles, sizeText, WHOLE, type Finished, type SizeHandle } from './resize';
+import { jointAt, partsOf, pulledTo, pullHandle, roomOf, sizeHandles, sizeText, WHOLE, type Finished, type SizeHandle } from './resize';
 
 export interface ResizeHost {
   project(): Project;
@@ -34,6 +34,8 @@ interface Pull {
   asked: number;
 }
 
+const gripOf = (handle: SizeHandle, at = handle.at, text = sizeText(handle, handle.value)): SizeGrip => ({ id: handle.id, at, axis: handle.axis, both: handle.id === 'place', text });
+
 /** Pulls a house to another size by grips on the stage. The project hears of it when the finger lets go. */
 export class ResizeEditor {
   private readonly overlay: SizeOverlay;
@@ -43,6 +45,8 @@ export class ResizeEditor {
   private known: { readonly project: Project; readonly finished: Finished } | null = null;
   private active = false;
   private pull: Pull | null = null;
+  /** Whether a pull is taken to what it nearly meets. Shift turns it round. */
+  public joins = true;
   /** Milliseconds from a move of the finger to the frame that shows it, of the last pulls. */
   public readonly waits: number[] = [];
 
@@ -131,12 +135,19 @@ export class ResizeEditor {
     }
     const { finished } = this.house;
     const project = this.host.project();
-    if (!this.active || !finished) this.handles = [];
+    if (!this.active || !finished) {
+      this.handles = [];
+      this.known = null;
+      this.overlay.frame([]);
+    }
     else if (this.known?.project !== project || this.known.finished.recipe !== finished.recipe) {
-      this.handles = sizeHandles(project, finished, this.selected ?? WHOLE).handles;
+      const { handles, frame } = sizeHandles(project, finished, this.selected ?? WHOLE);
+      this.handles = handles;
+      this.overlay.frame(frame);
       this.known = { project, finished };
     }
-    this.overlay.set(this.handles.map((handle) => ({ id: handle.id, at: handle.at, text: sizeText(handle, handle.value) })));
+    this.overlay.join(null);
+    this.overlay.set(this.handles.map((handle) => gripOf(handle)));
   }
 
   /** Puts the house back as it was. False when nothing was pulled. */
@@ -158,7 +169,7 @@ export class ResizeEditor {
     element.addEventListener('lostpointercapture', this.lost);
     this.stage.controls.enabled = false;
     this.house.beginSketch(handle.outline);
-    this.overlay.set(this.handles.map((entry) => ({ id: entry.id, at: entry.at, text: sizeText(entry, entry.value) })), id);
+    this.overlay.set(this.handles.map((entry) => gripOf(entry)), id);
     this.host.pulling(true);
   }
 
@@ -169,7 +180,7 @@ export class ResizeEditor {
   private move(event: PointerEvent): void {
     const { pull } = this;
     if (!pull) return;
-    const wanted = pulledTo(pull.handle, this.along(pull.handle, event) - pull.from);
+    const wanted = pulledTo(pull.handle, this.along(pull.handle, event) - pull.from, this.joins !== event.shiftKey);
     if (wanted === pull.wanted) return;
     pull.wanted = wanted;
     const { project, value, conflict } = pullHandle(pull.base, pull.handle, wanted);
@@ -188,9 +199,8 @@ export class ResizeEditor {
     const sketch = sketchHouse(recipe);
     this.house.sketch(sketch, roomOf(recipe, finished, sketch));
     const at = handle.at.map((place, axis) => place + (handle.axis[axis] as number) * (value - handle.value) * handle.rate) as unknown as SizeHandle['at'];
-    this.overlay.set(this.handles.map((entry) => (entry.id === handle.id
-      ? { id: entry.id, at, text: sizeText(entry, value, conflict) }
-      : { id: entry.id, at: entry.at, text: sizeText(entry, entry.value) })), handle.id);
+    this.overlay.join(conflict ? null : jointAt(handle, value)?.line ?? null);
+    this.overlay.set(this.handles.map((entry) => (entry.id === handle.id ? gripOf(entry, at, sizeText(entry, value, conflict)) : gripOf(entry))), handle.id);
     // The frame goes out after this task; a message comes right behind it.
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = () => {

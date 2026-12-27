@@ -1,11 +1,15 @@
 import { LAB } from '../config/labConfig';
 
+const RECENT = 8;
 const KEY = `${LAB.app.storageKey}.interface`;
 
 /** Which groups this person keeps folded and locked, and what they need not be asked or told again. It belongs to the device, not the project. */
 export class UiPreferences {
   public readonly folded: Set<string>;
   public readonly locked: Set<string>;
+  /** Designs this person marked, and those they last took, the newest first. */
+  public readonly favourites: Set<string>;
+  public recent: readonly string[];
   private readonly answers: Record<string, boolean>;
 
   public constructor() {
@@ -18,10 +22,18 @@ export class UiPreferences {
     }
     this.folded = new Set(strings(raw.folded));
     this.locked = new Set(strings(raw.locked));
+    this.favourites = new Set(strings(raw.favourites));
+    this.recent = strings(raw.recent).slice(0, RECENT);
     this.answers = Object.fromEntries(Object.entries(raw.answers ?? {}).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean'));
   }
 
-  public flip(set: 'folded' | 'locked', id: string): void {
+  public remember(design: string): void {
+    if (this.recent[0] === design) return;
+    this.recent = [design, ...this.recent.filter((id) => id !== design)].slice(0, RECENT);
+    this.keep();
+  }
+
+  public flip(set: 'folded' | 'locked' | 'favourites', id: string): void {
     const ids = this[set];
     if (!ids.delete(id)) ids.add(id);
     this.keep();
@@ -40,7 +52,7 @@ export class UiPreferences {
 
   private keep(): void {
     try {
-      window.localStorage.setItem(KEY, JSON.stringify({ folded: [...this.folded], locked: [...this.locked], answers: this.answers }));
+      window.localStorage.setItem(KEY, JSON.stringify({ folded: [...this.folded], locked: [...this.locked], favourites: [...this.favourites], recent: this.recent, answers: this.answers }));
     } catch {
       // The choice then lasts until reload.
     }

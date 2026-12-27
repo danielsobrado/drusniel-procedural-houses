@@ -61,6 +61,7 @@ export const RULES: {
   readonly door: number;
   readonly ahead: number;
   readonly under: number;
+  readonly joins: number;
   readonly ridge: number;
   readonly bay: { readonly room: number; readonly gap: number };
   readonly kinds: { readonly wing: ExtensionRules; readonly 'lean-to': ExtensionRules & { readonly wall: number; readonly open: number } };

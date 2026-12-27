@@ -16,10 +16,12 @@ export type PartAction = 'wing' | 'lean-to' | 'porch' | 'turn' | 'raise' | 'post
 export interface PartBarHost {
   select(id: string): void;
   act(action: PartAction): void;
+  /** Whether a pull is taken to what it nearly meets. */
+  join(on: boolean): void;
   close(): void;
 }
 
-const HINT = 'Drag a grip';
+const HINT = 'Drag an arrow';
 const NO_GRIPS = 'These walls stay as they are. Build on to them.';
 
 /** Parts of the house and what can be built on it, below the stage while it is pulled. */
@@ -27,6 +29,7 @@ export class PartBar {
   private readonly bar = document.createElement('section');
   private readonly message = document.createElement('p');
   private readonly rows = document.createElement('div');
+  private joins = true;
   private shown = '';
   private hint = HINT;
   private refusal: string | null = null;
@@ -40,13 +43,18 @@ export class PartBar {
     this.rows.className = 'part-rows';
     const head = document.createElement('header');
     head.innerHTML = `<button class="icon-button" type="button" data-close aria-label="Done" title="Done (Escape)">${icon('check')}</button>`;
+    head.insertAdjacentHTML('afterbegin', '<button class="chip" type="button" data-join aria-pressed="true" title="A pull stops where it meets the eaves, a corner or another part. Shift does the opposite">Join to the house</button>');
     head.prepend(this.message);
     this.bar.append(head, this.rows);
     parent.append(this.bar);
     this.bar.addEventListener('click', ({ target }) => {
-      const { part, act, close } = (target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
+      const { part, act, close, join } = (target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
       if (close !== undefined) host.close();
-      else if (part !== undefined) host.select(part);
+      else if (join !== undefined) {
+        this.joins = !this.joins;
+        this.bar.querySelector('[data-join]')?.setAttribute('aria-pressed', String(this.joins));
+        host.join(this.joins);
+      } else if (part !== undefined) host.select(part);
       else if (act !== undefined) host.act(act as PartAction);
     });
   }

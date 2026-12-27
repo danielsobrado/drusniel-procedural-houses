@@ -47,6 +47,18 @@ export class ExportDialog {
     });
   }
 
+  /** A village is no model of its own: says so, and offers what there is. */
+  public explain(): void {
+    this.dialog.innerHTML = `
+      <header><h2>Take the village with you</h2><button class="icon-button" type="button" data-close aria-label="Close">${icon('close')}</button></header>
+      <div class="dialog-body">
+        <p>A 3D model holds one house or a set of walls. A village has dozens of houses, people and land that a game draws in its own way, so there is no model of it.</p>
+        <p class="group-note">Save the project to open this village again. For a model of one of its houses, pick the design in the library and export it.</p>
+        <button class="button is-primary" type="button" data-command="save" data-close>${icon('save')}<span>Save project</span></button>
+      </div>`;
+    this.dialog.showModal();
+  }
+
   public async open(build: () => Promise<readonly HouseMesh[]>): Promise<void> {
     this.draw(null);
     this.dialog.showModal();

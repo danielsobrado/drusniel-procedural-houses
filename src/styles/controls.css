@@ -26,7 +26,7 @@
 @media (hover: hover) {
   .icon-button:hover:not(:disabled, [aria-pressed="true"]), .tab:hover, .menu-row:hover { background: var(--raised); }
   .button:not(.is-primary):hover, .chip:hover { background: var(--raised-strong); }
-  .button.is-primary:hover { background: #a6d1e1; }
+  .button.is-primary:hover { background: #96301f; }
 }
 
 .icon-button[aria-pressed="true"], .icon-button.is-held {
@@ -233,7 +233,7 @@
   white-space: nowrap;
 }
 
-.chip i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); }
+.chip i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(40 34 22 / 0.3); }
 .chip:has(i) { padding-left: 7px; }
 .chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 
@@ -246,7 +246,7 @@
 /* Pictures to pick from */
 .swatch-field { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; padding: 4px; }
 .swatch { display: grid; gap: 4px; min-width: 0; padding: 0 0 2px; border-radius: var(--radius); color: var(--ink-soft); font-size: var(--text-small); text-align: left; }
-.swatch i { height: 58px; border-radius: var(--radius); background: repeating-linear-gradient(135deg, var(--raised) 0 8px, var(--raised-strong) 8px 16px); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.swatch i { height: 58px; border-radius: var(--radius); background: repeating-linear-gradient(135deg, var(--raised) 0 8px, var(--raised-strong) 8px 16px); box-shadow: inset 0 0 0 1px rgb(40 34 22 / 0.25); }
 .swatch span { overflow: hidden; padding: 0 2px; text-overflow: ellipsis; white-space: nowrap; }
 .swatch[aria-checked="true"] { color: var(--ink); font-weight: 600; }
 .swatch[aria-checked="true"] i { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
@@ -308,6 +308,24 @@
 .tile:is([aria-pressed="true"], [aria-checked="true"]) .tile-picture { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
 .tile:is([aria-pressed="true"], [aria-checked="true"]) .tile-label { color: var(--ink); font-weight: 600; }
 
+.tile-box { position: relative; min-width: 0; }
+.tile-box .tile { width: 100%; }
+/* Shown on the picture under a pointer, and always once it is set. */
+.tile-star { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; color: #fff; opacity: 0; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6)); }
+.tile-star .icon { width: 19px; height: 19px; }
+.tile-star[aria-pressed="true"] .icon { fill: #ffd765; stroke: #5c4310; stroke-width: 1.2; }
+:is(.tile-box:hover .tile-star, .tile-star:focus-visible, .tile-star[aria-pressed="true"]) { opacity: 1; }
+.library-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.library-filters select { min-width: 0; height: var(--target); padding: 0 6px; border: 0; border-radius: var(--radius); background: var(--raised); text-overflow: ellipsis; }
+.library-filters select:last-child { grid-column: 1 / -1; }
+.library-count { display: flex; align-items: center; justify-content: space-between; min-height: var(--target); color: var(--ink-soft); }
+.library-count button { min-height: var(--target); padding: 0 4px; color: var(--accent); font-weight: 560; }
+
+/* What a lock keeps shows before and after the rest is varied. */
+.is-varying .group.is-locked, .has-kept .group.is-locked { border-radius: var(--radius); box-shadow: inset 3px 0 0 var(--changed); background: color-mix(in srgb, var(--changed) 14%, transparent); }
+.has-kept .group.is-locked { animation: kept 2.4s forwards; }
+@keyframes kept { 70% { background: color-mix(in srgb, var(--changed) 24%, transparent); } to { background: transparent; box-shadow: none; } }
+
 .empty-state { padding: 32px 12px; color: var(--ink-soft); line-height: 1.7; text-align: center; }
 .empty-state .button { margin-top: 10px; }
 
@@ -324,10 +342,13 @@
   border-radius: 14px;
   background: var(--panel);
   color: var(--ink);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.45);
+  box-shadow: 0 12px 40px rgb(20 18 12 / 0.35);
 }
 
-.camera-menu { inset: calc(60px + var(--safe-top)) 384px auto auto; }
+@media (min-width: 1024px) and (min-height: 500px) {
+  .popover { inset: auto auto 84px 50%; max-height: calc(100dvh - 104px); }
+  .popover.menu { transform: translateX(30%); }
+}
 .menu-section + .menu-section { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 .menu-row { display: flex; gap: 12px; align-items: center; width: 100%; min-height: max(36px, var(--target)); padding: 0 10px; border-radius: var(--radius); text-align: left; }
 .menu-row[aria-pressed="true"] { color: var(--accent); }
@@ -335,7 +356,7 @@
 .view-grid { display: flex; flex-wrap: wrap; gap: 6px; }
 
 @media (max-width: 1023px), (max-height: 499px) {
-  .camera-menu { right: 62px; }
+  .camera-menu { top: calc(60px + var(--safe-top)); right: 62px; }
 }
 
 .dialog {
@@ -352,6 +373,7 @@
 .dialog header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 6px 20px; background: var(--panel); }
 .dialog h2 { font-size: 18px; font-weight: 640; }
 .dialog-body { padding: 0 20px 22px; }
+.dialog-body p + :is(p, .button) { margin-top: 12px; }
 .dialog-body h3 { margin: 16px 0 6px; color: var(--ink-soft); font-size: var(--text); font-weight: 600; }
 .help-list div { display: flex; gap: 16px; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
 .help-list dd { color: var(--ink-soft); text-align: right; }
@@ -386,3 +408,7 @@
 .chip-field .swatch-field { padding: 4px 4px 6px; }
 .swatch-field { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
 .swatch-field .swatch i { height: 46px; }
+
+@media (pointer: coarse), (max-width: 1023px), (max-height: 499px) {
+  .tile-star { top: 0; right: 0; width: 44px; height: 44px; opacity: 1; }
+}

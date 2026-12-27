@@ -4,6 +4,7 @@ import { COTTAGE_WING, hasOwnWing, settled, stretched, withExtension, withStretc
 import { hostsOf, isAcross, outer, outOfHost, volumesOf, type Host, type Volume } from './hosts';
 import { labelOf, narrowest, pullExtension, topOf } from './rules';
 import { refusal } from './shapeEdits';
+import { stopsOf, type PartStop } from './stops';
 
 type Triple = readonly [number, number, number];
 export type PartMeasure = 'width' | 'depth' | 'place' | 'ridge';
@@ -24,6 +25,8 @@ export interface PartGrip {
   readonly limits: readonly [number, number];
   readonly at: Triple;
   readonly axis: Triple;
+  /** Values at which it meets something of the house: under the eaves, at a corner, level with another part. They may lie off the grid. */
+  readonly stops: readonly PartStop[];
   /** The edits after this measure was pulled to a value, in metres. Everything else stays. */
   pull(value: number): Pulled;
 }
@@ -37,6 +40,8 @@ export interface EditablePart {
   readonly grips: readonly PartGrip[];
   /** Its walls, in the frame of the house: the outline that is shown while it is pulled. */
   readonly outline: readonly Triple[];
+  /** The edges of its walls and its roof, to draw it as a frame. */
+  readonly frame: readonly (readonly [Triple, Triple])[];
   /** Why it has no further storey, or null when it can have one. */
   readonly raise: string | null;
   /** It stands open on posts. */
@@ -55,6 +60,19 @@ const UP: Triple = [0, 1, 0];
 
 function outlineOf(host: Host, x0: number, x1: number, z0: number, z1: number, y: number): Triple[] {
   return ([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as const).map(([x, z]) => { const [wx, wz] = outOfHost(host, x, z); return [wx, y, wz] as const; });
+}
+
+type Place = (along: number, away: number, y: number) => Triple;
+
+/** Edges of a box of walls under a roof whose ridge runs from one place to another. `a` and `b` are its two ends across. */
+function frameOf(place: Place, [a0, a1, b0, b1]: readonly [number, number, number, number], tops: readonly [number, number], ridge: readonly [Triple, Triple] | null, alongB: boolean): (readonly [Triple, Triple])[] {
+  const corners = [[a0, b0], [a1, b0], [a1, b1], [a0, b1]] as const;
+  const at = (index: number, y: number): Triple => place(...corners[index % 4]!, y);
+  const top = (index: number): Triple => at(index, corners[index % 4]![1] === b0 ? tops[0] : tops[1]);
+  const walls = [0, 1, 2, 3].flatMap((index) => [[at(index, 0.03), at(index + 1, 0.03)], [top(index), top(index + 1)], [at(index, 0.03), top(index)]] as const);
+  if (!ridge) return walls;
+  const ends = alongB ? [0, 0, 1, 1] : [0, 1, 1, 0];
+  return [...walls, ridge, ...ends.map((end, index) => [top(index), ridge[end]!] as const)];
 }
 
 /** Steps from where it stands towards `value` for as long as `allowed`, which gives the reason against a step. */
@@ -90,11 +108,16 @@ function extensionPart(host: Host, edits: HouseEdits, extension: HouseExtension,
   const outwards = out > 0 ? (across ? z : x) : negative(across ? z : x);
   const top = topOf(host, extension);
   const rules = RULES.kinds[kind];
+  const stops = stopsOf(host, extension, standing, place);
   const grip = (measure: PartMeasure, label: string, value: number, limits: readonly number[], position: Triple, axis: Triple, change: (value: number) => HouseExtension, read: (extension: HouseExtension) => number): PartGrip => ({
-    measure, label, value, limits: limits as unknown as readonly [number, number], at: position, axis,
+    measure, label, value, limits: limits as unknown as readonly [number, number], at: position, axis, stops: stops[measure],
     pull: (asked) => {
-      const { extension: made, conflict } = pullExtension(host, extension, change, value, snap(asked), standing);
-      return { edits: withExtension(edits, made as HouseExtension), value: read(made as HouseExtension), conflict };
+      const joined = stops[measure].some((stop) => Math.abs(stop.value - asked) < 1e-6);
+      const { extension: made, conflict } = pullExtension(host, extension, change, value, joined ? asked : snap(asked), standing);
+      const reached = read(made as HouseExtension);
+      // The last step of the grid may end a little short of what it would meet there.
+      const last = conflict ? stops[measure].find((stop) => (stop.value - reached) * Math.sign(asked - reached) > 0 && Math.abs(stop.value - reached) < RULES.snap) : undefined;
+      return last ? { edits: withExtension(edits, change(last.value)), value: last.value, conflict } : { edits: withExtension(edits, made as HouseExtension), value: reached, conflict };
     }
   });
   const half = (across ? host.width : host.depth) / 2;
@@ -105,6 +128,9 @@ function extensionPart(host: Host, edits: HouseEdits, extension: HouseExtension,
   const waist = Math.min(WAIST, top * 0.55);
   return {
     id, label: labelOf(extension), kind, posts: extension.posts === true, outline: outlineOf(host, ...plan, host.floor + 0.03),
+    frame: kind === 'wing'
+      ? frameOf(place, [g0, g1, 0, depth], [top, top], [place(at, 0, top + rise), place(at, depth, top + rise)], true)
+      : frameOf(place, [g0, g1, 0, depth], [top + rise, top], null, true),
     raise: kind === 'lean-to' ? 'A lean-to has one storey.' : host.tops.length < 2 ? 'The house has one storey, and a wing is no taller.' : null,
     grips: [
       // The end away from the grip stays where it is.
@@ -123,28 +149,38 @@ interface Own {
   readonly box: { readonly x0: number; readonly x1: number; readonly z0: number; readonly z1: number };
   readonly top: number;
   readonly rise: number;
+  /** The way its ridge runs, and how far a hipped one ends before the wall. Null for a flat roof. */
+  readonly ridge: { readonly along: 'x' | 'z'; readonly short: number } | null;
+  /** Heights over its own floor of the other ridges of the house. */
+  readonly others: readonly { readonly label: string; readonly y: number; readonly at: Triple }[];
   readonly limits: Readonly<Record<'width' | 'depth' | 'ridge', readonly number[]>>;
   readonly refuses: (stretch: HouseStretch) => string | null;
   /** False for walls that nothing can pull: round, leaning, broken or raised ones. */
   readonly pulls: boolean;
 }
 
-function ownPart(host: Host, edits: HouseEdits, { id, label, box, top, rise, limits, refuses, pulls }: Own): EditablePart {
+function ownPart(host: Host, edits: HouseEdits, { id, label, box, top, rise, ridge, others, limits, refuses, pulls }: Own): EditablePart {
   const { x, z } = ways(host);
   const now = edits.stretches[id] ?? {};
   const waist = Math.min(WAIST, top * 0.55);
+  const [mx, mz] = [(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2];
   const at = (u: number, v: number, y: number): Triple => { const [wx, wz] = outOfHost(host, u, v); return [wx, y, wz]; };
   const grip = (measure: PartMeasure, way: 'right' | 'front' | 'rise', name: string, value: number, bounds: readonly number[], position: Triple, axis: Triple): PartGrip => ({
     measure, label: name, value, limits: bounds as unknown as readonly [number, number], at: position, axis,
+    stops: measure !== 'ridge' ? [] : others.map(({ label: other, y, at: there }) => ({ value: Number((y - top).toFixed(3)), label: `level with ${other}`, line: [at(mx, mz, y), there] as const }))
+      .filter((stop) => stop.value > bounds[0]! && stop.value < bounds[1]! && !refuses({ ...now, rise: Number(((now.rise ?? 0) + stop.value - value).toFixed(3)) })),
     pull: (asked) => {
       const stretch = (size: number): HouseStretch => ({ ...now, [way]: Number(((now[way] ?? 0) + size - value).toFixed(3)) });
       const { value: reached, conflict } = reach(value, clamp(asked, bounds), (size) => refuses(stretch(size)));
       return { edits: withStretch(edits, id, stretch(reached)), value: reached, conflict };
     }
   });
-  const [mx, mz] = [(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2];
+  const ends = !ridge ? null : ridge.along === 'x'
+    ? [at(box.x0 + ridge.short, mz, top + rise), at(box.x1 - ridge.short, mz, top + rise)] as const
+    : [at(mx, box.z0 + ridge.short, top + rise), at(mx, box.z1 - ridge.short, top + rise)] as const;
   return {
     id, label, kind: 'house', posts: false, raise: 'Its storeys are part of the design.', outline: outlineOf(host, box.x0, box.x1, box.z0, box.z1, 0.03),
+    frame: frameOf(at, [box.x0, box.x1, box.z0, box.z1], [top, top], ends, ridge?.along === 'z'),
     grips: !pulls ? [] : [
       grip('width', 'right', 'Width', box.x1 - box.x0, limits.width, at(box.x1, mz, waist), x),
       grip('depth', 'front', 'Length', box.z1 - box.z0, limits.depth, at(mx, box.z1, waist), z),
@@ -161,8 +197,11 @@ function ownParts(recipe: HouseRecipe, designed: HouseRecipe, hosts: readonly Ho
       const volume = volumesOf(recipe).find(({ id }) => id === host.id) as Volume;
       const { width, depth } = outer(volume);
       const walls = volume.thickness;
+      const { family, axis } = volume.roof;
       return ownPart(host, edits, {
         id: host.id, label: host.label, pulls: host.pulls, box: { x0: -width / 2, x1: width / 2, z0: -depth / 2, z1: depth / 2 }, top: volume.height, rise: volume.roof.rise,
+        ridge: family === 'gable' || family === 'hip' ? { along: axis === 'width' ? 'x' : 'z', short: family === 'hip' ? Math.min(width, depth) / 2 - 0.05 : 0 } : null,
+        others: hosts.filter((other) => other !== host && other.pulls).map((other) => ({ label: other.label, y: other.ridge + other.floor - host.floor, at: [other.at[0], other.ridge + other.floor, other.at[1]] as const })),
         limits: { width: [least + walls, most + walls], depth: [least + walls, most + walls], ridge },
         refuses: (stretch) => refusal(originals.find(({ id }) => id === host.id)!, originals, stretch)
       });
@@ -175,7 +214,7 @@ function ownParts(recipe: HouseRecipe, designed: HouseRecipe, hosts: readonly Ho
   const { width, depth, ridge: rises } = RULES.wing;
   const rise = (host.roofAt(mx, mz) ?? top) - top;
   return [ownPart(host, edits, {
-    id: COTTAGE_WING, label: 'Front wing', pulls: true, box: wing, top, rise,
+    id: COTTAGE_WING, label: 'Front wing', pulls: true, box: wing, top, rise, ridge: { along: 'z', short: 0 }, others: [],
     // Beside it the house keeps its stair and its door, and its ridge stays the higher.
     limits: { width: [width[0]!, Math.min(width[1]!, host.width - 2.6)], depth, ridge: [rises[0]!, Math.min(rises[1]!, host.ridge - RULES.ridge - top)] },
     refuses: () => null

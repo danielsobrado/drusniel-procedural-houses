@@ -20,11 +20,11 @@ interface Command {
   readonly title?: string;
 }
 
-const MODES: readonly { readonly id: ShownMode; readonly label: string; readonly title: string }[] = [
-  { id: 'house', label: 'House', title: 'One house' },
-  { id: 'village', label: 'Village', title: 'A village of one people' },
-  { id: 'walls', label: 'Walls', title: 'Draw walls and carve them' },
-  { id: 'walk', label: 'Walk', title: 'Walk round what is on stage' }
+const MODES: readonly { readonly id: ShownMode; readonly label: string; readonly icon: IconName; readonly title: string }[] = [
+  { id: 'house', label: 'House', icon: 'house', title: 'One house' },
+  { id: 'village', label: 'Village', icon: 'village', title: 'A village of one people' },
+  { id: 'walls', label: 'Walls', icon: 'walls', title: 'Draw walls and carve them' },
+  { id: 'walk', label: 'Walk', icon: 'walk', title: 'Walk round what is on stage' }
 ];
 
 const TOOLS: readonly Command[] = [
@@ -61,7 +61,7 @@ function required<T extends Element>(root: ParentNode, selector: string): T {
 }
 
 const iconButton = ({ id, label, icon: name, title }: Command): string =>
-  `<button class="icon-button" type="button" data-command="${id}" aria-label="${label}" title="${title ?? label}">${icon(name)}</button>`;
+  `<button class="icon-button" type="button" data-command="${id}" aria-label="${label}" data-tip="${title ?? label}">${icon(name)}</button>`;
 const menuRow = ({ id, label, icon: name }: Command): string =>
   `<button class="menu-row" type="button" data-command="${id}">${icon(name)}<span>${label}</span></button>`;
 const tabButton = (id: Panel, label: string): string =>
@@ -101,24 +101,21 @@ export class Shell {
     host.innerHTML = `
       <div class="app-shell">
         <header class="topbar">
-          <strong class="brand">${escapeHtml(LAB.app.name)}</strong>
           ${iconButton({ id: 'undo', label: 'Undo', icon: 'undo', title: 'Undo (Ctrl Z)' })}
           ${iconButton({ id: 'redo', label: 'Redo', icon: 'redo', title: 'Redo (Ctrl Shift Z)' })}
           <div class="segmented mode-switch" role="group" aria-label="What is on stage">
-            ${MODES.map(({ id, label, title }) => `<button type="button" data-mode="${id}" title="${title}">${label}</button>`).join('')}
+            ${MODES.map(({ id, label, icon: name, title }) => `<button type="button" data-mode="${id}" data-tip="${title}">${icon(name)}<span>${label}</span></button>`).join('')}
           </div>
-          <button class="button wide-only" type="button" data-command="panels" title="Every design and every setting">${icon('library')}Library and settings</button>
-          <button class="button wide-only" type="button" data-command="share">${icon('link')}Share</button>
-          <button class="button wide-only" type="button" data-command="export">${icon('cube')}Export</button>
-          <button class="icon-button" type="button" popovertarget="lab-menu" aria-label="Menu" title="Menu">${icon('more')}</button>
+          <button class="button wide-only" type="button" data-command="panels" data-tip="Every design and every setting">${icon('sliders')}<span>Library and settings</span></button>
+          <button class="button wide-only" type="button" data-command="share" data-tip="Share a link">${icon('link')}<span>Share</span></button>
+          <button class="button wide-only" type="button" data-command="export" data-tip="Export 3D model">${icon('cube')}<span>Export</span></button>
+          <button class="icon-button" type="button" popovertarget="lab-menu" aria-label="Menu" data-tip="Menu">${icon('more')}</button>
         </header>
         <main class="viewport">
           <div class="stage-label"><strong data-role="name" aria-live="polite"></strong><p data-role="detail"></p></div>
           <div class="tool-rail" role="toolbar" aria-label="Tools">${TOOLS.map(iconButton).join('')}</div>
-          <div class="compare-bar" data-role="compare" hidden>
-            <div class="segmented" role="group" aria-label="Version shown"><button type="button" data-side="a">A</button><button type="button" data-side="b">B</button></div>
-            <button class="icon-button" type="button" data-command="compare-end" aria-label="Keep this version" title="Keep this version">${icon('check')}</button>
-          </div>
+          <p class="stage-state" data-role="state" role="status" hidden></p>
+          <div class="stage-notice" data-role="notice" role="alert" hidden></div>
           <div class="walk-stick" aria-hidden="true"><span></span></div>
           <p class="walk-help">W A S D to walk · Shift to run · drag to look</p>
           <p class="performance-hud" data-role="performance"></p>
@@ -144,8 +141,29 @@ export class Shell {
     this.fileInput = required(host, 'input[type="file"]');
     this.sheet = new Sheet(this.root, host.querySelectorAll<HTMLElement>('.sheet-handle'), () => this.openPanel(null));
     this.root.addEventListener('click', (event) => this.handleClick(event));
-    this.compact.addEventListener('change', () => this.openPanel(null));
+    this.compact.addEventListener('change', () => {
+      this.placeTools();
+      this.openPanel(null);
+    });
+    this.placeTools();
     this.openPanel(null);
+  }
+
+  /** The tools are part of the dock where it is wide enough, and stand beside the scene where it is not. */
+  private readonly steps = Object.assign(document.createElement('div'), { className: 'steps' });
+
+  private placeTools(): void {
+    const rail = required<HTMLElement>(this.root, '.tool-rail');
+    const modes = required<HTMLElement>(this.root, '.mode-switch');
+    const steps = [...this.root.querySelectorAll<HTMLElement>('[data-command="undo"], [data-command="redo"]')];
+    if (this.compact.matches) {
+      this.viewport.append(rail);
+      modes.before(...steps);
+    } else {
+      modes.after(rail);
+      this.steps.append(...steps);
+      this.viewport.append(this.steps);
+    }
   }
 
   public onCommand(command: string, callback: () => void): void {
@@ -153,7 +171,7 @@ export class Shell {
   }
 
   /** Clicks on `[data-<name>]` buttons, with the attribute's value. */
-  public onPick(name: 'mode' | 'view' | 'side', callback: (value: string) => void): void {
+  public onPick(name: 'mode' | 'view', callback: (value: string) => void): void {
     this.root.addEventListener('click', ({ target }) => {
       const value = (target as HTMLElement).closest<HTMLElement>(`[data-${name}]`)?.dataset[name];
       if (value !== undefined) callback(value);
@@ -200,10 +218,20 @@ export class Shell {
     this.markTabs();
   }
 
-  /** Shows that the next scene is being built. Brief waits stay unseen. */
-  public setBusy(busy: boolean): void {
-    this.root.classList.toggle('is-busy', busy);
-    this.root.setAttribute('aria-busy', String(busy));
+  /** Says what is still on its way, or null when the scene is ready. Brief waits stay unseen: the style sheet holds the words back. */
+  public setBusy(state: string | null): void {
+    this.root.classList.toggle('is-busy', state !== null);
+    this.root.setAttribute('aria-busy', String(state !== null));
+    const line = this.role('state');
+    line.hidden = state === null;
+    if (state !== null && line.textContent !== state) line.textContent = state;
+  }
+
+  /** A message that stays until it is closed, with one thing to do about it. Null takes it away. */
+  public notice(message: string | null, action?: { readonly label: string; readonly command: string }): void {
+    const notice = this.role('notice');
+    notice.hidden = message === null;
+    notice.innerHTML = message === null ? '' : `<p>${escapeHtml(message)}</p>${action ? `<button class="button is-primary" type="button" data-command="${action.command}">${escapeHtml(action.label)}</button>` : ''}<button class="icon-button" type="button" data-command="notice-close" aria-label="Close">${icon('close')}</button>`;
   }
 
   /** On wide screens the library and the settings can make room for the stage. */
@@ -222,12 +250,6 @@ export class Shell {
 
   public setEnabled(command: string, enabled: boolean): void {
     for (const button of this.root.querySelectorAll<HTMLButtonElement>(`[data-command="${command}"]`)) button.disabled = !enabled;
-  }
-
-  public setCompare(side: 'a' | 'b' | null): void {
-    this.role('compare').hidden = side === null;
-    this.setPressed('compare', side !== null);
-    this.press('side', side ?? '');
   }
 
   public toggleCameraMenu(): void {
@@ -260,7 +282,7 @@ export class Shell {
     return required<HTMLElement>(this.root, `[data-role="${name}"]`);
   }
 
-  private press(name: 'mode' | 'side', value: string): void {
+  private press(name: 'mode', value: string): void {
     for (const button of this.root.querySelectorAll<HTMLElement>(`[data-${name}]`)) button.setAttribute('aria-pressed', String(button.dataset[name] === value));
   }
 
@@ -288,13 +310,13 @@ export class Shell {
   }
 
   private insets(): ViewInsets {
-    if (!this.compact.matches) return { top: 0, right: 0, bottom: 0, left: 0 };
     const size = (selector: string): DOMRect => required<HTMLElement>(this.root, selector).getBoundingClientRect();
+    const paint = Math.max(...[...this.root.querySelectorAll('.paint-bar, .wall-bar, .quick-bar')].map((bar) => bar.getBoundingClientRect().height), 0);
+    if (!this.compact.matches) return { top: 0, right: size('.inspector-sheet').width, bottom: size('.topbar').height + paint, left: size('.library-sheet').width };
     const tabs = size('.tabs');
     const { open } = this.root.dataset;
     const sheet = open === 'none' ? undefined : size(`.${open}-sheet`);
     const top = size('.topbar').height;
-    const paint = Math.max(...[...this.root.querySelectorAll('.paint-bar, .wall-bar, .quick-bar')].map((bar) => bar.getBoundingClientRect().height), 0);
     return this.low.matches
       ? { top, right: sheet?.width ?? 0, bottom: paint, left: tabs.width }
       : { top, right: 0, bottom: Math.max(tabs.height + paint, sheet?.height ?? 0), left: 0 };

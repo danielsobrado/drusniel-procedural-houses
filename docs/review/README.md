@@ -2,11 +2,39 @@
 
 What the Lab looks like and how it is used, version by version, for whoever writes the next plan. Read this page first, then open the
 pictures. The plan they belong to is the [roadmap](../Drusniel-House-Lab-Roadmap.md); its table of packages says what is done, how it was
-verified and what is open. **That plan is not finished yet**: 06 is partly done, 07 has one of three scenes and 08 has not begun.
+verified and what is open. **That plan is not finished yet**: 06 waits for a phone and for people who try it, 07 has one of three scenes and 08 has not begun.
 
 `node tools/review-pictures.mjs docs/review/<date>` takes the `look`, `walls` and `village` pictures again from the same places, so two
 versions can be laid side by side. The `.json` beside each one gives the recipe, seed, camera, light, commit, triangles and draw calls.
-The `use` and `phone` pictures are taken on the way by `tools/check-paths.mjs` and `tools/check-surfaces.mjs`, which work the Lab with a real pointer.
+The `use` and `phone` pictures are taken on the way by `tools/check-editor.mjs`, `tools/check-paths.mjs` and `tools/check-surfaces.mjs`, which work the Lab with a real pointer.
+
+## 2026-12-27, second version · the editor as an old rulebook
+
+How houses, walls and villages look has not changed since the version below, so its `look`, `walls` and `village` pictures still hold. What
+is new is the interface: the scene fills the window, the tools are brass-framed tiles on a wooden board, panels are parchment. Its models are
+the tool rows and white arrows of building games such as Tiny Glade, and the headings and gilt rules of printed role-playing books.
+All pictures are from headless Chrome on one desktop computer; the `phone` ones are phone-sized windows of it: **no phone was used**.
+
+| Picture | What it shows |
+|---|---|
+| [first visit](2026-12-27-editor/use-first-visit.jpg), [phone](2026-12-27-editor/phone-first-visit.jpg) | A newcomer's first screen |
+| [panels](2026-12-27-editor/use-panels.jpg), [phone](2026-12-27-editor/phone-panel.jpg) | Library and settings beside the house |
+| [library](2026-12-27-editor/use-library.jpg), [phone](2026-12-27-editor/phone-library.jpg) | Filtered by use and storeys, with the number found |
+| [locks](2026-12-27-editor/use-lock.jpg) | What a lock keeps shows before anything is varied |
+| [arrows](2026-12-27-editor/use-shape.jpg), [phone](2026-12-27-editor/phone-shape.jpg) | What is held is framed, and pulled by its arrows |
+| [joined](2026-12-27-editor/use-joined.jpg) | A roof is taken to where it meets the house, with a line there |
+| [tried on](2026-12-27-editor/use-tried-on.jpg) | The house wears a material before anybody decides |
+| [compare](2026-12-27-editor/use-compare.jpg), [phone](2026-12-27-editor/phone-compare.jpg) | In what two versions differ, and what one can take from the other |
+| [village export](2026-12-27-editor/use-village-export.jpg), [no room left](2026-12-27-editor/use-storage-full.jpg) | What is said when something cannot be done |
+
+Weak points to be seen in them:
+
+- While a house is pulled it is a plain clay model, with no trace of its materials.
+- The dashed frame of a whole house is a box round everything, stair and chimney included.
+- Where Palatino is missing, as on most Android phones, titles fall back to the serif of the system.
+- On a phone the hint of the first visit covers the name of the design when a panel is open.
+- On a phone held sideways the open list of differences covers the house (844×390).
+- The tiles have line icons. Small painted pictures would say more at a glance.
 
 ## 2026-12-27 · paths that cut their own gates
 

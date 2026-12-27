@@ -8,6 +8,8 @@ import { VillageScene } from '../engine/VillageScene';
 import { Walk, type WalkPlan } from '../engine/Walk';
 import { WallScene } from '../engine/WallScene';
 import { LAB } from '../config/labConfig';
+import { watchLoading } from '../engine/loading';
+import { CompareBar, type Side } from '../ui/CompareBar';
 import { ExportDialog } from '../ui/ExportDialog';
 import { Inspector } from '../ui/Inspector';
 import { LibraryPanel } from '../ui/LibraryPanel';
@@ -20,13 +22,14 @@ import { controlGroups } from '../ui/parameters';
 import { Shell, type ShownMode } from '../ui/Shell';
 import { downloadBlob } from '../utils/download';
 import { baseRecipe, isAltered, presetLabel, recipeOf, resetHouse, startProject, withPreset, type Project, type StageMode } from './Project';
+import { differences, withMaterialsOf, withShapeOf } from './compare';
 import { FLAT_LAND } from './land';
 import { ProjectStore } from './ProjectStore';
 import { ProjectFiles } from './ProjectFiles';
 import { ResizeEditor } from './ResizeEditor';
 import { withPartAction } from './partActions';
 import { readShareLink } from './ShareLink';
-import { isPainted, paintAll, paintFace, partOf, titleOf } from './surfaces';
+import { isPainted, paintAll, paintFace, partOf, titleOf, type PaintScope } from './surfaces';
 import { SurfaceTool } from './SurfaceTool';
 import { UiPreferences } from './UiPreferences';
 import { WallEditor } from './WallEditor';
@@ -73,7 +76,10 @@ export class App {
   private walker: Walk | null = null;
   private painting = false;
   private resizing = false;
-  private compare: { a: Project; b: Project; side: 'a' | 'b' } | null = null;
+  /** `held`: both are seen from the same place in the same light. */
+  private compare: { a: Project; b: Project; side: Side; held: boolean } | null = null;
+  private readonly versions: CompareBar;
+  private loading = false;
   private shownHouse = '';
   private shownVillage = '';
   private framed = '';
@@ -106,7 +112,7 @@ export class App {
       pulling: () => this.draw(),
       refused: (reason) => this.parts.say(reason)
     });
-    this.parts = new PartBar(shell.viewport, { select: (id) => this.choosePart(id), act: (action) => this.actOnPart(action), close: () => this.setResizing(false) });
+    this.parts = new PartBar(shell.viewport, { select: (id) => this.choosePart(id), act: (action) => this.actOnPart(action), join: (on) => { this.resizer.joins = on; }, close: () => this.setResizing(false) });
     this.files = new ProjectFiles(this.builder, () => this.store.project, async () => {
       await this.walls.ready();
       return this.walls.objects;
@@ -115,9 +121,19 @@ export class App {
       project: () => this.store.project,
       groups: () => this.groups(),
       change: (next, commit) => this.store.update(next, commit),
-      cancel: () => this.store.cancel()
+      cancel: () => this.store.cancel(),
+      say: (message) => shell.toast(message)
     }, this.preferences);
-    this.libraryPanel = new LibraryPanel(shell.library, (id) => this.pickPreset(id));
+    this.libraryPanel = new LibraryPanel(shell.library, (id) => this.pickPreset(id), this.preferences);
+    this.versions = new CompareBar(shell.viewport, {
+      show: (side) => this.showSide(side),
+      take: (what) => this.takeOver(what),
+      hold: (held) => {
+        if (this.compare) this.compare.held = held;
+        this.draw();
+      },
+      close: () => this.endCompare()
+    });
     this.surfaces = new SurfaceTool(shell.viewport, stage, this.house, this.builder, {
       project: () => this.store.project,
       purpose: () => (this.store.project.mode !== 'house' || this.walker || this.resizing ? null : this.painting ? 'paint' : 'choose'),
@@ -132,11 +148,8 @@ export class App {
       list: () => void this.surfaces.ready()
     });
     this.paint = new PaintBar(shell.viewport, {
-      pick: (scope, material) => {
-        const { chosen, all } = this.surfaces;
-        const { project } = this.store;
-        if (chosen) this.store.update(scope === 'face' ? paintFace(project, chosen, material) : paintAll(project, all, chosen.family, material));
-      },
+      pick: (scope, material) => this.paintWith(scope, material, true),
+      attempt: (scope, material) => (material === undefined ? this.store.cancel() : this.paintWith(scope, material, false)),
       close: () => this.setPainting(false)
     });
     this.exports = new ExportDialog(shell.root, (level, options) => this.attempt(() => this.files.saveHouse(level, options)));
@@ -150,10 +163,16 @@ export class App {
       return null;
     });
     if (project) window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    project ??= ProjectStore.stored();
+    if (!project) {
+      const { project: last, damaged } = ProjectStore.stored();
+      project = last;
+      if (damaged) notice ||= 'What was kept of your last visit cannot be read. It was put aside, and this is a new start.';
+    }
     const shell = new Shell(host);
     const app = new App(project, await LabStage.open(shell.viewport), shell);
     shell.onInsets((insets) => {
+      // The bars hide while a grip is held. The house must not move under the finger for that.
+      if (app.resizer.pulling) return;
       app.panels = insets;
       app.clearView();
     });
@@ -213,7 +232,17 @@ export class App {
       this.leaveWalk();
       stage.rig.look(side);
     });
-    shell.onPick('side', (side) => this.showSide(side as 'a' | 'b'));
+    store.onTrouble = (trouble) => shell.notice(trouble === null ? null : trouble === 'full'
+      ? 'This browser has no room left to keep your work. Save it as a file, or it is gone when you close the page.'
+      : 'This browser does not let the Lab keep your work. Save it as a file, or it is gone when you close the page.', { label: 'Save project', command: 'save' });
+    let told = false;
+    watchLoading((loading) => {
+      this.loading = loading;
+      this.drawState();
+    }, () => {
+      if (!told) shell.toast('A picture for a material did not load. Reload the page to try again.', 'error');
+      told = true;
+    });
     const commands: Record<string, () => void> = {
       undo: () => store.undo(),
       redo: () => store.redo(),
@@ -235,15 +264,15 @@ export class App {
         shell.setPressed('turntable', stage.turntable);
       },
       compare: () => (this.compare ? this.endCompare() : this.beginCompare()),
-      'compare-end': () => this.endCompare(),
+      'notice-close': () => shell.notice(null),
       share: () => void this.attempt(async () => {
         const message = await this.files.share();
         if (message) shell.toast(message);
       }),
       snapshot: () => void this.attempt(async () => downloadBlob(await stage.picture(), `${this.files.name()}.png`)),
-      export: () => void this.attempt(() => (store.project.mode === 'walls'
+      export: () => (store.project.mode === 'village' ? this.exports.explain() : void this.attempt(() => (store.project.mode === 'walls'
         ? this.files.saveWalls()
-        : this.exports.open(() => this.builder.build(recipeOf(store.project), { levels: ['near', 'middle', 'far'] })))),
+        : this.exports.open(() => this.builder.build(recipeOf(store.project), { levels: ['near', 'middle', 'far'] }))))),
       'export-recipe': () => this.files.saveRecipe(),
       open: () => shell.fileInput.click(),
       save: () => this.files.save(),
@@ -274,6 +303,8 @@ export class App {
   private handleKey(event: KeyboardEvent): void {
     if (event.target instanceof Element && event.target.closest('input, select, dialog')) return;
     const key = event.key.toLowerCase();
+    // A material that is only tried on takes part in nothing else.
+    if (!['tab', 'shift', 'enter', ' '].includes(key)) this.paint.takeOff();
     // While a size is pulled, the only thing to do is to give up.
     if (this.resizer.pulling) {
       if (key === 'escape') this.resizer.cancel();
@@ -358,7 +389,7 @@ export class App {
     shell.setEnabled('redo', canRedo && !pulling);
     shell.setEnabled('reset', project.mode === 'house' && !this.walker && !pulling && isAltered(project));
     // What is on stage during a pull is a sketch of a house that is not decided yet.
-    for (const id of ['export', 'export-recipe', 'save', 'share', 'snapshot']) shell.setEnabled(id, !pulling && (project.mode !== 'village' || !id.startsWith('export')));
+    for (const id of ['export', 'export-recipe', 'save', 'share', 'snapshot']) shell.setEnabled(id, !pulling && (project.mode !== 'village' || id !== 'export-recipe'));
     this.wallEditor.setActive(project.mode === 'walls' && !this.walker);
     this.wallEditor.render();
     this.resizer.render();
@@ -370,6 +401,7 @@ export class App {
     this.drawSurface();
     this.inspector.render();
     this.libraryPanel.render(project);
+    this.drawCompare();
     this.describe();
   }
 
@@ -394,15 +426,20 @@ export class App {
   private async refresh(): Promise<void> {
     const { project } = this.store;
     this.jobs += 1;
-    this.shell.setBusy(true);
+    this.drawState();
     try {
       if (project.mode === 'village') await this.refreshVillage(project);
       else if (project.mode === 'walls') await this.refreshWalls(project);
       else await this.refreshHouse(project);
     } finally {
       this.jobs -= 1;
-      if (this.jobs === 0) this.shell.setBusy(false);
+      this.drawState();
     }
+  }
+
+  /** Nothing is ready before its materials are. The last scene stays until then. */
+  private drawState(): void {
+    this.shell.setBusy(this.jobs > 0 ? 'Building' : this.loading ? 'Loading materials' : null);
   }
 
   /** Builds the house if it is not there yet. False when a newer order overtook it. */
@@ -445,7 +482,8 @@ export class App {
     if (framed !== this.framed) {
       const first = this.framed === '';
       this.framed = framed;
-      this.frame(!first);
+      // Two versions are judged from the same place.
+      if (!this.compare?.held) this.frame(!first);
     }
   }
 
@@ -537,11 +575,18 @@ export class App {
     this.leaveWalk();
     this.surfaces.choose(null);
     if (this.painting) this.setPainting(false);
+    this.preferences.remember(id);
     this.store.update(withPreset(this.store.project, id));
   }
 
   private reroll(): void {
     const { project } = this.store;
+    const locked = project.mode === 'walls' ? null : this.inspector.lockedSeed;
+    if (locked) {
+      this.inspector.showLocks();
+      this.shell.toast(`${locked} is locked, so the seed stays. Open its lock to roll another.`);
+      return;
+    }
     if (project.mode === 'walls') {
       const only = this.wallEditor.selected;
       const list = project.walls.list.map((wall) => (only === null || wall.id === only ? { ...wall, seed: wall.seed + 1, revision: wall.revision + 1 } : wall));
@@ -658,23 +703,50 @@ export class App {
 
   private beginCompare(): void {
     const { project } = this.store;
-    this.compare = { a: project, b: project, side: 'b' };
-    this.shell.setCompare('b');
+    this.compare = { a: project, b: project, side: 'b', held: true };
+    this.drawCompare();
     this.shell.toast('A holds this version. Change something, then switch between A and B.');
   }
 
-  private showSide(side: 'a' | 'b'): void {
+  private drawCompare(): void {
+    const { compare } = this;
+    this.shell.setPressed('compare', compare !== null);
+    if (!compare) {
+      this.versions.render(null);
+      return;
+    }
+    const { project } = this.store;
+    const [a, b] = compare.side === 'a' ? [project, compare.b] : [compare.a, project];
+    this.versions.render({ side: compare.side, held: compare.held, differences: differences(compare.held ? { ...a, scene: b.scene } : a, b, this.groups()) });
+  }
+
+  private showSide(side: Side): void {
     const { compare } = this;
     if (!compare || side === compare.side) return;
-    compare[compare.side] = this.store.project;
+    const { project } = this.store;
+    compare[compare.side] = project;
     compare.side = side;
-    this.shell.setCompare(side);
-    this.store.update(compare[side]);
+    this.store.update(compare.held ? { ...compare[side], scene: project.scene } : compare[side]);
+  }
+
+  /** The version on stage takes the shape or the materials of the other: one step that can be undone. */
+  private takeOver(what: 'shape' | 'materials'): void {
+    const { compare } = this;
+    if (!compare) return;
+    const other = compare[compare.side === 'a' ? 'b' : 'a'];
+    this.store.update(what === 'shape' ? withShapeOf(this.store.project, other) : withMaterialsOf(this.store.project, other));
   }
 
   private endCompare(): void {
     this.compare = null;
-    this.shell.setCompare(null);
+    this.drawCompare();
+  }
+
+  /** Paints the chosen surface, or with `commit` false only tries the material on. */
+  private paintWith(scope: PaintScope, material: string | null, commit: boolean): void {
+    const { chosen, all } = this.surfaces;
+    const { project } = this.store;
+    if (chosen) this.store.update(scope === 'face' ? paintFace(project, chosen, material) : paintAll(project, all, chosen.family, material), commit);
   }
 
   private async attempt(work: () => Promise<void>): Promise<void> {

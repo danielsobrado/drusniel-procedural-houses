@@ -2,7 +2,7 @@ import { startingPoint, type Project } from '../app/Project';
 import type { UiPreferences } from '../app/UiPreferences';
 import type { TabId } from '../config/labConfig';
 import { escapeHtml } from '../utils/html';
-import { varied, type ChoiceControl, type Control, type ControlGroup } from './controls';
+import { shuffled, type ChoiceControl, type Control, type ControlGroup } from './controls';
 import { icon } from './icons';
 import { scrubField, ScrubFields, syncScrubField } from './ScrubFields';
 
@@ -14,6 +14,7 @@ export interface InspectorHost {
   change(project: Project, commit: boolean): void;
   /** Takes back every step since the last commit. */
   cancel(): void;
+  say(message: string): void;
 }
 
 function choiceMarkup({ id, type, label, options }: ChoiceControl): string {
@@ -73,7 +74,7 @@ export class Inspector {
     element.innerHTML = `
       <div class="panel-tools">
         <label class="search-field">${icon('search')}<input type="search" placeholder="Search settings" aria-label="Search settings" enterkeyhint="search"></label>
-        <button class="icon-button" type="button" data-inspect="vary" title="Vary the unlocked groups shown here" aria-label="Vary the unlocked groups">${icon('shuffle')}</button>
+        <button class="icon-button" type="button" data-inspect="vary" aria-label="Vary the unlocked groups">${icon('shuffle')}</button>
       </div>
       <div class="panel-scroll"></div>`;
     this.body = element.querySelector('.panel-scroll') as HTMLElement;
@@ -94,6 +95,9 @@ export class Inspector {
     });
     this.body.addEventListener('change', (event) => this.handleChange(event));
     element.addEventListener('click', (event) => this.handleClick(event));
+    const vary = element.querySelector('[data-inspect="vary"]') as HTMLElement;
+    // Before anything is varied one sees what a lock will keep.
+    for (const [name, on] of [['pointerenter', true], ['focus', true], ['pointerleave', false], ['blur', false]] as const) vary.addEventListener(name, () => element.classList.toggle('is-varying', on));
   }
 
   public show(tab: TabId): void {
@@ -101,6 +105,19 @@ export class Inspector {
     this.search.value = '';
     this.refresh();
     this.body.scrollTop = 0;
+  }
+
+  /** The group with the seed, when it is locked: then nobody may roll another one. */
+  public get lockedSeed(): string | null {
+    const group = this.host.groups().find(({ controls }) => controls.some(({ label }) => label === 'Seed'));
+    return group && this.preferences.locked.has(group.id) ? group.label : null;
+  }
+
+  /** Lights up what a lock kept, for as long as it takes to see it. */
+  public showLocks(): void {
+    this.body.classList.remove('has-kept');
+    void this.body.offsetWidth;
+    this.body.classList.add('has-kept');
   }
 
   /** Gives a running drag up. False when there is none. */
@@ -164,6 +181,7 @@ export class Inspector {
       const open = this.query !== '' || this.preferences.folded.has(id) === folded;
       const locked = this.preferences.locked.has(id);
       section.classList.toggle('is-open', open);
+      section.classList.toggle('is-locked', locked);
       section.classList.toggle('is-changed', controls.some((control) => isChanged(project, start, control)));
       section.querySelector('[data-inspect="fold"]')?.setAttribute('aria-expanded', String(open));
       const lock = section.querySelector('[data-inspect="lock"]');
@@ -220,8 +238,11 @@ export class Inspector {
     }
     const action = target.closest<HTMLElement>('[data-inspect]')?.dataset.inspect;
     if (action === 'vary') {
-      const open = this.groups.filter(({ id }) => !this.preferences.locked.has(id));
-      this.host.change(open.flatMap(({ controls }) => controls).reduce((next, control) => varied(next, control, Math.random), project), true);
+      const { project: next, varied, kept } = shuffled(project, this.groups, this.preferences.locked, Math.random);
+      if (kept.length > 0) this.showLocks();
+      if (varied.length > 0) this.host.change(next, true);
+      if (varied.length === 0) this.host.say(kept.length > 0 ? `Locked: ${kept.join(', ')}. Open a lock to vary it.` : 'There is nothing to vary here.');
+      else if (kept.length > 0) this.host.say(`Varied ${varied.join(', ')}. Kept ${kept.join(', ')}: locked.`);
       return;
     }
     const id = target.closest<HTMLElement>('[data-group]')?.dataset.group;

@@ -134,6 +134,8 @@ const house = editHouse(recipe, edits);
   house gets its own size back when the house does. The result is an ordinary recipe.
 - `editableParts(recipe, edits)` lists what can be pulled: each part with its grips, their limits, and `pull(value)`, which gives the edits
   after a pull, how far it came and what stopped it. Without parts it gives the reason.
+- Each grip has `stops`: values at which the part meets the eaves, a window, the ridge, a corner or another part, with a label and the line where
+  they meet. `pull` takes such a value as it is; any other is rounded to 0.1 m. `JOINS` is how near a pull should come before it is taken there.
 - `turnExtension` moves one to the next wall with room, `raiseExtension` gives a wing another storey, `removeExtension` takes it away and
   the wall behind it comes back.
 - Houses, barns, towers and manors take extensions, and so do free-form buildings with round, leaning, jettied or raised walls. An

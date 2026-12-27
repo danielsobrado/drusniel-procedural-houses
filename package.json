@@ -48,6 +48,7 @@
   },
   "scripts": {
     "generate:config": "node scripts/generate-config.mjs",
+    "generate:tags": "node scripts/generate-library-tags.mjs",
     "check:config": "node scripts/generate-config.mjs --check",
     "town": "node scripts/ensure-town.mjs",
     "dev": "npm run town && npm run generate:config && vite",

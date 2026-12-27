@@ -28,7 +28,7 @@ The headings V0.2 and V0.1 mark stages of the Lab, newest first. Each picture wa
 
 ## V0.1 houses, villages and walls
 
-![The Lab with a jettied tavern](docs/images/house.jpg)
+![The Lab with an L-shaped cottage, its library and its settings](docs/images/house.jpg)
 
 ## The Lab
 
@@ -38,13 +38,14 @@ npm run dev
 ```
 
 - **House:** 424 designs to start from. Change the shape, roofs, materials, age and seed, shuffle with locks on what should stay,
-  give single walls and roofs a material of their own, and compare two versions.
+  give single walls and roofs a material of their own, and compare two versions: what differs is listed, and one can take the shape or the materials of the other.
+- **Library:** mark favourites, come back to recent designs, and filter by use, storeys and what can be changed.
 - **Tap a roof, a wall or a window** and it says whose it is. Shape, Paint and Walk then start from there, and it stays chosen when the house is built again.
-- **Paint** that surface alone or every one of its kind, and give it back what it had.
+- **Paint** that surface alone or every one of its kind, and give it back what it had. Rest on a material and the house wears it before you decide.
 - **Shape** a house by pulling its walls, eaves or ridge. A clay model follows the finger, and everything you did not touch keeps its
   stones, timbers and paint.
 - **Build on to it:** while you shape it, add a wing, a lean-to or a porch on posts to a house, a barn, a tower or a manor, and pull it longer, wider, higher or along its wall. Roofs join by
-  themselves, the new rooms have doors and windows, and whatever is in the way is named.
+  themselves, the new rooms have doors and windows, and whatever is in the way is named. A pull that comes near the eaves, a corner or another part is taken there.
 - **Village:** the designs of ten peoples set out round a square, as many houses as you like. Townsfolk of that land walk its streets, its own
   trees and rocks stand round it, the ground rises and falls under its houses, chimneys smoke, and in Frostgard it snows, with ice on the eaves and fires burning in braziers. All of that comes from the [other Drusniel projects](#other-drusniel-projects).
 - **Walls:** draw a wall with one stroke and it stands there in stone while you draw.
@@ -64,7 +65,7 @@ npm run dev
 
 | A village | On a phone |
 |---|---|
-| ![Sixteen houses round a square](docs/images/village.jpg) | <img src="docs/images/phone.jpg" alt="The wall tools on a phone" width="220"> |
+| ![Sixteen houses round a square](docs/images/village.jpg) | <img src="docs/images/phone.jpg" alt="The Lab in a phone-sized window" width="220"> |
 
 WebGPU is used where the browser has it, and WebGL 2 elsewhere. The menu lists every control.
 

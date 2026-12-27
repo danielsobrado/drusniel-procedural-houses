@@ -63,7 +63,7 @@
 .paint-materials .swatch i { height: 46px; }
 .is-painting .lab-canvas { cursor: crosshair; }
 .is-painting .performance-hud { display: none; }
-.is-painting .toast { bottom: 150px; }
+.is-painting .toast { bottom: 230px; }
 
 @media (max-width: 1023px), (max-height: 499px) {
   .paint-bar { bottom: calc(var(--tabs-bar) + 8px); width: calc(100% - 16px); }
@@ -113,7 +113,7 @@
 .quick-action[data-quick="leave"], .is-walking .quick-surface, .is-walking .quick-action { display: none; }
 .is-walking .quick-action[data-quick="leave"] { display: flex; }
 @media (hover: hover) { .quick-action:hover { background: var(--raised-strong); } }
-[data-on-stage="house"] .toast { bottom: 128px; }
+[data-on-stage="house"] .toast { bottom: 150px; }
 
 .lab-canvas.is-pointing { cursor: pointer; }
 .surface-label, .surface-hint { position: absolute; z-index: 2; top: 0; left: 0; border-radius: 8px; background: var(--overlay); color: var(--ink); white-space: nowrap; }
@@ -138,10 +138,11 @@
 .size-overlay { position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
 .size-handle {
   position: absolute;
-  top: -15px;
-  left: -15px;
-  width: 30px;
-  height: 30px;
+  top: -20px;
+  left: -20px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   border: 0;
   background: none;
   cursor: grab;
@@ -149,18 +150,17 @@
   touch-action: none;
 }
 .size-handle[hidden] { display: none; }
-.size-handle::before {
-  position: absolute;
-  inset: 6px;
-  border: 2px solid var(--accent-ink);
-  border-radius: 5px;
-  background: var(--accent);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
-  content: '';
-}
+.size-overlay > svg { position: absolute; width: 100%; height: 100%; }
+.size-frame { fill: none; stroke: rgb(255 255 255 / 0.9); stroke-width: 1.7; stroke-dasharray: 6 5; filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.5)); }
+.size-joint { fill: none; stroke: #ffe08a; stroke-width: 3.5; stroke-linecap: round; filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.6)); }
+/* The button is a finger wide; what is seen of it is the arrow. */
+.size-handle svg { width: 100%; height: 100%; padding: 4px; overflow: visible; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.5)); transform: rotate(var(--turn, 0rad)); }
+.size-handle path { fill: #fff; stroke: #35322b; stroke-width: 1.6; stroke-linejoin: round; }
+.size-handle:hover path { fill: #fff3cd; }
+.size-handle.is-pulled path { fill: #ffe08a; }
+.size-handle:not(:hover, :focus-visible, .is-pulled) span { opacity: 0; }
 .size-handle:focus-visible { outline: 2px solid #fff; border-radius: 8px; }
 .size-handle.is-pulled { cursor: grabbing; }
-.size-handle.is-pulled::before { background: #fff; }
 .size-handle span {
   position: absolute;
   top: 50%;
@@ -180,7 +180,6 @@
 
 @media (max-width: 1023px), (max-height: 499px) {
   .size-handle { top: -22px; left: -22px; width: 44px; height: 44px; }
-  .size-handle::before { inset: 12px; }
   /* Beside each other, labels would cover each other. */
   .size-handle span, .size-handle.is-left span { top: calc(100% - 6px); right: auto; left: 50%; transform: translateX(-50%); }
 }
@@ -225,7 +224,7 @@
 }
 .wall-handle.is-opening::before { border-radius: 3px; background: var(--changed); rotate: 45deg; }
 .wall-handle.is-bend::before { width: 10px; height: 10px; background: var(--accent); }
-.wall-handle.is-add::before { width: 18px; height: 18px; border: 0; background: rgb(143 193 212 / 0.85); }
+.wall-handle.is-add::before { width: 18px; height: 18px; border: 0; background: rgb(222 179 92 / 0.9); }
 .wall-handle.is-crossing { cursor: pointer; }
 .wall-handle.is-crossing::before { border-radius: 8px 8px 2px 2px; width: 16px; height: 18px; background: var(--changed); }
 .wall-handle.is-crossing[data-state="pinned"]::before { background: var(--accent); }
@@ -256,6 +255,7 @@
   bottom: 14px;
   left: 50%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: max-content;
   max-width: calc(100% - 24px);
   gap: 6px;
@@ -288,7 +288,7 @@
 .wall-tools button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .lab-canvas.is-drawing { cursor: crosshair; }
 [data-on-stage="walls"] .performance-hud { display: none; }
-[data-on-stage="walls"] .toast { bottom: 130px; }
+[data-on-stage="walls"] .toast { bottom: 200px; }
 
 @media (max-width: 1023px), (max-height: 499px) {
   .wall-bar { bottom: calc(var(--tabs-bar) + 8px); width: calc(100% - 16px); }
@@ -316,7 +316,15 @@
 .part-bar .wall-hint { flex: 1; max-width: 60ch; margin: 0; }
 .part-bar.is-refused .wall-hint { color: var(--ink); font-weight: 600; }
 .part-rows { display: flex; flex-wrap: wrap; gap: 6px 20px; }
-.part-rows .wall-options { max-width: 100%; }
+.part-rows .wall-options { min-width: 0; max-width: 100%; }
 @media (max-width: 1023px), (max-height: 499px) {
   .part-bar .chip { min-height: 44px; }
+}
+
+:is(.quick-action, .wall-tools button) { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 -1px 2px rgb(74 64 46 / 0.2); }
+:is(.surface-label, .surface-hint, .size-handle span) { box-shadow: 0 1px 5px rgb(20 18 12 / 0.35); }
+@media (min-width: 1024px) and (min-height: 500px) {
+  .quick-bar { display: flex; align-items: center; }
+  .quick-surface select { width: 180px; }
+  .quick-action { min-width: 0; min-height: 36px; }
 }

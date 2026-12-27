@@ -1090,8 +1090,12 @@
           "Shape, Paint or Walk"
         ],
         [
+          "Try a material on",
+          "Paint, then rest on it. A tap keeps it"
+        ],
+        [
           "Back to the design",
-          "The round arrow at the side"
+          "The round arrow among the tools"
         ]
       ]
     },
@@ -1125,7 +1129,11 @@
         ],
         [
           "Shape the house",
-          "S, then pull a grip. Escape puts it back"
+          "S, then pull an arrow. Escape puts it back"
+        ],
+        [
+          "Pull past what it would join",
+          "Hold Shift"
         ],
         [
           "Paint",

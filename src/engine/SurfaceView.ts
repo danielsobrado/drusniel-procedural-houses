@@ -3,7 +3,7 @@ import type { HousePart } from '../library/index';
 import type { LabStage } from './LabStage';
 import { rayDistance, runsOf, type PartRuns } from './partRay';
 
-const COLOUR = '#8fc1d4';
+const COLOUR = '#f0c868';
 const STRENGTH = { pointed: 0.22, chosen: 0.34 } as const;
 const FLASH_SECONDS = 0.9;
 

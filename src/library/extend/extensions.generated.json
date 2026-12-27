@@ -5,6 +5,7 @@
   "door": 0.35,
   "ahead": 1.2,
   "under": 0.12,
+  "joins": 0.22,
   "ridge": 0.15,
   "bay": {
     "room": 1.5,

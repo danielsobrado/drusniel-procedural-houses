@@ -191,7 +191,8 @@ help:
     rows:
       - [Choose a wall or a roof, 'Tap it, or pick it from the list']
       - [Work on it, 'Shape, Paint or Walk']
-      - [Back to the design, 'The round arrow at the side']
+      - [Try a material on, 'Paint, then rest on it. A tap keeps it']
+      - [Back to the design, 'The round arrow among the tools']
   - title: Settings
     rows:
       - [Change a value, 'Drag across its bar']
@@ -201,7 +202,8 @@ help:
   - title: Keys
     rows:
       - [Next seed, 'R']
-      - [Shape the house, 'S, then pull a grip. Escape puts it back']
+      - [Shape the house, 'S, then pull an arrow. Escape puts it back']
+      - [Pull past what it would join, 'Hold Shift']
       - [Paint, 'P, then tap a surface']
       - [Compare, 'C']
       - [Undo and redo, 'Ctrl Z, Ctrl Shift Z']

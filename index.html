@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#1d1e20">
+    <meta name="theme-color" content="#eadfc6">
     <meta
       name="description"
       content="Build medieval houses, villages and props in code, live in the browser."
@@ -11,12 +11,12 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
     <title>Procedural House Lab</title>
     <style>
-      :root { color-scheme: dark; }
+      :root { color-scheme: light; }
       html, body { height: 100%; }
       body {
         margin: 0;
-        background: #161718;
-        color: #edeae4;
+        background: #eadfc6;
+        color: #2a2118;
         font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
       }
       #boot-splash {
@@ -27,15 +27,15 @@
         gap: 14px;
         place-content: center;
         justify-items: center;
-        background: #161718;
+        background: #eadfc6;
         opacity: 1;
         transition: opacity 260ms ease;
       }
       #boot-splash[data-state="done"] { opacity: 0; pointer-events: none; }
-      #boot-splash svg { width: 76px; height: 76px; fill: none; stroke: #8fc1d4; stroke-width: 1.1; stroke-linejoin: round; }
+      #boot-splash svg { width: 76px; height: 76px; fill: none; stroke: #7a2017; stroke-width: 1.1; stroke-linejoin: round; }
       #boot-splash path { stroke-dasharray: 60; animation: boot-draw 1.6s ease-in-out infinite alternate; }
-      #boot-splash strong { font-size: 17px; font-weight: 620; letter-spacing: -0.01em; }
-      .boot-status { margin-top: -10px; color: #b4b1ab; font-size: 14px; }
+      #boot-splash strong { color: #7a2017; font: 700 24px "Palatino Linotype", Palatino, Georgia, serif; font-variant-caps: small-caps; }
+      .boot-status { margin-top: -10px; color: #54452f; font-size: 14px; }
       @keyframes boot-draw { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } }
       @media (prefers-reduced-motion: reduce) {
         #boot-splash { transition: none; }

@@ -66,6 +66,26 @@ export function snapToRange(value: number, { min, max, step }: Range): number {
   return Number(Math.min(max, Math.max(min, snapped)).toFixed(4));
 }
 
+/** What came of varying some groups. */
+export interface Shuffle {
+  readonly project: Project;
+  /** Names of the groups that were varied, and of those that a lock kept. */
+  readonly varied: readonly string[];
+  readonly kept: readonly string[];
+}
+
+const canVary = ({ controls }: ControlGroup): boolean => controls.some((control) => control.fixed !== true && control.type !== 'toggle');
+
+/** Varies every group that is not locked. */
+export function shuffled(project: Project, groups: readonly ControlGroup[], locked: ReadonlySet<string>, random: () => number): Shuffle {
+  const able = groups.filter(canVary);
+  const open = able.filter(({ id }) => !locked.has(id));
+  return {
+    project: open.flatMap(({ controls }) => controls).reduce((next, control) => varied(next, control, random), project),
+    varied: open.map(({ label }) => label), kept: able.filter(({ id }) => locked.has(id)).map(({ label }) => label)
+  };
+}
+
 /** Another value for a control: near the present one for a range, any for a choice. */
 export function varied(project: Project, control: Control, random: () => number): Project {
   if (control.fixed) return project;

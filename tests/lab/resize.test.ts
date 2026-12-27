@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { normalizeProject, recipeOf, startProject, withPreset, type Project } from '../../src/app/Project';
 import { ProjectStore } from '../../src/app/ProjectStore';
 import { withPartAction } from '../../src/app/partActions';
-import { pulledTo, pullHandle, sizeHandles, sizeText, withSize, type Finished, type SizeHandle } from '../../src/app/resize';
+import { partsOf, pulledTo, pullHandle, sizeHandles, sizeText, withSize, type Finished, type SizeHandle } from '../../src/app/resize';
 import { generateHouse } from '../../src/library/index';
 import { createHouseRecipe, HOUSE_PRESETS } from '../../src/library/presets';
 
@@ -78,7 +78,7 @@ test('a design that has no walls to pull says why', () => {
   expect(keep.reason).toContain('no room inside');
   // Round walls stay where they are, and still can be built against.
   const round = withPreset(start, 'elenoria-house-round');
-  expect(sizeHandles(round, nowhere)).toEqual({ handles: [], reason: null });
+  expect(sizeHandles(round, nowhere)).toMatchObject({ handles: [], reason: null });
   expect(withPartAction(round, null, 'wing').part).not.toBeNull();
 });
 
@@ -170,4 +170,35 @@ test('paint kept under a number is carried over when a project is opened', () =>
   const names = Object.keys(recipeOf(opened).materialAreaOverrides);
   expect(names.some((name) => name.endsWith(':wood') && name.startsWith('structure-'))).toBe(true);
   expect(names.some((name) => name.startsWith('window-'))).toBe(false);
+});
+
+test('a roof is taken to the eaves, a wing to the corner, and Shift leaves both alone', () => {
+  const finished = finishedOf(start);
+  const { project, part } = withPartAction(start, 'house', 'lean-to');
+  const handles = sizeHandles(project, finished, part as string).handles;
+  const ridge = handles.find(({ id }) => id === 'ridge') as SizeHandle;
+  const eaves = ridge.grip!.stops.find(({ label }) => label === 'under the eaves' || label === 'under the window')!;
+  expect(eaves).toBeDefined();
+  const near = eaves.value - 0.15 - ridge.value;
+  expect(pulledTo(ridge, near, true)).toBe(eaves.value);
+  expect(pulledTo(ridge, near)).not.toBe(eaves.value);
+  const joined = pullHandle(project, ridge, eaves.value);
+  expect(joined).toMatchObject({ value: eaves.value, conflict: null });
+  expect(sizeText(ridge, joined.value)).toContain(eaves.label);
+  // It is written down as it stands.
+  expect(recipeOf(normalizeProject(JSON.parse(JSON.stringify(joined.project))))).toEqual(recipeOf(joined.project));
+});
+
+test('every stop on every kind of house can be built as it is offered', () => {
+  for (const id of ['house-cottage', 'zuraldi-house-cottage', 'frostgard-inn-tavern']) {
+    let project = withPreset(start, id);
+    for (const kind of ['wing', 'lean-to', 'wing'] as const) project = withPartAction(project, null, kind).project;
+    let offered = 0;
+    for (const { kind, grips } of partsOf(project).parts) for (const grip of grips) for (const { value, line } of grip.stops) {
+      offered += 1;
+      expect(line.flat().every(Number.isFinite)).toBe(true);
+      expect({ id, kind, measure: grip.measure, ...grip.pull(value) }).toMatchObject({ value, conflict: null });
+    }
+    expect(offered, id).toBeGreaterThan(3);
+  }
 });

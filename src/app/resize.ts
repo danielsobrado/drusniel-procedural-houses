@@ -1,6 +1,6 @@
 import {
-  editableParts, houseSizeLimits, resizedHouse, sketchHouse, type HouseBounds, type HouseDimension, type HouseRecipe,
-  type EditablePart, type PartGrip
+  editableParts, houseSizeLimits, JOINS, resizedHouse, sketchHouse, type HouseBounds, type HouseDimension, type HouseRecipe,
+  type EditablePart, type PartGrip, type PartStop
 } from '../library/index';
 import { isFreeForm, plainRecipe, recipeOf, type Project } from './Project';
 
@@ -27,11 +27,16 @@ export interface SizeHandle {
   readonly outline: readonly Triple[];
 }
 
+/** An edge of a frame, from corner to corner. */
+export type Edge = readonly [Triple, Triple];
+
 /** The whole house, among the parts to choose from. */
 export const WHOLE = 'house';
 
 export interface SizeHandles {
   readonly handles: readonly SizeHandle[];
+  /** The edges of what the grips belong to. */
+  readonly frame: readonly Edge[];
   /** Why there is nothing to pull. */
   readonly reason: string | null;
 }
@@ -42,7 +47,7 @@ export interface Finished {
   readonly bounds: HouseBounds;
 }
 
-const NONE = (reason: string): SizeHandles => ({ handles: [], reason });
+const NONE = (reason: string): SizeHandles => ({ handles: [], frame: [], reason });
 const AXES = { width: 0, height: 1, depth: 2, roofPitch: 1 } as const;
 const LABELS: Readonly<Record<SizeId, string>> = { width: 'Width', depth: 'Depth', height: 'Wall height', roofPitch: 'Roof pitch' };
 /** Below this a grip would run away from the finger. */
@@ -73,6 +78,12 @@ function endOf({ min, max }: HouseBounds, axis: 0 | 1 | 2, end: number): Triple[
   });
 }
 
+/** The twelve edges of a box. */
+function boxFrame({ min, max }: HouseBounds): Edge[] {
+  const [low, high] = [endOf({ min, max }, 1, Math.max(0.03, min[1])), endOf({ min, max }, 1, max[1])];
+  return [0, 1, 2, 3].flatMap((index) => [[low[index]!, low[(index + 1) % 4]!], [high[index]!, high[(index + 1) % 4]!], [low[index]!, high[index]!]] as const);
+}
+
 /** The parts of the house of a project that have grips of their own, and why there are none. */
 export function partsOf(project: Project): { readonly parts: readonly EditablePart[]; readonly reason: string | null } {
   return editableParts(plainRecipe(project), project.edits);
@@ -90,7 +101,7 @@ export function sizeHandles(project: Project, finished: Finished, part: string =
   if (part !== WHOLE || isFreeForm(project)) {
     const { parts, reason } = partsOf(project);
     const chosen = parts.find(({ id }) => id === part) ?? (isFreeForm(project) ? parts[0] : undefined);
-    if (chosen) return { handles: partHandles(chosen), reason: null };
+    if (chosen) return { handles: partHandles(chosen), frame: chosen.frame, reason: null };
     if (isFreeForm(project)) return NONE(`${reason ?? 'This design has no walls to pull.'} Its roofs can change under Shape.`);
   }
   const recipe = recipeOf(project);
@@ -122,13 +133,18 @@ export function sizeHandles(project: Project, finished: Finished, part: string =
       unit: id === 'roofPitch' ? '°' : !isHouse && id === 'depth' ? '×' : 'm'
     };
   });
-  return { handles, reason: null };
+  return { handles, frame: boxFrame(room), reason: null };
 }
 
-/** The value a grip stands at after it was pulled so many metres along its axis. */
-export function pulledTo({ value, limits, step, rate }: SizeHandle, metres: number): number {
-  return clamp(snapped(value + metres / rate, step), limits);
+/** The value a grip stands at after it was pulled so many metres along its axis. With `joins` it is taken to what it nearly meets. */
+export function pulledTo({ value, limits, step, rate, grip }: SizeHandle, metres: number, joins = false): number {
+  const asked = value + metres / rate;
+  const [nearest] = joins ? [...grip?.stops ?? []].sort((a, b) => Math.abs(a.value - asked) - Math.abs(b.value - asked)) : [];
+  return nearest && Math.abs(nearest.value - asked) <= JOINS ? nearest.value : clamp(snapped(asked, step), limits);
 }
+
+/** What a grip meets at a value, or null. */
+export const jointAt = ({ grip }: SizeHandle, value: number): PartStop | null => grip?.stops.find((stop) => Math.abs(stop.value - value) < 1e-6) ?? null;
 
 export function withSize(project: Project, id: SizeId, value: number): Project {
   return { ...project, changes: { ...project.changes, ...resizedHouse(recipeOf(project), { [id]: value }) } };
@@ -148,7 +164,9 @@ export function pullHandle(project: Project, { id, grip }: SizeHandle, value: nu
 }
 
 /** What the label at a grip says: the size, and why it goes no further. */
-export function sizeText({ label, unit, limits: [low, high] }: SizeHandle, value: number, conflict: string | null = null): string {
-  const end = conflict ? ` · ${conflict.replace(/\.$/u, '')}` : value <= low ? ' · the least' : value >= high ? ' · the most' : '';
+export function sizeText(handle: SizeHandle, value: number, conflict: string | null = null): string {
+  const { label, unit, limits: [low, high] } = handle;
+  const joint = jointAt(handle, value);
+  const end = joint && !conflict ? ` · ${joint.label}` : conflict ? ` · ${conflict.replace(/\.$/u, '')}` : value <= low ? ' · the least' : value >= high ? ' · the most' : '';
   return `${label} ${value.toFixed(unit === '°' ? 0 : 1)}${unit === '°' ? '' : ' '}${unit}${end}`;
 }

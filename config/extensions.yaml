@@ -6,6 +6,7 @@
 #   door     wall kept free beside a door, and beside anything else that stands out of the wall
 #   ahead    open ground kept before a door of the house
 #   under    how far a roof stays below the window or the eaves above it
+#   joins    how near to something it can be joined to a pull has to come to be taken there
 #   ridge    how far the ridge of an extension stays below that of its house
 snap: 0.1
 most: 6
@@ -13,6 +14,7 @@ corner: 0.3
 door: 0.35
 ahead: 1.2
 under: 0.12
+joins: 0.22
 ridge: 0.15
 # A window that comes free wall on a longer side: its least room, and what is left between two of them.
 bay: { room: 1.5, gap: 0.9 }

@@ -5,6 +5,7 @@ import './styles/base.css';
 import './styles/layout.css';
 import './styles/controls.css';
 import './styles/tools.css';
+import './styles/tome.css';
 
 declare global {
   interface Window {
