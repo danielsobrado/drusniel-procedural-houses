@@ -66,7 +66,7 @@ export class ProjectFiles {
     const present = this.project();
     const { format } = JSON.parse(text) as { format?: unknown };
     if (format === undefined) return normalizeProject(JSON.parse(text));
-    if (format === 'drusniel-walls') return { ...present, mode: 'walls', walls: { ...present.walls, list: parseWalls(text), paths: [] } };
+    if (format === 'drusniel-walls') return { ...present, mode: 'walls', walls: { ...present.walls, list: parseWalls(text), paths: [], terraces: [] } };
     return withCustom(withPreset({ ...present, mode: 'house' }, LAB.app.startPreset), normalizeHouseRecipe(parseHouseRecipe(text)));
   }
 }

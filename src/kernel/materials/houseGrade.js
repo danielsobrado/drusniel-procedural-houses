@@ -188,7 +188,9 @@ export function gradeHouseMaterial(material, slot, { plastered, weather: around,
   }
   material.vertexColors = false;
   if (material.normalMap || material.bumpMap || material.normalNode) material.normalNode = normalize(mix(normalView, material.normalNode ?? materialNormal, weather.relief));
-  const roughness = clamp(material.roughnessNode ?? materialRoughness, 0.22, 1);
+  const given = clamp(material.roughnessNode ?? materialRoughness, 0.22, 1);
+  // From afar a slab is smaller than what the eye tells apart: polished roofs would glitter, each slab a mirror of its own.
+  const roughness = slot === 'roof' ? max(given, smoothstep(10, 42, distance(cameraPosition, positionWorld)).mul(0.62)) : given;
   const rained = underWeather(surface.color, surface.moss ? mix(roughness, float(0.95), surface.moss) : roughness, { up, weather, ...surface });
   const finished = eave && slot === 'stone' ? underEave(rained, eave, weather) : rained;
   material.colorNode = finished.color;

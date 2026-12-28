@@ -17,7 +17,9 @@ import { CompareBar, type Side } from '../ui/CompareBar';
 import { ExportDialog } from '../ui/ExportDialog';
 import { Inspector } from '../ui/Inspector';
 import { LibraryPanel } from '../ui/LibraryPanel';
+import { DyeRing } from '../ui/DyeRing';
 import { PaintBar } from '../ui/PaintBar';
+import { canBeDyed, dye, dyeOf, dyesOf } from './dyes';
 import { QuickBar, type QuickAction } from '../ui/QuickBar';
 import { PartBar, type PartAction } from '../ui/PartBar';
 import { wallLength } from '../library/walls/index';
@@ -38,7 +40,7 @@ import { isPainted, paintAll, paintFace, partOf, titleOf, type PaintScope } from
 import { SurfaceTool } from './SurfaceTool';
 import { UiPreferences } from './UiPreferences';
 import { WallEditor } from './WallEditor';
-import { builtWalls } from './walls';
+import { landOf, terraceLook, wallsOnStage } from './walls';
 
 /** A drag asks for many houses; only the last of a burst is built. */
 const BURST_MS = 60;
@@ -82,6 +84,7 @@ export class App {
   private readonly inspector: Inspector;
   private readonly libraryPanel: LibraryPanel;
   private readonly paint: PaintBar;
+  private readonly ring: DyeRing;
   private readonly quick: QuickBar;
   private readonly surfaces: SurfaceTool;
   private readonly preferences = new UiPreferences();
@@ -118,7 +121,15 @@ export class App {
     this.wallEditor = new WallEditor(shell.viewport, stage, this.walls, {
       plan: () => this.store.project.walls,
       doors: () => (this.store.project.walls.house ? this.house.doors : []),
-      change: ({ list, paths }, commit) => this.store.update({ ...this.store.project, walls: { ...this.store.project.walls, list, paths } }, commit),
+      change: ({ list, paths, terraces }, commit) => this.store.update({ ...this.store.project, walls: { ...this.store.project.walls, list, paths, terraces } }, commit),
+      // All over it, as an edge may pass between its corners.
+      site: () => {
+        const mesh = this.houseAmongWalls();
+        if (!mesh) return [];
+        const { min, max } = mesh.bounds;
+        return Array.from({ length: 81 }, (_, index) => ({ x: min[0] + ((max[0] - min[0]) * (index % 9)) / 8, z: min[2] + ((max[2] - min[2]) * Math.floor(index / 9)) / 8 }));
+      },
+      held: () => terraceLook(this.store.project.preset),
       select: () => this.inspector.render(),
       say: (message) => shell.toast(message)
     });
@@ -197,6 +208,22 @@ export class App {
         this.trying = false;
       },
       close: () => this.setPainting(false)
+    });
+    this.ring = new DyeRing(shell.viewport, {
+      pick: (colour) => {
+        this.sounds.play('brush');
+        this.dyeWith(colour, true);
+      },
+      attempt: (colour) => {
+        this.trying = true;
+        if (colour === undefined) this.store.cancel();
+        else this.dyeWith(colour, false);
+        this.trying = false;
+      }
+    });
+    stage.tasks.add(() => {
+      this.placeRing();
+      return false;
     });
     this.exports = new ExportDialog(shell.root, (level, options) => this.attempt(() => this.files.saveHouse(level, options)));
     this.bind();
@@ -375,7 +402,10 @@ export class App {
     if (event.target instanceof Element && event.target.closest('input, select, dialog')) return;
     const key = event.key.toLowerCase();
     // A material that is only tried on takes part in nothing else.
-    if (!['tab', 'shift', 'enter', ' '].includes(key)) this.paint.takeOff();
+    if (!['tab', 'shift', 'enter', ' '].includes(key)) {
+      this.paint.takeOff();
+      this.ring.takeOff();
+    }
     // While a size is pulled, the only thing to do is to give up.
     if (this.resizer.pulling) {
       if (key === 'escape') this.resizer.cancel();
@@ -442,7 +472,7 @@ export class App {
     if (project.mode !== 'house') this.setResizing(false);
     this.draw();
     // Walls are built while they are drawn; the rest waits for a pause.
-    if (project.mode === 'walls') this.walls.show(builtWalls(project.walls));
+    if (project.mode === 'walls') this.walls.show(wallsOnStage(project.walls), project.walls.terraces);
     window.clearTimeout(this.pending);
     this.pending = window.setTimeout(() => {
       this.pending = 0;
@@ -487,9 +517,9 @@ export class App {
       return;
     }
     if (project.mode === 'walls') {
-      const { list, paths } = project.walls;
+      const { list, paths, terraces } = project.walls;
       const metres = list.reduce((sum, wall) => sum + wallLength(wall), 0);
-      this.shell.setLabel(`${list.length === 0 ? 'No' : list.length} ${list.length === 1 ? 'wall' : 'walls'}${paths.length === 0 ? '' : ` · ${paths.length} ${paths.length === 1 ? 'path' : 'paths'}`}`, `${this.walls.triangles.toLocaleString('en')} triangles · ${metres.toFixed(0)} m long${this.walls.overBudget ? ' · one is too long for all its stones' : ''}`);
+      this.shell.setLabel(`${list.length === 0 ? 'No' : list.length} ${list.length === 1 ? 'wall' : 'walls'}${paths.length === 0 ? '' : ` · ${paths.length} ${paths.length === 1 ? 'path' : 'paths'}`}${terraces.length === 0 ? '' : ` · ${terraces.length} ${terraces.length === 1 ? 'terrace' : 'terraces'}`}`, `${this.walls.triangles.toLocaleString('en')} triangles · ${metres.toFixed(0)} m long${this.walls.overBudget ? ' · one is too long for all its stones' : ''}`);
       return;
     }
     const mesh = this.house.mesh;
@@ -547,6 +577,7 @@ export class App {
 
   private async refreshHouse(project: Project): Promise<void> {
     if (!(await this.buildHouse(project)) || this.store.project.mode !== 'house') return;
+    this.house.lift(0);
     this.setStage('house');
     this.house.settle();
     this.surfaces.refresh();
@@ -563,14 +594,16 @@ export class App {
   }
 
   private async refreshWalls(project: Project): Promise<void> {
-    this.walls.show(builtWalls(project.walls));
+    this.walls.show(wallsOnStage(project.walls), project.walls.terraces);
     if (project.walls.house && !(await this.buildHouse(project))) return;
     await this.walls.ready();
     const { mode, walls } = this.store.project;
     // While somebody still draws, the ground can wait.
     if (mode !== 'walls' || walls !== project.walls) return;
+    const mesh = this.houseAmongWalls();
+    this.house.lift(mesh ? landOf(walls).at((mesh.bounds.min[0] + mesh.bounds.max[0]) / 2, (mesh.bounds.min[2] + mesh.bounds.max[2]) / 2) : 0);
     this.setStage('walls');
-    this.walls.settle(this.houseAmongWalls(), this.houseAmongWalls() ? this.house.standing() : [], walls.paths);
+    this.walls.settle(this.houseAmongWalls(), this.houseAmongWalls() ? this.house.standing() : [], walls.paths, landOf(walls));
     if (walls.house) void this.attempt(() => this.house.findDoors());
     this.describe();
     if (this.framed !== 'walls') {
@@ -712,7 +745,7 @@ export class App {
     if (mode === 'village') return { place: this.village.entrance(), houses: this.village.visitables(), others: [], land: this.village.land, atDoor: false };
     if (mode === 'walls') {
       const house = this.houseAmongWalls();
-      return { place: { x: 1.4, z: this.walls.box(house).max.z + 6, yaw: 0 }, houses: house ? this.house.visitables() : [], others: this.walls.obstacles(), land: FLAT_LAND, atDoor: false };
+      return { place: { x: 1.4, z: this.walls.box(house).max.z + 6, yaw: 0 }, houses: house ? this.house.visitables() : [], others: this.walls.obstacles(), land: landOf(this.store.project.walls), atDoor: false };
     }
     return { place: { x: 0.8, z: (mesh?.bounds.max[2] ?? 0) + 7, yaw: 0 }, houses: this.house.visitables(), others: [], land: FLAT_LAND, atDoor: true };
   }
@@ -834,6 +867,26 @@ export class App {
   private endCompare(): void {
     this.compare = null;
     this.drawCompare();
+  }
+
+  /** The colours stand round the place that was tapped, wherever the camera goes. */
+  private placeRing(): void {
+    const { chosen, tapped } = this.surfaces;
+    if (!this.painting || !chosen || !tapped || !canBeDyed(chosen)) {
+      this.ring.place(null);
+      return;
+    }
+    this.ring.show(dyesOf(this.store.project.preset), dyeOf(chosen));
+    this.ring.place(tapped, this.paint.covers);
+  }
+
+  private dyeWith(colour: string | null, commit: boolean): void {
+    if (colour === null) {
+      this.paintWith(this.paint.reach, null, commit);
+      return;
+    }
+    const { chosen, all } = this.surfaces;
+    if (chosen) this.store.update(dye(this.store.project, all, chosen, colour, this.paint.reach), commit);
   }
 
   /** Paints the chosen surface, or with `commit` false only tries the material on. */

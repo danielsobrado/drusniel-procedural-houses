@@ -18,6 +18,8 @@ export interface FootprintOptions {
   readonly step?: number;
   /** How far round the foot distances are known, in metres. */
   readonly margin?: number;
+  /** Whether what is shut in counts as covered: a house's rooms do, the ground inside a ring of wall need not. */
+  readonly rooms?: boolean;
 }
 
 /** Heights at which something is cut to find where it meets the ground. */
@@ -27,8 +29,8 @@ const LOW = 0.3;
 
 type Solid = Pick<HousePart, 'positions' | 'indices' | 'slot'>;
 
-/** Finds the foot of a house or a wall. What is shut in by walls counts as covered. */
-export function createFootprint({ parts, bounds }: { readonly parts: readonly Solid[]; readonly bounds: HouseBounds }, { step = 0.1, margin = 2 }: FootprintOptions = {}): Footprint {
+/** Finds the foot of a house or a wall. What is shut in by walls counts as covered, unless told otherwise. */
+export function createFootprint({ parts, bounds }: { readonly parts: readonly Solid[]; readonly bounds: HouseBounds }, { step = 0.1, margin = 2, rooms = true }: FootprintOptions = {}): Footprint {
   const [x0, z0] = [bounds.min[0] - margin, bounds.min[2] - margin];
   const columns = Math.ceil((bounds.max[0] + margin - x0) / step) + 1;
   const rows = Math.ceil((bounds.max[2] + margin - z0) / step) + 1;
@@ -52,7 +54,7 @@ export function createFootprint({ parts, bounds }: { readonly parts: readonly So
       else for (const height of CUTS) cross([corner(a), corner(b), corner(c)], height, line);
     }
   }
-  closeRooms(covered, columns, rows);
+  if (rooms) closeRooms(covered, columns, rows);
   const distances = spread(covered, columns, rows, step);
   return {
     x0, z0, step, columns, rows, distances,

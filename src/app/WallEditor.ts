@@ -3,14 +3,14 @@ import type { LabStage } from '../engine/LabStage';
 import { WallOverlay, type WallHandle } from '../engine/WallOverlay';
 import type { WallScene } from '../engine/WallScene';
 import {
-  addWallPoint, bendWall, carveWalls, changeOpenings, drawWall, followCrossings, levelWallTop, moveWall, moveWallPoint, nearestOnWall, openWall, pathLine,
-  pinCrossing, pointOnWall, raiseWall, removeWallPoint, restoreCrossing, shutCrossing, snapWallPoint, wallCrossesItself, wallLine, withPathLine,
-  type GroundPoint, type PathCrossing, type Wall, type WallPath, type WallSnap
+  addWallPoint, bendWall, carveWalls, changeOpenings, drawTerrace, drawWall, followCrossings, levelWallTop, moveWall, moveWallPoint, nearestOnWall, onTerrace, openWall, pathLine, raiseTerrace, terraceHeight,
+  pinCrossing, pointOnWall, raiseWall, removeWallPoint, restoreCrossing, shutCrossing, snapWallPoint, wallCrossesItself, wallLine, withPathLine, WALL_LIMITS,
+  type GroundPoint, type PathCrossing, type Terrace, type Wall, type WallLook, type WallPath, type WallSnap
 } from '../library/walls/index';
 import { crossingWords } from '../ui/crossingWords';
 import { WallBar, WALL_TOOLS, type WallAction, type WallPicked, type WallToolState } from '../ui/WallBar';
 import { pathAt, tracePath, type DoorPlace } from './pathStroke';
-import { crossingsOf, nextPathId, nextWallId, type WallsLook } from './walls';
+import { crossingsOf, landOf, nextPathId, nextTerraceId, nextWallId, type WallsLook } from './walls';
 
 /** Metres a finger moves before a stroke takes another point. */
 const SAMPLE = 0.12;
@@ -23,7 +23,11 @@ export interface WallEditorHost {
   /** The doors of the house among the walls, as far as they are known. */
   doors(): readonly DoorPlace[];
   /** `commit` ends a step that can be undone. */
-  change(plan: Pick<WallsLook, 'list' | 'paths'>, commit: boolean): void;
+  change(plan: Pick<WallsLook, 'list' | 'paths' | 'terraces'>, commit: boolean): void;
+  /** Places all over the ground the house stands on, or none without a house. */
+  site(): readonly GroundPoint[];
+  /** How raised ground is held here. */
+  held(): Partial<WallLook>;
   /** Another wall is selected, or none. */
   select(): void;
   say(message: string): void;
@@ -54,7 +58,7 @@ export class WallEditor {
   private readonly plainMouse: LabStage['controls']['mouseButtons'];
   private readonly plainTouches: LabStage['controls']['touches'];
   private active = false;
-  private state: WallToolState = { tool: 'draw', shape: 'freehand', opening: 'arch', profile: 'round', radius: 3, width: 1.6, snap: true };
+  private state: WallToolState = { tool: 'draw', shape: 'freehand', opening: 'arch', profile: 'round', radius: 3, width: 1.6, high: 1.6, snap: true };
   /** The selected wall or path. */
   private wallId: string | null = null;
   private picked: WallHandle | null = null;
@@ -112,7 +116,9 @@ export class WallEditor {
     else if (wall && this.picked && !this.exists(wall, this.picked)) this.picked = null;
     const all = this.active && this.state.tool === 'path';
     const crossings = all || (this.active && this.path()) ? crossingsOf(this.host.plan()).filter(({ path }) => all || path === this.wallId) : [];
-    this.overlay.set({ stroke: this.stroke, bad: this.bad, wall, handles: this.state.tool === 'edit', crossings, picked: this.picked });
+    const land = landOf(this.host.plan());
+    this.overlay.land = (x, z) => land.at(x, z);
+    this.overlay.set({ stroke: this.stroke, bad: this.bad, wall, handles: this.state.tool === 'edit', crossings, picked: this.picked, raised: this.terrace()?.dimensions.height ?? null });
     if (this.active && !this.gesture) this.bar.render({ ...this.state, width: this.path()?.width ?? this.state.width }, this.shown(wall));
     this.canvas.classList.toggle('is-drawing', this.active && this.draws);
   }
@@ -131,17 +137,21 @@ export class WallEditor {
   }
 
   private get draws(): boolean {
-    return this.state.tool === 'draw' || this.state.tool === 'path' || this.state.tool === 'carve';
+    return this.state.tool === 'draw' || this.state.tool === 'path' || this.state.tool === 'terrace' || this.state.tool === 'carve';
   }
 
   /** The selected wall, or the line of the selected path, which is shown and bent like one. */
   private wall(): Wall | null {
     const path = this.path();
-    return path ? pathLine(path) : this.host.plan().list.find(({ id }) => id === this.wallId) ?? null;
+    return path ? pathLine(path) : this.host.plan().list.find(({ id }) => id === this.wallId) ?? this.terrace();
   }
 
   private path(): WallPath | null {
     return this.host.plan().paths.find(({ id }) => id === this.wallId) ?? null;
+  }
+
+  private terrace(): Terrace | null {
+    return this.host.plan().terraces.find(({ id }) => id === this.wallId) ?? null;
   }
 
   private crossing(): PathCrossing | null {
@@ -152,7 +162,7 @@ export class WallEditor {
   /** What the bar speaks of. */
   private shown(wall: Wall | null): WallPicked | null {
     const crossing = this.crossing();
-    const kind = this.picked?.kind === 'point' || this.picked?.kind === 'opening' ? this.picked.kind : this.path() ? 'path' : 'wall';
+    const kind = this.picked?.kind === 'point' || this.picked?.kind === 'opening' ? this.picked.kind : this.path() ? 'path' : this.terrace() ? 'terrace' : 'wall';
     return wall || crossing ? { kind, crossing } : null;
   }
 
@@ -168,8 +178,14 @@ export class WallEditor {
     const before = this.state;
     this.state = { ...before, ...state };
     // A circle is no path, and a picked gate belongs to the tool it was picked with.
+    if (this.state.tool === 'terrace' && this.state.shape === 'line') this.state = { ...this.state, shape: 'freehand' };
     if (this.state.tool === 'path' && this.state.shape === 'circle') this.state = { ...this.state, shape: 'freehand' };
     if (this.state.tool !== before.tool && this.picked?.kind === 'crossing') this.picked = null;
+    const terrace = this.terrace();
+    if (terrace && state.high !== undefined) {
+      this.base = this.host.plan();
+      this.replace(raiseTerrace(terrace, state.high - terrace.dimensions.height), true);
+    }
     const path = this.path();
     if (path && state.width !== undefined) {
       this.base = this.host.plan();
@@ -213,14 +229,14 @@ export class WallEditor {
     }
     const wall = this.wall();
     if (!wall) return;
-    if (action === 'level') this.replace(levelWallTop(wall), true);
+    if (action === 'level' && !this.terrace()) this.replace(levelWallTop(wall), true);
     else if (this.picked?.kind === 'opening') {
       const { id } = this.picked;
       this.replace(changeOpenings(wall, (openings) => openings.filter((opening) => opening.id !== id)), true);
     } else if (this.picked?.kind === 'point' && wall.path.anchors.length > (wall.path.closed ? 3 : 2)) this.replace(removeWallPoint(wall, this.picked.id), true);
     else {
       const others = <T extends { readonly id: string }>(list: readonly T[]): T[] => list.filter(({ id }) => id !== wall.id);
-      this.put(this.path() ? { paths: others(this.base.paths) } : { list: others(this.base.list) }, true);
+      this.put(this.path() ? { paths: others(this.base.paths) } : this.terrace() ? { terraces: others(this.base.terraces) } : { list: others(this.base.list) }, true);
       this.select(null);
     }
   }
@@ -232,20 +248,21 @@ export class WallEditor {
       : action === 'follow' ? restoreCrossing(plan, crossing)
         : action === 'shut' || (action === 'delete' && crossing.state !== 'shut') ? shutCrossing(plan, crossing) : plan;
     if (next === plan) this.host.say(crossingWords(crossing));
-    else this.host.change({ list: next.walls, paths: next.paths }, true);
+    else this.host.change({ list: next.walls, paths: next.paths, terraces: this.base.terraces }, true);
     this.render();
   }
 
   /** Changes the walls or the paths of `base`. What was decided about a gate goes where its crossing goes. */
-  private put({ list = this.base.list, paths = this.base.paths }: Partial<Pick<WallsLook, 'list' | 'paths'>>, commit: boolean): void {
+  private put({ list = this.base.list, paths = this.base.paths, terraces = this.base.terraces }: Partial<Pick<WallsLook, 'list' | 'paths' | 'terraces'>>, commit: boolean): void {
     const next = followCrossings({ walls: this.base.list, paths: this.base.paths }, { walls: list, paths });
-    this.host.change({ list: next.walls, paths: next.paths }, commit);
+    this.host.change({ list: next.walls, paths: next.paths, terraces }, commit);
   }
 
   /** Puts a changed wall, or the changed line of a path, in its place. */
   private replace(wall: Wall, commit: boolean): void {
-    const { list, paths } = this.base;
-    if (paths.some(({ id }) => id === wall.id)) this.put({ paths: paths.map((path) => (path.id === wall.id && pathLine(path) !== wall ? withPathLine(path, wall) : path)) }, commit);
+    const { list, paths, terraces } = this.base;
+    if (terraces.some(({ id }) => id === wall.id)) this.put({ terraces: terraces.map((entry) => (entry.id === wall.id ? wall : entry)) }, commit);
+    else if (paths.some(({ id }) => id === wall.id)) this.put({ paths: paths.map((path) => (path.id === wall.id && pathLine(path) !== wall ? withPathLine(path, wall) : path)) }, commit);
     else this.put({ list: list.map((entry) => (entry.id === wall.id ? wall : entry)) }, commit);
   }
 
@@ -261,12 +278,17 @@ export class WallEditor {
   /** Where a pointer meets the land, or null in the sky and far away. */
   private ground(at: Pointer): GroundPoint | null {
     this.caster.setFromCamera(this.pointer(at), this.stage.camera);
-    const hit = this.caster.ray.intersectPlane(this.land, new THREE.Vector3());
+    const { ray } = this.caster;
+    const on = (height: number): THREE.Vector3 | null => ray.intersectPlane(this.land.set(this.land.normal, -height), new THREE.Vector3());
+    // The edge of raised ground is drawn at its height, and so is whatever lies on it.
+    const own = this.state.tool === 'edit' ? this.terrace() : null;
+    const top = own ?? [...this.host.plan().terraces].sort((a, b) => b.dimensions.height - a.dimensions.height).find((terrace) => { const place = on(terrace.dimensions.height); return place && onTerrace(terrace, place); });
+    const hit = on(top?.dimensions.height ?? 0);
     return hit && Math.hypot(hit.x, hit.z) < FARTHEST ? { x: hit.x, z: hit.z } : null;
   }
 
   private pixel({ x, z }: GroundPoint): number {
-    return this.overlay.metresPerPixel(new THREE.Vector3(x, 0, z));
+    return this.overlay.metresPerPixel(new THREE.Vector3(x, terraceHeight(this.host.plan().terraces, { x, z }), z));
   }
 
   private press(event: PointerEvent): void {
@@ -280,6 +302,7 @@ export class WallEditor {
     const at = this.at(event);
     if (this.state.tool === 'draw') this.begin(event, this.drawing(at));
     else if (this.state.tool === 'path') this.begin(event, this.treading(at));
+    else if (this.state.tool === 'terrace') this.begin(event, this.terracing(at));
     else if (this.state.tool === 'carve') this.begin(event, this.carving(at));
     else {
       const wall = this.scene.pick(this.pointer(at));
@@ -377,6 +400,51 @@ export class WallEditor {
     };
   }
 
+  /** Raised ground rises while its edge is drawn. A tap picks one that is there. */
+  private terracing(from: Pointer): Pick<Gesture, 'move' | 'end'> {
+    const shape = this.state.shape === 'circle' ? 'circle' : 'freehand';
+    this.base = this.host.plan();
+    const { terraces } = this.base;
+    const start = this.ground(from);
+    this.stroke = start ? [start] : [];
+    // On raised ground it stands on that.
+    const height = Math.min(WALL_LIMITS.height[1], this.state.high + (start ? terraceHeight(terraces, start) : 0));
+    const id = nextTerraceId(terraces);
+    let made: Terrace | null = null;
+    // An edge ends where it began, and is no tap for that.
+    let drawn = false;
+    const refusal = (): string | null => {
+      if (!made) return 'Drag round the ground that should rise.';
+      if (wallCrossesItself(made)) return 'The edge cannot cross itself.';
+      const inside = this.host.site().filter((place) => onTerrace(made!, place)).length;
+      return inside === 0 || inside === this.host.site().length ? null : 'The house needs level ground: draw round all of it, or beside it.';
+    };
+    return {
+      move: (at) => {
+        drawn ||= distance(from, at) > TAP_REACH;
+        if (!drawn || !this.extend(at)) return;
+        made = drawTerrace(this.stroke, { id, shape, seed: terraces.length + 1, height, look: this.host.held() });
+        this.bad = made !== null && wallCrossesItself(made);
+        this.render();
+      },
+      end: (at) => {
+        if (!drawn) {
+          const hit = this.scene.pick(this.pointer(at));
+          const tapped = terraces.find((terrace) => terrace.id === hit?.id) ?? (start && [...terraces].sort((a, b) => b.dimensions.height - a.dimensions.height).find((terrace) => onTerrace(terrace, start)));
+          this.select(tapped?.id ?? null);
+          return;
+        }
+        const reason = refusal();
+        if (reason || !made) {
+          this.host.say(reason ?? '');
+          return;
+        }
+        this.put({ terraces: [...terraces, made] }, true);
+        this.select(id);
+      }
+    };
+  }
+
   private pathUnder(at: Pointer): WallPath | null {
     const point = this.ground(at);
     return point && pathAt(this.host.plan().paths, point, TAP_REACH * this.pixel(point));
@@ -446,11 +514,12 @@ export class WallEditor {
 
   private raising(from: Pointer, { id, point }: { readonly id: string; readonly point: THREE.Vector3 }): Pick<Gesture, 'move' | 'end'> {
     this.base = this.host.plan();
-    const wall = this.base.list.find((entry) => entry.id === id) as Wall;
+    const terrace = this.base.terraces.find((entry) => entry.id === id);
+    const wall = terrace ?? this.base.list.find((entry) => entry.id === id) as Wall;
     const scale = this.overlay.metresPerPixel(point);
     const follow = (at: Pointer, commit: boolean): void => {
       const metres = Math.round((from.y - at.y) * scale * 20) / 20;
-      this.replace(metres === 0 ? wall : raiseWall(wall, point, metres, { radius: this.state.radius }), commit);
+      this.replace(metres === 0 ? wall : terrace ? raiseTerrace(terrace, metres) : raiseWall(wall, point, metres, { radius: this.state.radius }), commit);
     };
     return { move: (at) => follow(at, false), end: (at) => follow(at, true) };
   }

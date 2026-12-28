@@ -2,6 +2,7 @@ import type { HouseRecipe } from '../library/index';
 import { allOf, titleOf, type PaintScope, type Surface } from '../app/surfaces';
 import { escapeHtml } from '../utils/html';
 import { icon } from './icons';
+import { restOn } from './restOn';
 import { materialOptions } from './materialOptions';
 
 export interface PaintBarHost {
@@ -29,7 +30,7 @@ export class PaintBar {
   private view: PaintBarView | null = null;
   /** The swatch that is tried on. */
   private tried: string | null = null;
-  private resting = 0;
+  private readonly resting: { stop(): void };
   /** The bar itself moves the focus. */
   private refocusing = false;
 
@@ -49,34 +50,37 @@ export class PaintBar {
     });
     const swatch = ({ target }: Event): string | undefined => (target as HTMLElement).closest<HTMLElement>('[data-material]')?.dataset.material;
     // A finger has no hover: a tap paints at once, and undo takes it back.
-    this.bar.addEventListener('pointerover', (event) => { if (event.pointerType === 'mouse') this.rest(swatch(event)); });
-    this.bar.addEventListener('pointerleave', () => this.takeOff());
+    this.resting = restOn(this.bar, swatch, (material) => this.rest(material), REST);
     this.bar.addEventListener('focusin', (event) => { if (!this.refocusing && (event.target as HTMLElement).matches(':focus-visible')) this.rest(swatch(event)); });
     this.bar.addEventListener('focusout', ({ relatedTarget }) => { if (!this.refocusing && !this.bar.contains(relatedTarget as Node | null)) this.takeOff(); });
   }
 
+  /** What a colour or a material is given to. */
+  public get reach(): PaintScope {
+    return this.scope;
+  }
+
+  /** Pixels of the stage's foot that it covers. */
+  public get covers(): number {
+    return this.bar.hidden ? 0 : (this.bar.parentElement?.clientHeight ?? 0) - this.bar.offsetTop;
+  }
+
   /** Puts the material back that the house had before one was tried on. */
   public takeOff(): void {
-    window.clearTimeout(this.resting);
+    this.resting.stop();
     if (this.tried === null) return;
     this.tried = null;
     this.host.attempt(this.scope, undefined);
   }
 
   private rest(material: string | undefined): void {
-    window.clearTimeout(this.resting);
     if (material === this.tried) return;
-    if (material === undefined || !this.view?.surface) {
-      this.takeOff();
-      return;
-    }
-    this.resting = window.setTimeout(() => {
-      this.takeOff();
-      this.tried = material;
-      this.host.attempt(this.scope, material || null);
-      const name = [...this.bar.querySelectorAll<HTMLElement>('[data-material]')].find(({ dataset }) => dataset.material === material)?.textContent ?? '';
-      (this.bar.querySelector('header p span') as HTMLElement).textContent = `${name} · tried on, tap to keep it`;
-    }, REST);
+    this.takeOff();
+    if (material === undefined || !this.view?.surface) return;
+    this.tried = material;
+    this.host.attempt(this.scope, material || null);
+    const name = [...this.bar.querySelectorAll<HTMLElement>('[data-material]')].find(({ dataset }) => dataset.material === material)?.textContent ?? '';
+    (this.bar.querySelector('header p span') as HTMLElement).textContent = `${name} · tried on, tap to keep it`;
   }
 
   public close(): void {

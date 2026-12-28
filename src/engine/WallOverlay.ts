@@ -19,6 +19,8 @@ export interface WallOverlayState {
   /** Where paths meet walls, to be marked. */
   readonly crossings: readonly PathCrossing[];
   readonly picked: WallHandle | null;
+  /** The height of the raised ground whose edge `wall` is. */
+  readonly raised: number | null;
 }
 
 interface Pin {
@@ -37,9 +39,11 @@ export class WallOverlay {
   private readonly stroke: SVGPolylineElement;
   private readonly outline: SVGPolylineElement;
   private readonly arms: SVGPolylineElement;
-  private state: WallOverlayState = { stroke: [], bad: false, wall: null, handles: false, crossings: [], picked: null };
+  private state: WallOverlayState = { stroke: [], bad: false, wall: null, handles: false, crossings: [], picked: null, raised: null };
   private pins: Pin[] = [];
   private view = '';
+  /** How high the ground lies. What is drawn on it lies there too. */
+  public land: (x: number, z: number) => number = () => 0;
 
   public constructor(parent: HTMLElement, private readonly stage: LabStage, onGrab: (handle: WallHandle, event: PointerEvent) => void, onPick: (handle: WallHandle) => void) {
     this.root.className = 'wall-overlay';
@@ -66,8 +70,8 @@ export class WallOverlay {
     this.state = state;
     this.stroke.classList.toggle('is-bad', bad);
     // Handles stay the same elements while one of them is dragged.
-    const wanted: { handle: WallHandle; at: THREE.Vector3; crossing?: PathCrossing }[] = wall && handles ? this.wanted(wall, picked) : [];
-    for (const crossing of crossings) wanted.push({ handle: { kind: 'crossing', id: crossing.id }, at: new THREE.Vector3(crossing.x, crossing.opening ? Math.min(1.1, crossing.opening.height / 2) : LIFT, crossing.z), crossing });
+    const wanted: { handle: WallHandle; at: THREE.Vector3; crossing?: PathCrossing }[] = wall && handles ? this.wanted(wall, picked).map(({ handle, at }) => ({ handle, at: at.setY(at.y + (state.raised ?? this.land(at.x, at.z))) })) : [];
+    for (const crossing of crossings) wanted.push({ handle: { kind: 'crossing', id: crossing.id }, at: new THREE.Vector3(crossing.x, (crossing.opening ? Math.min(1.1, crossing.opening.height / 2) : LIFT) + this.land(crossing.x, crossing.z), crossing.z), crossing });
     const kept = new Map(this.pins.map(({ element }) => [element.dataset.handle, element]));
     this.pins = wanted.map(({ handle, at, crossing }) => {
       const key = JSON.stringify(handle);
@@ -146,14 +150,14 @@ export class WallOverlay {
       place.copy(at).project(camera);
       return place.z < 1 ? [((place.x + 1) / 2) * width, ((1 - place.y) / 2) * height] : null;
     };
-    const line = (points: readonly GroundPoint[]): string =>
-      points.flatMap(({ x, z }) => project(new THREE.Vector3(x, LIFT, z))?.map((value) => value.toFixed(1)).join(',') ?? []).join(' ');
+    const line = (points: readonly GroundPoint[], raised: number | null = null): string =>
+      points.flatMap(({ x, z }) => project(new THREE.Vector3(x, LIFT + (raised ?? this.land(x, z)), z))?.map((value) => value.toFixed(1)).join(',') ?? []).join(' ');
     const { stroke, wall } = this.state;
     this.stroke.setAttribute('points', line(stroke));
-    this.outline.setAttribute('points', wall ? line(wallLine(wall)) : '');
+    this.outline.setAttribute('points', wall ? line(wallLine(wall), this.state.raised) : '');
     const bends = this.pins.filter(({ element }) => element.classList.contains('is-bend')).map(({ at }) => ({ x: at.x, z: at.z }));
     const picked = this.pins.find(({ element }) => element.classList.contains('is-point') && element.classList.contains('is-picked'))?.at;
-    this.arms.setAttribute('points', bends.length > 0 && picked ? line([bends[0] as GroundPoint, { x: picked.x, z: picked.z }, ...bends.slice(1)]) : '');
+    this.arms.setAttribute('points', bends.length > 0 && picked ? line([bends[0] as GroundPoint, { x: picked.x, z: picked.z }, ...bends.slice(1)], this.state.raised) : '');
     for (const { element, at } of this.pins) {
       const spot = project(at);
       element.hidden = spot === null || (element.classList.contains('is-add') && ROOM_FOR_ADD * this.metresPerPixel(at) > this.lengthOf(element));

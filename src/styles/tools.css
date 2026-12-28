@@ -42,6 +42,24 @@
 }
 
 /* Paint */
+.dye-ring { position: absolute; z-index: 3; top: 0; left: 0; width: 0; height: 0; pointer-events: none; }
+.dye-ring::before { position: absolute; inset: -76px; border: 1px solid rgb(255 250 235 / 0.4); border-radius: 50%; content: ''; }
+.dye-ring button { position: absolute; top: -22px; left: -22px; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; transform: translate(var(--x), var(--y)); pointer-events: auto; cursor: pointer; }
+.dye-ring button::before {
+  position: absolute;
+  inset: 4px;
+  border: 2px solid rgb(255 250 235 / 0.92);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, rgb(255 255 255 / 0.32), transparent 46%), var(--dye, repeating-linear-gradient(135deg, var(--raised) 0 5px, var(--raised-strong) 5px 10px));
+  box-shadow: 0 2px 7px rgb(20 18 12 / 0.45);
+  content: '';
+  transition: transform 0.14s;
+}
+.dye-ring button:hover::before, .dye-ring button:focus-visible::before { transform: scale(1.18); }
+.dye-ring button[aria-checked="true"]::before { box-shadow: 0 0 0 3px var(--accent), 0 2px 7px rgb(20 18 12 / 0.45); }
+.dye-ring.is-fresh button { animation: dye-out 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@keyframes dye-out { from { opacity: 0; transform: translate(0, 0) scale(0.4); } }
+@media (prefers-reduced-motion: reduce) { .dye-ring.is-fresh button { animation: none; } }
 .paint-bar {
   position: absolute;
   z-index: 4;
@@ -285,7 +303,7 @@
 .wall-options .chip { flex: none; }
 .wall-hint { flex: none; padding-left: 6px; color: var(--ink-soft); font-size: var(--text-small); }
 .wall-hint.is-said { flex: 1 1 auto; color: var(--ink); }
-.wall-tools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.wall-tools { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
 .wall-tools button {
   display: flex;
   min-width: 92px;

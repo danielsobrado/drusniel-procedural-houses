@@ -62,6 +62,13 @@ export interface People {
   readonly climate?: Climate;
 }
 
+/** A colour that a people paints with. */
+export interface Dye {
+  readonly id: string;
+  readonly label: string;
+  readonly color: string;
+}
+
 export interface HelpSection {
   readonly title: string;
   readonly rows: readonly (readonly [string, string])[];
@@ -79,6 +86,7 @@ export interface WallExample {
     readonly openings: readonly { readonly at: readonly [number, number]; readonly kind: WallOpeningKind; readonly profile?: WallOpeningProfile; readonly y?: number }[];
   }[];
   readonly paths?: readonly { readonly points: readonly (readonly [number, number])[]; readonly width: number }[];
+  readonly terraces?: readonly { readonly shape?: 'freehand' | 'circle'; readonly points: readonly (readonly [number, number])[]; readonly height: number; readonly look?: Partial<WallLook> }[];
 }
 
 interface LabConfig {
@@ -89,7 +97,9 @@ interface LabConfig {
   readonly grounds: Readonly<Record<GroundId, GroundLook>>;
   readonly peoples: Readonly<Record<PeopleId, People>>;
   readonly towns: Readonly<Record<PeopleId, TownLook>>;
-  readonly walls: { readonly look: WallLook; readonly examples: readonly WallExample[] };
+  readonly walls: { readonly look: WallLook; /** How raised ground is held, by how the names of a people's designs begin. */ readonly terraces: Readonly<Record<string, Partial<WallLook>>>; readonly examples: readonly WallExample[] };
+  /** By how the names of a people's designs begin. */
+  readonly dyes: Readonly<Record<string, readonly Dye[]>>;
   readonly walk: { readonly eye: number; readonly radius: number; readonly view: number; readonly speed: number; readonly run: number };
   readonly help: readonly HelpSection[];
 }

@@ -69,6 +69,12 @@ export class SurfaceView {
     return this.meet(place).nearest;
   }
 
+  /** The place of the house at a place of the page, in the world, or null beside it. */
+  public spot(place: { readonly clientX: number; readonly clientY: number }): THREE.Vector3 | null {
+    const { nearest } = this.meet(place);
+    return Number.isFinite(nearest) ? this.caster.ray.at(nearest, new THREE.Vector3()) : null;
+  }
+
   private meet({ clientX, clientY }: { readonly clientX: number; readonly clientY: number }): { readonly found: string | null; readonly nearest: number } {
     const { left, top, width, height } = this.stage.renderer.domElement.getBoundingClientRect();
     this.caster.setFromCamera(new THREE.Vector2(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2), this.stage.camera);

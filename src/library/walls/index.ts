@@ -21,3 +21,6 @@ export {
   distanceToPaths, followCrossings, pathCrossings, pinCrossing, restoreCrossing, shutCrossing, wallsWithGates,
   type CrossingReason, type CrossingState, type PathCrossing, type WallPlan
 } from './pathGates';
+export {
+  drawTerrace, footOnTerraces, onTerrace, raiseTerrace, terraceHeight, terraceLand, terraceSteps, type Terrace, type TerraceStep
+} from './terrace';

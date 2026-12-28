@@ -39,6 +39,8 @@ export class HouseScene {
   private wireframe = false;
   /** The design that stands there: another one is built from the ground, a change of it only moves what has to. */
   private design = '';
+  /** Metres its ground lies over the plain. */
+  private height = 0;
   private arrivals: (() => void)[] = [];
   /** What knocked against others just now, by what it is made of. */
   public onKnock: (knocks: HouseKnocks) => void = () => undefined;
@@ -93,6 +95,25 @@ export class HouseScene {
     this.stage.invalidate();
   }
 
+  /** Sets the house on ground that lies so high. It gets there without a jump. */
+  public lift(metres: number): void {
+    if (metres === this.height) return;
+    this.height = metres;
+    this.stage.tasks.add(this.climb);
+    this.stage.invalidate();
+  }
+
+  private readonly climb = (seconds: number): boolean => {
+    const { position } = this.group;
+    const left = this.height - position.y;
+    const step = this.stage.still || !this.group.visible ? Math.abs(left) : Math.max(0.8, Math.abs(left) * 6) * seconds;
+    position.y = Math.abs(left) <= step ? this.height : position.y + Math.sign(left) * step;
+    this.stage.invalidate();
+    if (position.y !== this.height) return true;
+    this.stage.tasks.delete(this.climb);
+    return false;
+  };
+
   /** Its pieces are on their way. */
   public get moving(): boolean {
     return this.house?.motion?.moving ?? false;
@@ -126,7 +147,7 @@ export class HouseScene {
       const [mesh] = await this.builder.build(house.recipe, { interior: true, signal });
       if (signal.aborted || !mesh?.interior?.rooms.length) return;
       const object = createHouseObject(house.recipe, [mesh], { shafts: this.shafts });
-      const furnished = { object, source: { interior: mesh.interior, walk: createHouseWalkMap(mesh), x: 0, z: 0, yaw: 0 } };
+      const furnished = { object, source: { interior: mesh.interior, walk: createHouseWalkMap(mesh), x: 0, y: this.height, z: 0, yaw: 0 } };
       await stage.prepare(object.object);
       // Rooms are seen when the last tile lies.
       if (this.moving) await new Promise<void>((resolve) => this.arrivals.push(resolve));
@@ -235,7 +256,7 @@ export class HouseScene {
     const { min, max } = mesh.bounds;
     return [{
       recipe: house.recipe, design: 'house', object: this.front,
-      shut: { walk: this.walk, x: 0, z: 0, yaw: 0, reach: Math.hypot(Math.max(-min[0], max[0]), Math.max(-min[2], max[2])) }
+      shut: { walk: this.walk, x: 0, y: this.height, z: 0, yaw: 0, reach: Math.hypot(Math.max(-min[0], max[0]), Math.max(-min[2], max[2])) }
     }];
   }
 

@@ -75,7 +75,9 @@ export function paintAll(project: Project, surfaces: readonly Surface[], family:
     if (material && given[id]) overrides[id] = material;
     else restore(overrides, given, id);
   }
-  const { materialDefaults: base, materialLibrary } = baseRecipe(project);
+  const { materialDefaults: base, materialLibrary: designedOf } = baseRecipe(project);
+  const brought = project.changes.materialLibrary?.presets;
+  const materialLibrary = brought ? { ...designedOf, presets: { ...designedOf.presets, ...brought } } : designedOf;
   // A recipe forgets materials that nothing uses. The design still has them.
   const { materialDefaults } = withHouseMaterial({ ...recipeOf(project), materialLibrary }, kind, material ?? base[kind] ?? null);
   // Rendered walls and their mortar may have been designed apart.

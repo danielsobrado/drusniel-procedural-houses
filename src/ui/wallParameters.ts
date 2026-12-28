@@ -13,7 +13,7 @@ const SWATCHES: Readonly<Record<WallStyle, string>> = {
 
 const EXAMPLES = new Map<string, string>();
 
-const keyOf = ({ list, paths }: Project['walls']): string => JSON.stringify([list, paths]);
+const keyOf = ({ list, paths, terraces }: Project['walls']): string => JSON.stringify([list, paths, terraces]);
 
 /** The example that stands untouched, if one does. */
 function exampleOf(walls: Project['walls']): string {
@@ -25,7 +25,7 @@ const withWalls = (project: Project, walls: Partial<Project['walls']>): Project 
 
 /** Controls for the selected wall, or for the next one when none is selected. */
 export function wallGroups(project: Project, selected: string | null): ControlGroup[] {
-  const own = ({ walls }: Project): Wall | undefined => walls.list.find(({ id }) => id === selected);
+  const own = ({ walls }: Project): Wall | undefined => walls.list.find(({ id }) => id === selected) ?? walls.terraces.find(({ id }) => id === selected);
   const read = (from: Project): WallLook => {
     const wall = own(from);
     return wall ? wallLook(wall) : from.walls.next;
@@ -33,6 +33,7 @@ export function wallGroups(project: Project, selected: string | null): ControlGr
   // The next wall follows the last choice, as a brush would.
   const write = (to: Project, look: Partial<WallLook>): Project => withWalls(to, {
     next: { ...to.walls.next, ...look },
+    terraces: to.walls.terraces.map((terrace) => (terrace.id === selected ? withWallLook(terrace, { ...look, top: 'flat' }) : terrace)),
     list: own(to) ? to.walls.list.map((wall) => (wall.id === selected ? withWallLook(wall, look) : wall)) : to.walls.list
   });
   const size = (id: 'height' | 'thickness', label: string, step: number): RangeControl => {

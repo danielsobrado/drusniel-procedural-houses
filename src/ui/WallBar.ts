@@ -2,7 +2,7 @@ import type { PathCrossing, WallOpeningKind, WallOpeningProfile, WallShape } fro
 import { crossingWords } from './crossingWords';
 import { icon, type IconName } from './icons';
 
-export type WallTool = 'draw' | 'path' | 'carve' | 'raise' | 'edit';
+export type WallTool = 'draw' | 'path' | 'terrace' | 'carve' | 'raise' | 'edit';
 
 export interface WallToolState {
   readonly tool: WallTool;
@@ -12,6 +12,8 @@ export interface WallToolState {
   readonly radius: number;
   /** Metres, of the selected path and the next one. */
   readonly width: number;
+  /** Metres that raised ground stands over what is round it. */
+  readonly high: number;
   /** Ends of paths go to doors and other paths. */
   readonly snap: boolean;
 }
@@ -20,24 +22,25 @@ export interface WallToolState {
 export type WallAction = 'delete' | 'level' | 'keep' | 'shut' | 'follow';
 
 export interface WallPicked {
-  readonly kind: 'wall' | 'point' | 'opening' | 'path';
+  readonly kind: 'wall' | 'point' | 'opening' | 'path' | 'terrace';
   readonly crossing: PathCrossing | null;
 }
 
 export const WALL_TOOLS: readonly { readonly id: WallTool; readonly label: string; readonly icon: IconName }[] = [
-  { id: 'draw', label: 'Draw', icon: 'draw' }, { id: 'path', label: 'Path', icon: 'path' }, { id: 'carve', label: 'Carve', icon: 'carve' },
+  { id: 'draw', label: 'Draw', icon: 'draw' }, { id: 'path', label: 'Path', icon: 'path' }, { id: 'terrace', label: 'Terrace', icon: 'terrace' }, { id: 'carve', label: 'Carve', icon: 'carve' },
   { id: 'raise', label: 'Raise', icon: 'raise' }, { id: 'edit', label: 'Edit', icon: 'edit' }
 ];
 const HINTS: Readonly<Record<WallTool, string>> = {
-  draw: 'Drag on the ground', path: 'Drag over the ground and through walls', carve: 'Tap a wall, or draw across it', raise: 'Press on a wall, drag up or down', edit: 'Tap a wall'
+  draw: 'Drag on the ground', path: 'Drag over the ground, through walls and into the house', terrace: 'Drag round the ground that should rise', carve: 'Tap a wall, or draw across it', raise: 'Press on a wall, drag up or down', edit: 'Tap a wall'
 };
-const PICKED = { wall: 'Drag points and openings, or the wall', path: 'Drag its points, or the path' };
+const PICKED = { wall: 'Drag points and openings, or the wall', path: 'Drag its points, or the path', terrace: 'Drag its points, or the ground' };
 
 type Choice = readonly [value: string, label: string];
 const SHAPES: readonly Choice[] = [['freehand', 'Freehand'], ['line', 'Line'], ['circle', 'Circle']];
 const OPENINGS: readonly Choice[] = [['arch', 'Arch'], ['door', 'Door'], ['gate', 'Gate'], ['window', 'Window']];
 const PROFILES: readonly Choice[] = [['round', 'Round'], ['pointed', 'Pointed'], ['segmental', 'Low arch'], ['flat', 'Flat']];
 const WIDTHS: readonly Choice[] = [['1', 'Footpath'], ['1.6', 'Lane'], ['2.6', 'Cart track']];
+const HEIGHTS: readonly Choice[] = [['0.8', 'Low'], ['1.6', 'Terrace'], ['3.2', 'Cliff']];
 const RADII: readonly Choice[] = [['1.5', 'Narrow'], ['3', 'Medium'], ['6', 'Wide']];
 
 export interface WallBarHost {
@@ -56,7 +59,7 @@ export class WallBar {
     parent.append(this.bar);
     this.bar.addEventListener('click', ({ target }) => {
       const { set, value, act } = (target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
-      if (set !== undefined) host.change({ [set]: set === 'radius' || set === 'width' ? Number(value) : set === 'snap' ? value === 'true' : value });
+      if (set !== undefined) host.change({ [set]: set === 'radius' || set === 'width' || set === 'high' ? Number(value) : set === 'snap' ? value === 'true' : value });
       else if (act !== undefined) host.act(act as WallAction);
     });
   }
@@ -86,11 +89,12 @@ export class WallBar {
     const options: Readonly<Record<WallTool, string>> = {
       draw: chips('shape', 'Shape', SHAPES),
       path: crossing ? decide[crossing.state] : chips('width', 'How wide', WIDTHS) + (picked?.kind === 'path' ? action('delete', 'Delete path') : chips('shape', 'Shape', SHAPES.slice(0, 2)) + toggle),
+      terrace: chips('high', 'How high', HEIGHTS) + (picked?.kind === 'terrace' ? action('delete', 'Delete terrace') : chips('shape', 'Shape', [SHAPES[0]!, SHAPES[2]!])),
       carve: chips('opening', 'Opening', OPENINGS) + chips('profile', 'Top of the opening', PROFILES),
-      raise: chips('radius', 'How wide', RADII) + (picked && picked.kind !== 'path' ? action('level', 'Level') : ''),
-      edit: picked ? (picked.kind === 'path' ? '' : action('level', 'Level top')) + action('delete', `Delete ${picked.kind}`) : ''
+      raise: chips('radius', 'How wide', RADII) + (picked && picked.kind !== 'path' && picked.kind !== 'terrace' ? action('level', 'Level') : ''),
+      edit: picked ? (picked.kind === 'path' || picked.kind === 'terrace' ? '' : action('level', 'Level top')) + action('delete', `Delete ${picked.kind}`) : ''
     };
-    const hint = tool === 'path' && crossing ? crossingWords(crossing) : tool === 'edit' && picked ? PICKED[picked.kind === 'path' ? 'path' : 'wall'] : HINTS[tool];
+    const hint = tool === 'path' && crossing ? crossingWords(crossing) : tool === 'edit' && picked ? PICKED[picked.kind === 'path' || picked.kind === 'terrace' ? picked.kind : 'wall'] : HINTS[tool];
     const { set, value, act } = (this.bar.contains(document.activeElement) ? document.activeElement as HTMLElement : this.bar).dataset;
     this.bar.innerHTML = `
       <div class="wall-options"><span class="wall-hint${crossing ? ' is-said' : ''}" role="status">${hint}</span>${options[tool]}</div>

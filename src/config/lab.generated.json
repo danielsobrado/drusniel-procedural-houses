@@ -549,6 +549,415 @@
       }
     }
   },
+  "dyes": {
+    "house": [
+      {
+        "id": "lime",
+        "label": "Limewash",
+        "color": "#e6dcc6"
+      },
+      {
+        "id": "ochre",
+        "label": "Ochre",
+        "color": "#c99a4e"
+      },
+      {
+        "id": "rose",
+        "label": "Brick rose",
+        "color": "#b87a63"
+      },
+      {
+        "id": "sage",
+        "label": "Sage",
+        "color": "#8f9d78"
+      },
+      {
+        "id": "sky",
+        "label": "Pale blue",
+        "color": "#8ba3b0"
+      },
+      {
+        "id": "umber",
+        "label": "Umber",
+        "color": "#7a5a40"
+      },
+      {
+        "id": "soot",
+        "label": "Soot",
+        "color": "#4b4641"
+      }
+    ],
+    "lumeshire": [
+      {
+        "id": "lime",
+        "label": "Limewash",
+        "color": "#ede4cf"
+      },
+      {
+        "id": "butter",
+        "label": "Butter",
+        "color": "#dcc284"
+      },
+      {
+        "id": "thatch",
+        "label": "Straw",
+        "color": "#b99b5e"
+      },
+      {
+        "id": "sage",
+        "label": "Meadow",
+        "color": "#8c9c70"
+      },
+      {
+        "id": "sky",
+        "label": "Slate blue",
+        "color": "#56748c"
+      },
+      {
+        "id": "rose",
+        "label": "Apple red",
+        "color": "#a5584a"
+      },
+      {
+        "id": "oak",
+        "label": "Dark oak",
+        "color": "#583a27"
+      }
+    ],
+    "stonehold": [
+      {
+        "id": "granite",
+        "label": "Mined granite",
+        "color": "#8e8c88"
+      },
+      {
+        "id": "basalt",
+        "label": "Basalt",
+        "color": "#4a4d56"
+      },
+      {
+        "id": "bronze",
+        "label": "Aged bronze",
+        "color": "#a8763c"
+      },
+      {
+        "id": "copper",
+        "label": "Copper green",
+        "color": "#5f8576"
+      },
+      {
+        "id": "forge",
+        "label": "Forge red",
+        "color": "#9a4a32"
+      },
+      {
+        "id": "gold",
+        "label": "Vein gold",
+        "color": "#c29a48"
+      },
+      {
+        "id": "quartz",
+        "label": "Quartz",
+        "color": "#c9c6c0"
+      }
+    ],
+    "grukmar-orc": [
+      {
+        "id": "blood",
+        "label": "Blood red",
+        "color": "#7e2f24"
+      },
+      {
+        "id": "clay",
+        "label": "Clay daub",
+        "color": "#a07850"
+      },
+      {
+        "id": "hide",
+        "label": "Hide",
+        "color": "#8a6a48"
+      },
+      {
+        "id": "bone",
+        "label": "Bone",
+        "color": "#d0c2a0"
+      },
+      {
+        "id": "ash",
+        "label": "Hearth ash",
+        "color": "#6c675f"
+      },
+      {
+        "id": "soot",
+        "label": "Smoke black",
+        "color": "#352c26"
+      },
+      {
+        "id": "war",
+        "label": "War-paint blue",
+        "color": "#48606e"
+      }
+    ],
+    "grukmar-goblin": [
+      {
+        "id": "mud",
+        "label": "Bog mud",
+        "color": "#6b5a40"
+      },
+      {
+        "id": "moss",
+        "label": "Slime moss",
+        "color": "#74803c"
+      },
+      {
+        "id": "reed",
+        "label": "Reed",
+        "color": "#b49a58"
+      },
+      {
+        "id": "rust",
+        "label": "Rust",
+        "color": "#94502c"
+      },
+      {
+        "id": "verdigris",
+        "label": "Verdigris",
+        "color": "#56806a"
+      },
+      {
+        "id": "berry",
+        "label": "Swamp berry",
+        "color": "#6e3c58"
+      },
+      {
+        "id": "bone",
+        "label": "Old bone",
+        "color": "#c6bc98"
+      }
+    ],
+    "frostgard": [
+      {
+        "id": "pine",
+        "label": "Weathered pine",
+        "color": "#a2978a"
+      },
+      {
+        "id": "frost",
+        "label": "Frost",
+        "color": "#c9dbe4"
+      },
+      {
+        "id": "ice",
+        "label": "Lake ice",
+        "color": "#8fbccc"
+      },
+      {
+        "id": "falun",
+        "label": "Tar red",
+        "color": "#8a3b2c"
+      },
+      {
+        "id": "tar",
+        "label": "Pine tar",
+        "color": "#40352c"
+      },
+      {
+        "id": "wool",
+        "label": "Raw wool",
+        "color": "#d8d0c0"
+      },
+      {
+        "id": "deep",
+        "label": "Fjord blue",
+        "color": "#4a6478"
+      }
+    ],
+    "zuraldi": [
+      {
+        "id": "white",
+        "label": "Whitewash",
+        "color": "#f5f2eb"
+      },
+      {
+        "id": "oxblood",
+        "label": "Oxblood",
+        "color": "#7a2c24"
+      },
+      {
+        "id": "green",
+        "label": "Shutter green",
+        "color": "#4d7358"
+      },
+      {
+        "id": "blue",
+        "label": "Basque blue",
+        "color": "#3f6282"
+      },
+      {
+        "id": "sand",
+        "label": "Sandstone",
+        "color": "#c4b08a"
+      },
+      {
+        "id": "clay",
+        "label": "Terracotta",
+        "color": "#b8673f"
+      },
+      {
+        "id": "iron",
+        "label": "Wrought iron",
+        "color": "#33363a"
+      }
+    ],
+    "elenoria": [
+      {
+        "id": "bark",
+        "label": "Silver bark",
+        "color": "#a5a28c"
+      },
+      {
+        "id": "leaf",
+        "label": "Leaf green",
+        "color": "#6b9150"
+      },
+      {
+        "id": "sap",
+        "label": "Sap-wash",
+        "color": "#d4d8bf"
+      },
+      {
+        "id": "autumn",
+        "label": "Autumn",
+        "color": "#b8763a"
+      },
+      {
+        "id": "bloom",
+        "label": "Bloom",
+        "color": "#b98ba0"
+      },
+      {
+        "id": "gold",
+        "label": "Pale gold",
+        "color": "#c4ae6c"
+      },
+      {
+        "id": "dusk",
+        "label": "Twilight",
+        "color": "#5c6c84"
+      }
+    ],
+    "umbrakor": [
+      {
+        "id": "basalt",
+        "label": "Cavern basalt",
+        "color": "#4a4852"
+      },
+      {
+        "id": "violet",
+        "label": "Violet",
+        "color": "#644a86"
+      },
+      {
+        "id": "web",
+        "label": "Web silver",
+        "color": "#a5a3b4"
+      },
+      {
+        "id": "blood",
+        "label": "House crimson",
+        "color": "#6a2636"
+      },
+      {
+        "id": "fungus",
+        "label": "Fungus teal",
+        "color": "#38706c"
+      },
+      {
+        "id": "black",
+        "label": "Blackwood",
+        "color": "#28242c"
+      },
+      {
+        "id": "bone",
+        "label": "Pale bone",
+        "color": "#b8b0a4"
+      }
+    ],
+    "contia": [
+      {
+        "id": "render",
+        "label": "Lime render",
+        "color": "#efe3c8"
+      },
+      {
+        "id": "ox",
+        "label": "Ox red",
+        "color": "#8a3a28"
+      },
+      {
+        "id": "ochre",
+        "label": "Ochre",
+        "color": "#d0a050"
+      },
+      {
+        "id": "blue",
+        "label": "Arcane blue",
+        "color": "#5c80a4"
+      },
+      {
+        "id": "copper",
+        "label": "Verdigris",
+        "color": "#5d8b81"
+      },
+      {
+        "id": "rose",
+        "label": "Old rose",
+        "color": "#c48c78"
+      },
+      {
+        "id": "basalt",
+        "label": "Basalt",
+        "color": "#3b3c42"
+      }
+    ],
+    "wyrmreach": [
+      {
+        "id": "obsidian",
+        "label": "Obsidian",
+        "color": "#1c1a22"
+      },
+      {
+        "id": "lava",
+        "label": "Lava rock",
+        "color": "#403c40"
+      },
+      {
+        "id": "ember",
+        "label": "Ember",
+        "color": "#a8451e"
+      },
+      {
+        "id": "cinder",
+        "label": "Cinder",
+        "color": "#6a5148"
+      },
+      {
+        "id": "sulphur",
+        "label": "Sulphur",
+        "color": "#b8a044"
+      },
+      {
+        "id": "ash",
+        "label": "Ash",
+        "color": "#94908a"
+      },
+      {
+        "id": "scale",
+        "label": "Dragon green",
+        "color": "#3c5846"
+      }
+    ]
+  },
   "walk": {
     "eye": 1.68,
     "radius": 0.27,
@@ -564,6 +973,74 @@
       "top": "irregular",
       "growth": true,
       "material": null
+    },
+    "terraces": {
+      "house": {
+        "style": "glade-sandstone",
+        "thickness": 0.6,
+        "growth": true,
+        "material": null
+      },
+      "lumeshire": {
+        "style": "soft-limestone-rubble",
+        "thickness": 0.6,
+        "growth": true,
+        "material": null
+      },
+      "stonehold": {
+        "style": "ashlar",
+        "thickness": 0.8,
+        "growth": false,
+        "material": "pbr-granite"
+      },
+      "grukmar-orc": {
+        "style": "random-rubble",
+        "thickness": 0.9,
+        "growth": false,
+        "material": "pbr-stone-rubble"
+      },
+      "grukmar-goblin": {
+        "style": "random-rubble",
+        "thickness": 0.7,
+        "growth": true,
+        "material": "pbr-cobble-mossy"
+      },
+      "frostgard": {
+        "style": "dry-stone",
+        "thickness": 0.8,
+        "growth": false,
+        "material": "pbr-stone-rock"
+      },
+      "zuraldi": {
+        "style": "coursed-rubble",
+        "thickness": 0.6,
+        "growth": true,
+        "material": null
+      },
+      "elenoria": {
+        "style": "rounded-fieldstone",
+        "thickness": 0.7,
+        "growth": true,
+        "material": "pbr-cobble-mossy"
+      },
+      "umbrakor": {
+        "style": "dry-stone",
+        "thickness": 0.9,
+        "growth": false,
+        "material": "pbr-basalt"
+      },
+      "contia": {
+        "style": "ashlar",
+        "thickness": 0.6,
+        "growth": true,
+        "material": "pbr-dressed-stone"
+      },
+      "wyrmreach": {
+        "style": "random-rubble",
+        "thickness": 1,
+        "growth": false,
+        "material": "pbr-basalt"
+      }
     },
     "examples": [
       {
@@ -745,6 +1222,141 @@
               ]
             ],
             "width": 1
+          }
+        ]
+      },
+      {
+        "id": "hill",
+        "label": "House on a hill",
+        "house": true,
+        "walls": [
+          {
+            "points": [
+              [
+                -6,
+                15.4
+              ],
+              [
+                -11,
+                11
+              ],
+              [
+                -13.6,
+                3
+              ]
+            ],
+            "look": {
+              "height": 1.1,
+              "thickness": 0.5
+            },
+            "openings": []
+          }
+        ],
+        "terraces": [
+          {
+            "points": [
+              [
+                -9,
+                9.6
+              ],
+              [
+                -1,
+                10.8
+              ],
+              [
+                8,
+                9.8
+              ],
+              [
+                11.4,
+                3
+              ],
+              [
+                10.6,
+                -6
+              ],
+              [
+                2,
+                -9.8
+              ],
+              [
+                -8,
+                -8.6
+              ],
+              [
+                -11.4,
+                -1
+              ]
+            ],
+            "height": 1.6
+          },
+          {
+            "points": [
+              [
+                -12,
+                14
+              ],
+              [
+                -2,
+                18
+              ],
+              [
+                9,
+                16.4
+              ],
+              [
+                16,
+                8
+              ],
+              [
+                16.4,
+                -4
+              ],
+              [
+                9,
+                -13.6
+              ],
+              [
+                -4,
+                -14.6
+              ],
+              [
+                -14.6,
+                -9
+              ],
+              [
+                -17,
+                2
+              ]
+            ],
+            "height": 0.8
+          }
+        ],
+        "paths": [
+          {
+            "points": [
+              [
+                4,
+                26
+              ],
+              [
+                2.4,
+                20
+              ],
+              [
+                0.6,
+                14
+              ],
+              [
+                1,
+                8
+              ],
+              [
+                1,
+                1.4
+              ]
+            ],
+            "width": 1.6
           }
         ]
       },
@@ -1165,6 +1777,14 @@
           "Tap it while you shape"
         ],
         [
+          "Move a window",
+          "Drag it while you shape, or use the arrow keys"
+        ],
+        [
+          "Colours",
+          "While painting, tap a wall: its people's colours stand round it"
+        ],
+        [
           "Paint",
           "P, then tap a surface"
         ],
@@ -1206,6 +1826,14 @@
           "Press on a wall and drag up or down"
         ],
         [
+          "Raise the ground",
+          "Terrace, then drag round a place. A path over its edge gets steps"
+        ],
+        [
+          "Open the house",
+          "Lead a path up to it: a door, or arches for a wide one"
+        ],
+        [
           "Reshape",
           "Edit, tap a wall, then drag its points. Drag the wall to move it"
         ],
@@ -1215,7 +1843,7 @@
         ],
         [
           "Tools",
-          "1 to 5"
+          "1 to 6"
         ],
         [
           "Delete what is selected",

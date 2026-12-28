@@ -46,7 +46,7 @@ try {
       for (let y = 0.2; y < 0.65; y += 0.03) {
         for (let x = 0.15; x < 0.85; x += 0.03) {
           const at = { clientX: left + x * w, clientY: top + y * h };
-          if (document.elementFromPoint(at.clientX, at.clientY)?.matches('.lab-canvas') && surfaces.at(at)?.endsWith(wanted)) return { x: at.clientX, y: at.clientY };
+          if (document.elementFromPoint(at.clientX, at.clientY)?.matches('.lab-canvas') && (surfaces.at(at)?.endsWith(wanted) || surfaces.all.find(({ id }) => id === surfaces.at(at))?.family === wanted)) return { x: at.clientX, y: at.clientY };
         }
       }
       return null;
@@ -57,7 +57,7 @@ try {
     else await page.mouse.click(x, y);
     await page.waitForTimeout(400);
   };
-  const small = () => page.evaluate(() => [...document.querySelectorAll('.quick-bar, .paint-bar, .part-bar, .surface-hint')].filter((bar) => bar.offsetParent)
+  const small = () => page.evaluate(() => [...document.querySelectorAll('.quick-bar, .paint-bar, .part-bar, .surface-hint, .dye-ring')].filter((bar) => bar.offsetParent)
     .flatMap((bar) => [...bar.querySelectorAll('button, select')]).filter((button) => button.offsetParent && getComputedStyle(button).visibility === 'visible')
     .map((button) => ({ name: button.getAttribute('aria-label') ?? button.textContent.trim(), box: button.getBoundingClientRect() }))
     .filter(({ box }) => box.height < 40 || box.width < 40).map(({ name, box }) => `${name} ${Math.round(box.width)}×${Math.round(box.height)}`));
@@ -101,11 +101,58 @@ try {
   await settled();
   await page.waitForTimeout(600);
   check('then every roof', new Set(Object.values(await presets())).size === 1);
+  const steps = () => lab(() => JSON.stringify(Object.keys(window.houseLab.tools.store.project.changes)));
+  const painted = await steps();
   await page.keyboard.press('Control+z');
+  const between = await steps();
   await page.keyboard.press('Control+z');
   await settled();
-  check('two undos bring the design back', await page.locator('[data-command="reset"]').isDisabled());
+  console.log(painted, between, await steps());
+  check(`two undos bring the design back ${await lab(() => JSON.stringify(Object.keys(window.houseLab.tools.store.project.changes)))}`, await page.locator('[data-command="reset"]').isDisabled());
+  // The colours in a ring round the place that was tapped.
+  const wall = await seen('mortar') ?? await seen('walls');
+  await tap(wall);
+  await page.waitForTimeout(500);
+  const dyes = page.locator('.dye-ring [data-dye]:not([data-dye=""])');
+  check(`a ring of ${await dyes.count()} colours stands round the wall`, (await dyes.count()) >= 6 && await dyes.first().isVisible());
+  const wallId = await chosen();
+  await page.locator('.paint-bar').getByRole('button', { name: 'This one' }).click();
+  const paintOf = () => page.evaluate(async (id) => { const { surfaces } = window.houseLab.tools; await surfaces.ready(); return surfaces.all.find((one) => one.id === id)?.preset ?? null; }, wallId);
+  const plain = await paintOf();
+  if (!touch) {
+    await dyes.nth(2).hover();
+    await page.waitForTimeout(500);
+    await settled();
+    await picture('6-dyed');
+    check('a colour is tried on where the pointer rests', (await paintOf())?.startsWith('dye-') === true);
+  }
+  await dyes.nth(4).click();
+  if (!touch) await page.mouse.move(8, 200);
+  await settled();
+  const dyed = await paintOf();
+  check(`a tap keeps it: ${dyed}`, dyed?.startsWith('dye-') === true);
+  await dyes.nth(1).click();
+  if (!touch) await page.mouse.move(8, 200);
+  await settled();
+  const again = await paintOf();
+  check('another colour goes over the same wall, not over the paint', again !== dyed && again?.split('-').slice(2).join('-') === dyed?.split('-').slice(2).join('-'));
+  await page.locator('.dye-ring [data-dye=""]').click();
+  if (!touch) await page.mouse.move(8, 200);
+  await settled();
+  check(`the way back is there: ${plain}`, (await paintOf()) === plain);
+  await page.locator('.paint-bar').getByRole('button', { name: /^All / }).click();
+  await dyes.nth(3).click();
+  if (!touch) await page.mouse.move(8, 200);
+  await settled();
+  const kinds = await page.evaluate(async (id) => { const { surfaces } = window.houseLab.tools; await surfaces.ready(); const { family } = surfaces.all.find((one) => one.id === id); return [...new Set(surfaces.all.filter((one) => one.family === family).map(({ preset }) => preset))]; }, wallId);
+  check(`all of a kind take one colour: ${kinds}`, kinds.length === 1 && kinds[0]?.startsWith('dye-') === true);
+  await picture('7-all-dyed');
+  for (let step = 0; step < 4; step += 1) await page.keyboard.press('Control+z');
+  await settled();
+  // The ring may lie over the roof.
+  await page.evaluate((id) => window.houseLab.tools.surfaces.choose(id), roofId);
   await page.locator('.paint-bar [data-close]').click();
+  check('the ring goes with the paint', !(await page.locator('.dye-ring').isVisible()));
 
   await quick('Shape').click();
   await page.waitForSelector('.part-bar:not([hidden])');

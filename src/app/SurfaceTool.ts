@@ -37,6 +37,8 @@ export class SurfaceTool {
   private building: { readonly recipe: HouseRecipe; readonly stop: AbortController; readonly done: Promise<void> } | null = null;
   private pointer: { readonly clientX: number; readonly clientY: number } | null = null;
   private picked: string | null = null;
+  /** Where the chosen surface was tapped. None when it was chosen by name. */
+  private spot: THREE.Vector3 | null = null;
   private asked = false;
   /** Milliseconds it took to find what is under the pointer, of the last moves. */
   public readonly costs: number[] = [];
@@ -59,7 +61,11 @@ export class SurfaceTool {
       void this.ready().then(() => {
         if (!host.purpose() || !this.built) return;
         const found = this.view.pick({ clientX, clientY });
-        if (host.purpose() !== 'part') this.choose(found);
+        if (host.purpose() !== 'part') {
+          const spot = this.view.spot({ clientX, clientY });
+          this.choose(found);
+          this.spot = spot;
+        }
         else for (const surface of this.surfaces) if (surface.id === found) host.part(surface);
       });
     });
@@ -93,8 +99,17 @@ export class SurfaceTool {
     return this.built ? this.view.distance(place) : null;
   }
 
+  /** Where the chosen surface was tapped, on the stage in CSS pixels. */
+  public get tapped(): { readonly x: number; readonly y: number } | null {
+    if (!this.spot || this.picked === null) return null;
+    const { x, y, z } = this.spot.clone().project(this.stage.camera);
+    const { clientWidth: width, clientHeight: height } = this.stage.renderer.domElement;
+    return z >= 1 ? null : { x: ((x + 1) / 2) * width, y: ((1 - y) / 2) * height };
+  }
+
   public choose(id: string | null): void {
     this.picked = id;
+    this.spot = null;
     this.point(null);
     if (id !== null) this.host.advised();
     this.light(true);

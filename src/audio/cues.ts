@@ -18,8 +18,9 @@ function changedKeys(a: object, b: object): string[] {
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) => !same(before[key], after[key]));
 }
 
-function wallCue({ list, paths }: Project['walls'], { list: before, paths: were }: Project['walls']): CueId | null {
-  if (list.length < before.length || paths.length < were.length) return 'remove';
+function wallCue({ list, paths, terraces }: Project['walls'], { list: before, paths: were, terraces: raised }: Project['walls']): CueId | null {
+  if (list.length < before.length || paths.length < were.length || terraces.length < raised.length) return 'remove';
+  if (terraces !== raised && !same(terraces, raised)) return 'stone';
   if (paths !== were && !same(paths, were)) return 'gravel';
   if (list === before) return null;
   const features = (walls: Project['walls']['list']): number => walls.reduce((sum, { features: openings }) => sum + openings.length, 0);
