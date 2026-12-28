@@ -54,7 +54,7 @@ export class Sounds {
     const { context, effects } = this;
     if (!context || !effects || this.settings.muted || this.settings.sounds === 0 || document.hidden) return;
     const now = performance.now();
-    const { gain, gap, vary } = SOUNDS.cues[id];
+    const { gain, gap, vary, skip = 0, length } = SOUNDS.cues[id];
     if (now - (this.last.get(id) ?? -Infinity) < gap) return;
     this.last.set(id, now);
     this.heard.push(id);
@@ -69,7 +69,7 @@ export class Sounds {
       const volume = new GainNode(context, { gain: gain * (1 - Math.random() * 0.2) });
       source.connect(volume).connect(effects);
       source.onended = () => volume.disconnect();
-      source.start();
+      source.start(0, skip, length);
     });
   }
 

@@ -25,7 +25,8 @@ They are parts of the Lab only, not of the library.
 
 The music in `public/audio/music/` was made with ElevenLabs Music for the
 [Drusniel world builder](https://github.com/danielsobrado/drusniel-world-builder) and is reused here by its author. It is not CC0: it falls
-under the ElevenLabs terms of the account that made it. The short sounds are CC0 1.0:
+under the ElevenLabs terms of the account that made it. So do `dice`, `refuse`, `grab`, `stretch`, `timber` and `roof` in `public/audio/`, made with
+ElevenLabs Sound Effects for this Lab. The other short sounds are CC0 1.0:
 
 | In `public/audio/` | Source |
 |---|---|

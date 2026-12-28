@@ -15,6 +15,7 @@ const files = import.meta.glob('../../public/audio/**/*.mp3', { query: '?url' })
 test('every recording that is named is there', () => {
   const missing = [...CUES.flatMap(cueFiles), ...PIECES.map(musicFile)].filter((file) => !(`../../public/${file}` in files));
   expect(missing).toEqual([]);
+  expect(CUES.filter((id) => cueFiles(id).length === 0)).toEqual([]);
 });
 
 test('the music follows the people and the kind of building', () => {

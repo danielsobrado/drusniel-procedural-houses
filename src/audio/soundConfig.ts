@@ -10,6 +10,9 @@ export interface Cue {
   readonly gap: number;
   /** Recordings it is taken from. None until they are made. */
   readonly files?: readonly string[];
+  /** Seconds into its recording where it begins, and how long it is. All of it when nothing is said. */
+  readonly skip?: number;
+  readonly length?: number;
   /** How much its pitch changes from one time to the next. */
   readonly vary: number;
 }

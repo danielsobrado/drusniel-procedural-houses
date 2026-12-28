@@ -91,6 +91,15 @@ try {
   const [stone] = await loud;
   check('a stone reaches the loudspeaker', stone > 0.01 && stone <= 1, String(stone));
 
+  for (const id of ['dice', 'refuse', 'grab', 'stretch', 'timber', 'roof']) {
+    await page.waitForTimeout(700);
+    const most = loudest(600);
+    await page.waitForTimeout(60);
+    await page.evaluate((cue) => window.houseLab.tools.sounds.play(cue), id);
+    const [level] = await most;
+    check(`${id} reaches the loudspeaker (${level.toFixed(2)})`, level > 0.02 && level <= 1, String(level));
+  }
+
   await doing(() => page.keyboard.press('s'));
   const grip = page.locator('.size-handle').first();
   await grip.waitFor();

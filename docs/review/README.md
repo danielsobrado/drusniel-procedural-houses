@@ -32,7 +32,6 @@ Weak points to be seen in them:
 - Ruins are bare: no rubble lies at their feet, and they are the same four plans in every region.
 - Elenoria's ruins are of stone, though its people grow their houses.
 - A paved village keeps its paving in the desert and on the ice.
-- Six sounds have no recording yet and are silent: the die, a refusal, taking hold, pulling, timber and roof tiles.
 
 ## 2026-12-27, second version · the editor as an old rulebook
 
