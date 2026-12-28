@@ -73,6 +73,7 @@ kit:
   - { id: elenoria-ruin-tower, label: "Ruin · Overgrown ranger watch", blueprint: ruin-tower }
   - { id: elenoria-ruin-hall, label: "Ruin · Lost grove hall", blueprint: ruin-hall }
   - { id: elenoria-ruin-wall, label: "Ruin · Root-split wall", blueprint: ruin-wall }
+  - { id: elenoria-place-canopy, label: "Place · Canopy terrace", blueprint: place-canopy }
 styles:
   grown: &grown { kind: curved-volume, surface: planks, thickness: 0.28, taper: 0.9, shutters: false, windowBoxes: true, chimney: false, ivyDensity: 0.9, age: 0.18, base: { style: batter, height: 0.7, out: 0.25 } }
 presets:

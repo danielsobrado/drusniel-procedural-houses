@@ -32,6 +32,7 @@ export function createCompositionMaterials(recipe, shaped) {
   materials.foliage = material('foliage', '#648a48', { vertexColors: true });
   materials.metal = material('metal', '#7f715b', { roughness: 0.52, metalness: 0.35, vertexColors: true });
   materials.recess = material('recess', '#719293', { roughness: 0.55, vertexColors: true });
+  materials.water = material('water', '#ffffff', { roughness: 0.12, vertexColors: true });
   materials.glow = new THREE.MeshStandardNodeMaterial({
     color: '#ffe2a8',
     roughness: 0.38,

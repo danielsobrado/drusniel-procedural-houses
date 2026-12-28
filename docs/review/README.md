@@ -8,6 +8,26 @@ verified and what is open. **That plan is not finished yet**: 06 waits for a pho
 versions can be laid side by side. The `.json` beside each one gives the recipe, seed, camera, light, commit, triangles and draw calls.
 The `use` and `phone` pictures are taken on the way by `tools/check-editor.mjs`, `tools/check-towers.mjs`, `tools/check-paths.mjs` and `tools/check-surfaces.mjs`, which work the Lab with a real pointer.
 
+## 2026-12-28, second version · places of goblins, orcs and dragons
+
+New: designs can hold what stands about, not only buildings, so a whole place is one design. Houses go up piece by piece, paths open houses and climb raised ground, windows slide along
+their walls, and a region's colours open in a ring beside a wall. Headless Chrome on one desktop computer: **no phone was used**.
+
+| Picture | What it shows |
+|---|---|
+| [bog village](2026-12-28-places/bog-day.jpg), [at night](2026-12-28-places/bog-night.jpg) | Nine huts on piles, boardwalks, rope bridges, a wheelhouse and pens. Green lanterns, windows and stovepipes |
+| [war fort](2026-12-28-places/fort-day.jpg), [from its yard](2026-12-28-places/fort-yard.jpg), [at night](2026-12-28-places/fort-night.jpg) | Palisade with a walk, tusk gate, turf halls, lookouts, forge and boar pen |
+| [dragon's den](2026-12-28-places/lair-day.jpg), [at night](2026-12-28-places/lair-night.jpg) | A den one can walk into, hoard, clutch, lava and what is left of a watch tower |
+| [small places](../images/places.jpg) | With the three above: a landing in Zuraldi, a terrace in Elenoria, a camp on the ice in Frostgard |
+
+Weak points to be seen in them:
+
+- The land round a place is the plain of the Lab: the bog ends at its bank. The den was pictured in a hot desert; on its own it stands in a meadow.
+- A pool of light lies on the ground or the water under a deck, never on the deck itself.
+- The village and the fort take 3 to 6 s to build when they are first shown, and about 300,000 triangles each.
+- Huts on piles cannot be pulled wider, because their decks would not follow.
+- Animals stand still, and the waterwheels do not turn.
+
 ## 2026-12-28 · stones that move
 
 New: the stones of a drawn wall go to their places one by one, and are heard as they knock. [A wall going up](2026-12-28-stones/walls-stones-land.jpg) shows it

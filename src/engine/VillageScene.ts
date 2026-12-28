@@ -13,6 +13,7 @@ import { createGroundContact, createHouseCrowd, createHouseObject, type GroundCo
 import { distanceToFeet, placesAtFeet, wearFeet } from './feet';
 import type { LabStage } from './LabStage';
 import { FireGlow } from './FireGlow';
+import { firesOf } from './HouseFires';
 import { Smoke, type SmokeSource } from './Smoke';
 import type { Visitable } from './OpenHouses';
 import type { TownCompany } from './TownCompany';
@@ -310,13 +311,14 @@ export class VillageScene {
       const flame = FLAMES.find(([pattern]) => pattern.test(name));
       return flame ? [{ x, y: y + height - flame[1], z, size: flame[2], smoke: flame[3], open: !name.includes('lantern') }] : [];
     });
-    this.fires.set(burning, this.shape);
+    const own = this.placed.map(({ design, placement: { x, z, yaw }, y }) => firesOf(design.house.meshes[0] as HouseMesh, { x, y, z, yaw }));
+    this.fires.set([...burning, ...own.flatMap((fires) => fires.burning)], this.shape);
     const hearths = this.placed.flatMap(({ design, placement: { x, z, yaw }, y: ground }): SmokeSource[] => {
       const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
       return (design.house.meshes[0]?.chimneys ?? []).filter(() => random() < LIT)
         .map(([u, y, v]) => ({ x: x + u * cos + v * sin, y: ground + y, z: z - u * sin + v * cos, size: 0.8 + random() * 0.4 }));
     });
-    this.smoke.set([...hearths, ...burning.filter(({ smoke }) => smoke > 0).map(({ x, y, z, smoke }) => ({ x, y: y + 0.3, z, size: smoke }))]);
+    this.smoke.set([...hearths, ...own.flatMap((fires) => fires.smoking), ...burning.filter(({ smoke }) => smoke > 0).map(({ x, y, z, smoke }) => ({ x, y: y + 0.3, z, size: smoke }))]);
   }
 
   /** Puts every copy of a design on the ground, to be drawn as one. */

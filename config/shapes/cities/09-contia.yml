@@ -76,6 +76,7 @@ kit:
   - { id: contia-ruin-tower, label: "Ruin · Failed observatory tower", blueprint: ruin-tower }
   - { id: contia-ruin-hall, label: "Ruin · Condemned lecture hall", blueprint: ruin-hall }
   - { id: contia-ruin-wall, label: "Ruin · Broken ward wall", blueprint: ruin-wall }
+  - { id: contia-place-shooting-green, label: "Place · Shooting green", blueprint: place-shooting-green }
 styles:
   cut: &cut { kind: curved-volume, surface: masonry, stonework: ashlar, thickness: 0.45, shutters: false, windowBoxes: false, chimney: false, ivyDensity: 0.05, age: 0.12, base: { style: plinth, height: 0.68, out: 0.12 } }
 presets:

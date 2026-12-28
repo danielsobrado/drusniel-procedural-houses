@@ -73,6 +73,12 @@ kit:
   - { id: grukmar-goblin-ruin-house, label: "Ruin · Sunken hut footing", blueprint: ruin-house }
   - { id: grukmar-goblin-ruin-tower, label: "Ruin · Drowned lookout", blueprint: ruin-tower }
   - { id: grukmar-goblin-ruin-hall, label: "Ruin · Silted barter hall", blueprint: ruin-hall }
+  - { id: grukmar-goblin-place-bog-village, label: "Place · Bog village", blueprint: bog-village }
+  - { id: grukmar-goblin-house-mudhut, label: "House · Mud hut on piles", blueprint: house-mudhut }
+  - { id: grukmar-goblin-house-stilt-tower, label: "House · High hut with a winding stair", blueprint: house-stilt-tower }
+  - { id: grukmar-goblin-bog-wheelhouse, label: "Bog · Wheelhouse", blueprint: bog-wheelhouse }
+  - { id: grukmar-goblin-bog-pens, label: "Bog · Pig and frog pens", blueprint: bog-pens }
+  - { id: grukmar-goblin-bog-quay, label: "Bog · Quay with a witch's cauldron", blueprint: bog-quay }
   - { id: grukmar-goblin-ruin-wall, label: "Ruin · Washed-out dyke", blueprint: ruin-wall }
 styles:
   hut: &hut { kind: curved-volume, surface: planks, thickness: 0.16, shutters: true, windowBoxes: false, chimney: false, ivyDensity: 0.3, age: 0.75, taper: 1.04 }

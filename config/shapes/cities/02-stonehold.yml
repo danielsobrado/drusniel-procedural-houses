@@ -72,6 +72,7 @@ kit:
   - { id: stonehold-ruin-tower, label: "Ruin · Cracked ward tower", blueprint: ruin-tower }
   - { id: stonehold-ruin-hall, label: "Ruin · Emptied clan hall", blueprint: ruin-hall }
   - { id: stonehold-ruin-wall, label: "Ruin · Breached rampart", blueprint: ruin-wall }
+  - { id: stonehold-place-forge-yard, label: "Place · Forge yard", blueprint: place-forge-yard }
 styles:
   stone: &stone { kind: curved-volume, surface: masonry, stonework: ashlar, thickness: 0.6, shutters: false, windowBoxes: false, ivyDensity: 0.05, age: 0.4, base: { style: batter, height: 1.2, out: 0.3 } }
   timber: &timber { kind: curved-volume, surface: planks, thickness: 0.18, chimney: false, windowBoxes: false, shutters: false, age: 0.55 }

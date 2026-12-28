@@ -94,8 +94,9 @@ export function normalizeShapeVolume(source) {
       overhang: shapeNumber(roof.overhang, 'Roof overhang', 0.4, 0.05, 1.5),
       sweep: shapeNumber(roof.sweep, 'Roof sweep', 0.45, 0, 1),
       sag: shapeNumber(roof.sag, 'Ridge sag', 0.12, 0, 0.5),
-      ...(shapeChoice(roof.cover, 'roof cover', 'tiles', ['tiles', 'boards']) === 'boards' && ['gable', 'hip', 'shed'].includes(roofFamily) ? { cover: 'boards' } : {}),
+      ...(shapeChoice(roof.cover, 'roof cover', 'tiles', ['tiles', 'boards', 'turf']) !== 'tiles' && ['gable', 'hip', 'shed'].includes(roofFamily) ? { cover: roof.cover } : {}),
       ...(shapeChoice(roof.heads, 'gable heads', 'none', ['none', 'crossed']) === 'crossed' && roofFamily === 'gable' ? { heads: 'crossed' } : {}),
+      ...(shapeChoice(roof.patches, 'roof patches', 'none', ['none', 'tin']) === 'tin' && roofFamily !== 'flat' ? { patches: 'tin' } : {}),
       ...(shapeChoice(roof.poles, 'roof poles', 'none', ['none', 'laid']) === 'laid' && roofFamily === 'gable' && roof.cover === 'boards' ? { poles: 'laid' } : {}),
     }),
     surface: shapeChoice(source.surface, 'wall surface', 'plaster', [
@@ -180,7 +181,7 @@ export function planShapeVolume(primitive) {
     boundary,
     topBoundary,
     bounds: shapeBounds([...boundary, ...topBoundary], Math.max(shapeRoofReach(primitive), primitive.thickness / 2 + shapeProfileReach(primitive))),
-    regions: ['walls', 'roof', 'trim', 'deck', 'inserts', ...(primitive.surface === 'planks' ? ['boards'] : []), ...(primitive.roof.cover ? ['shakes'] : []), 'glazing', 'foliage', 'metal'].map((family) => ({
+    regions: ['walls', 'roof', 'trim', 'deck', 'inserts', ...(primitive.surface === 'planks' ? ['boards'] : []), ...(primitive.roof.cover === 'boards' ? ['shakes'] : []), 'glazing', 'foliage', 'metal'].map((family) => ({
       id: `${primitive.id}:${family}`,
       primitiveId: primitive.id,
       componentId: primitive.id,

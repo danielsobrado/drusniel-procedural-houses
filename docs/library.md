@@ -9,7 +9,7 @@ uses the same modules, so there is one implementation.
 ```text
 @drusniel/procedural-house
         +-- .            recipes and typed-array meshes; no DOM, no renderer
-        +-- ./presets    485 designs and the built-in materials
+        +-- ./presets    509 designs and the built-in materials
         +-- ./collision  one solid mesh, or wall lines for a walker
         +-- ./three      objects, materials, weather, levels of detail, GLB
         +-- ./worker     geometry off the page's thread
@@ -86,6 +86,12 @@ on the ground's colour as well: set `HOUSE_WEATHER.soilColor.value`, and `HOUSE_
 | `components` | `false` | Keep each region a mesh of its own, to pick or paint; more draw calls |
 | `signal` | none | An `AbortSignal` that drops the request |
 
+### A house that goes up piece by piece
+
+Ask the builder for `pieces: true`, and give `createHouseObject` the option `moving`: `true` for a house that rises from the ground, or the house before
+it, whose pieces then move to where they belong now. Call `house.motion.advance(seconds)` in each frame while it says `moving`; `knocks` tells what
+struck what, for sounds.
+
 ## Levels of detail
 
 | Level | What is left | A cottage | Memory |
@@ -146,6 +152,45 @@ const house = editHouse(recipe, edits);
   inside, or is too low, takes none and says so. Walls that cannot be pulled, such as leaning or broken ones, are listed without grips.
 - An extension with `posts: true` stands on posts, and a lean-to on posts is an open porch.
 - Sizes and distances are in [`config/extensions.yaml`](../config/extensions.yaml).
+
+### Windows that move, and paths that open a house
+
+- `editableOpenings(recipe, edits)` lists the windows and doors of the ground plan that can move, each with a `key`. `moveOpening(recipe, edits, key, place)`
+  gives the edits after a move, the `place` it came to, and the `conflict` that stopped it.
+- `pathCuts(recipe, edits, paths)` finds the doors and archways that ways over the ground need in the walls they run into. Give them back as
+  `edits.cuts`. Doors that were designed there are used first.
+
+### Fittings: whole places in one design
+
+A primitive of kind `fittings` holds up to 160 things that stand about, so that a village or a camp is one design of few primitives:
+
+```ts
+const camp = {
+  id: 'camp', kind: 'fittings', label: 'Camp', items: [
+    { is: 'palisade', points: [[-8, 4], [-8, -4], [0, -7], [8, -4], [8, 4]], height: 3.4 },
+    { is: 'campfire', at: [0, 0] },
+    { is: 'cauldron', at: [2, 0.6], color: '#7fd23a' },
+    { is: 'lantern', at: [-3, 1], turn: 90, color: '#7dff5a' }
+  ]
+};
+```
+
+`at` is x and z, `y` lifts a thing, `turn` is in degrees and `size` scales it. Long ones take `to` or `points`. An unknown name or measure throws an error.
+
+| Group | Things |
+|---|---|
+| Ways | `boardwalk` `platform` `rope-bridge` `ladder` `spiral-stair` |
+| Water | `water` (pool or stream) `lily-pads` `reeds` `boat` `raft` `waterwheel` |
+| Camp | `campfire` `cauldron` `bench` `awning` `weapon-rack` `target` `dummy` `stores` `lantern` `forge` `paving` `boulder` `pen` `clothesline` `stovepipe` |
+| War | `palisade` `log-tower` `gate` `tusks` `banner` `skull` `skull-post` `spikes` `shield` `lookout` |
+| Lair | `den` `lava` `hoard` `clutch` `shards` `scorch` `skeleton` `bones` |
+| Life | `swamp-tree` `fir` `mushrooms` `log` `pig` `frog` `beetle` |
+
+- `mesh.fires` lists what burns: a place, a `size`, how much it smokes, whether one sees the flame, and a colour when it is not that of fire. The library
+  draws no flames; lights and smoke are up to the game. `mesh.chimneys` are the mouths of flues.
+- The slot `water` is a surface of its own that casts no shadow. It freezes with `weather.snow`.
+- One can walk on boardwalks, bridges, stairs and platforms. Trees, water and animals stop nobody.
+- Roofs take `cover: 'turf'` for sods with grass and toadstools, and `patches: 'tin'` for sheets of rusty tin.
 
 ## Where a house stands
 
@@ -324,6 +369,9 @@ of a composition use for their roads (`PathCrossingRule.js`).
 Pass `ground` to `builder.build` (from `sampleWallGround`) to let a wall follow a landscape; without it walls stand on
 y = 0. For collision give
 `wallParts(mesh)` to `createHouseWallSegments` or `createHouseCollision`.
+
+A terrace is ground raised inside a closed line, held by a wall. `drawTerrace` makes one, `raiseTerrace` changes its height, `terraceSteps` gives the
+steps where paths climb it, and `terraceLand(terraces, paths)` the height of the ground for whatever stands on it.
 
 ## Without three.js materials
 

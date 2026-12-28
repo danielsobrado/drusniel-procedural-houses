@@ -4,6 +4,8 @@ const SIZES = Object.freeze({
   tiles: { EXPOSURE: 0.34, TILE_WIDTH: 0.48, OVERLAP: 0.055, UNEVEN: 0.24 },
   // Split boards: long, narrow and never two alike.
   boards: { EXPOSURE: 0.74, TILE_WIDTH: 0.25, OVERLAP: 0.13, UNEVEN: 0.42 },
+  // Sods cut with a spade.
+  turf: { EXPOSURE: 0.5, TILE_WIDTH: 0.6, OVERLAP: 0.1, UNEVEN: 0.3 },
 });
 const distance = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]));
 

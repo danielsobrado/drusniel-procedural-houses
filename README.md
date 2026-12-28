@@ -10,6 +10,16 @@ mouse and on a phone.
 
 The headings V0.2 and V0.1 mark stages of the Lab, newest first. Each picture was rendered from the code of that stage.
 
+## Since V0.2: places, and houses that go up
+
+- **Whole places to build:** a goblin village on piles over a bog, an orc war fort inside its palisade, and a dragon's den with its hoard, between lava and black glass. Each region has a
+  small place of its own as well, from a fishers' landing in Zuraldi to a terrace in the crowns of Elenoria. Fires burn, chimneys smoke and lanterns light the ground at night.
+- **Houses go up piece by piece,** each as its people build.
+- **Paths shape what they meet:** they open a house where they run into it, and cut steps into raised ground.
+- **Windows and doors slide** along their wall, and a ring of the region's colours opens beside a wall one rests on.
+
+![A goblin village over its bog, an orc fort, a dragon's den and three small places](docs/images/places.jpg)
+
 ## Since V0.2: ten regions in any land
 
 - **Every region builds in its own way.** Wyrmreach in lava rock and obsidian, Frostgard in logs and in blocks of ice, Contia in tall German
@@ -52,7 +62,7 @@ npm install
 npm run dev
 ```
 
-- **House:** 485 designs to start from. Change the shape, roofs, materials, age and seed, shuffle with locks on what should stay,
+- **House:** 509 designs to start from. Change the shape, roofs, materials, age and seed, shuffle with locks on what should stay,
   give single walls and roofs a material of their own, and compare two versions: what differs is listed, and one can take the shape or the materials of the other.
 - **Library:** mark favourites, come back to recent designs, and filter by use, storeys and what can be changed.
 - **Tap a roof, a wall or a window** and it says whose it is. Shape, Paint and Walk then start from there, and it stays chosen when the house is built again.
@@ -122,7 +132,7 @@ npm run verify
 npm run pack:check
 ```
 
-`verify` runs the configuration check, all tests and both builds. `npm run test:every` walks through every room of all 485 designs, which
+`verify` runs the configuration check, all tests and both builds. `npm run test:every` walks through every room of all 509 designs, which
 takes some minutes. `pack:check` installs the packed library in a separate project
 and uses it there.
 

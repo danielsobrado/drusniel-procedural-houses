@@ -1,0 +1,82 @@
+{
+  "shot": {
+    "design": "wyrmreach-lair-dragon",
+    "site": {
+      "biome": "hotDesert"
+    },
+    "time": "night",
+    "camera": {
+      "from": [
+        -4,
+        7,
+        20
+      ],
+      "to": [
+        1,
+        2.5,
+        -4
+      ]
+    }
+  },
+  "triangles": 113357,
+  "drawCalls": 13,
+  "generator": "3e40ee336cef3614",
+  "recipe": "97a6af181add",
+  "seed": 1,
+  "time": "night",
+  "scene": {
+    "look": "designed",
+    "time": "night",
+    "sun": 38,
+    "turn": -58,
+    "power": 1,
+    "exposure": 1,
+    "fog": 0.3,
+    "dusk": 1,
+    "rays": 0.5,
+    "snow": 0,
+    "flakes": 0,
+    "wet": 0,
+    "moss": 0,
+    "grime": 1,
+    "wear": 1.2,
+    "ground": "sand",
+    "blades": 0,
+    "figure": false,
+    "wireframe": false
+  },
+  "camera": {
+    "position": [
+      -4,
+      7,
+      20
+    ],
+    "target": [
+      1,
+      2.5,
+      -4
+    ],
+    "fieldOfView": 40
+  },
+  "backend": "WebGPU",
+  "pixels": [
+    1600,
+    1000
+  ],
+  "scale": 1,
+  "pixelRatio": 1,
+  "browser": "Chrome/159.0.0.0 Safari/537.36",
+  "buildSteps": {
+    "shape": 785,
+    "weld": 172,
+    "occlusion": 166,
+    "eaves": 53
+  },
+  "commit": "dc64364+changes",
+  "cache": "same page",
+  "window": [
+    1600,
+    1000
+  ],
+  "errors": []
+}

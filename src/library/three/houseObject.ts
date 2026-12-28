@@ -64,7 +64,7 @@ function levelObject(mesh: HouseMesh, materials: MaterialSet): Group {
   for (const part of mesh.parts) {
     const child = new Mesh(createHouseGeometry(part), materials.get(part.slot, part.preset));
     child.name = part.region?.label ?? part.slot;
-    child.castShadow = part.slot !== 'glow' && part.slot !== 'recess';
+    child.castShadow = part.slot !== 'glow' && part.slot !== 'water' && part.slot !== 'recess';
     child.receiveShadow = part.slot !== 'glow';
     child.userData.housePart = part;
     group.add(child);

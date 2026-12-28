@@ -74,6 +74,7 @@ kit:
   - { id: zuraldi-ruin-tower, label: "Ruin · Old casa-torre", blueprint: ruin-tower }
   - { id: zuraldi-ruin-hall, label: "Ruin · Deserted ermita hall", blueprint: ruin-hall }
   - { id: zuraldi-ruin-wall, label: "Ruin · Fallen terrace wall", blueprint: ruin-wall }
+  - { id: zuraldi-place-landing, label: "Place · Fishers' landing", blueprint: place-landing }
 styles:
   baserri: &baserri { kind: curved-volume, surface: plaster, facade: plain, stonework: ashlar, thickness: 0.45, shutters: true, windowBoxes: true, chimney: true, ivyDensity: 0.12, age: 0.25, base: { style: plinth, height: 0.9, out: 0.08 } }
   stone: &stone { kind: curved-volume, surface: masonry, stonework: fieldstone, thickness: 0.5, shutters: true, windowBoxes: false, chimney: false, ivyDensity: 0.2, age: 0.35 }

@@ -71,6 +71,14 @@ kit:
   - { id: grukmar-orc-ruin-tower, label: "Ruin · Toppled drum tower", blueprint: ruin-tower }
   - { id: grukmar-orc-ruin-hall, label: "Ruin · Broken clan hall", blueprint: ruin-hall }
   - { id: grukmar-orc-ruin-wall, label: "Ruin · Broken ridge wall", blueprint: ruin-wall }
+  - { id: grukmar-orc-place-war-fort, label: "Place · War fort", blueprint: fort-war }
+  - { id: grukmar-orc-house-turf-lodge, label: "House · Turf lodge", blueprint: house-turf-lodge }
+  - { id: grukmar-orc-house-chief-hall, label: "House · Chief's hall", blueprint: fort-chief }
+  - { id: grukmar-orc-shop-war-forge, label: "Shop · War forge", blueprint: shop-war-forge }
+  - { id: grukmar-orc-tower-tusk-gate, label: "Tower · Tusk gate", blueprint: tower-tusk-gate }
+  - { id: grukmar-orc-tower-lookout, label: "Tower · Horned lookout", blueprint: tower-lookout }
+  - { id: grukmar-orc-fort-camp, label: "Fort · Campfire ring", blueprint: fort-camp }
+  - { id: grukmar-orc-fort-pen, label: "Fort · Boar pen", blueprint: fort-pen }
 styles:
   hall: &hall { kind: curved-volume, surface: masonry, stonework: fieldstone, thickness: 0.6, taper: 0.93, shutters: false, windowBoxes: false, chimney: true, ivyDensity: 0.05, age: 0.7, base: { style: batter, height: 1, out: 0.35 } }
   logs: &logs { kind: curved-volume, surface: planks, thickness: 0.22, chimney: false, windowBoxes: false, shutters: false, age: 0.7 }

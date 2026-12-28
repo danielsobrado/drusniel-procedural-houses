@@ -2,11 +2,12 @@ import * as THREE from 'three/webgpu';
 import {
   max,
   abs, attribute, cameraPosition, clamp, dot, float, materialAO, materialColor, materialEmissive, materialNormal, materialRoughness, mix, normalGeometry, normalView, normalWorld, normalWorldGeometry,
-  distance, normalize, positionGeometry, positionWorld, pow, reflect, smoothstep, uniform, vec2, vec3, vertexColor,
+  distance, normalize, positionGeometry, positionWorld, pow, reflect, smoothstep, step, uniform, vec2, vec3, vertexColor,
 } from 'three/tsl';
 import { familyMean } from './houseMean.js';
 import { lightRooms, sheltered } from './houseRooms.js';
 import { NOISE, planarNoise, triplanarNoise } from './houseNoise.js';
+import { gradeWater } from './stillWater.js';
 
 /**
  * The finish every house surface shares: one palette, and the weather it has stood in.
@@ -154,6 +155,12 @@ function underEave({ color, roughness }, eave, weather) {
  * @param {?object} [options.shafts] sunbeams from createSunShaftUniforms, for a house with rooms: it carries HOUSE_ROOM_ATTRIBUTE
  */
 export function gradeHouseMaterial(material, slot, { plastered, weather: around, weathering, seed, growth = 1, bakedAo = false, shafts: beams = null, eave = null }) {
+  if (slot === 'water') {
+    gradeWater(material, around);
+    return;
+  }
+  // A cold flame shines in its own colour, every other one in that of fire.
+  if (slot === 'glow' && material.vertexColors) material.emissiveNode = mix(materialEmissive, vertexColor().rgb.mul(material.emissiveIntensity), step(vertexColor().r.mul(1.2), vertexColor().g));
   // Leaves are seen from both sides and grow outside only.
   const shafts = slot === 'foliage' ? null : beams;
   const weather = shafts ? sheltered(around) : around;

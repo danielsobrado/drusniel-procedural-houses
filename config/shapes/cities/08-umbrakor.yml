@@ -72,6 +72,7 @@ kit:
   - { id: umbrakor-ruin-tower, label: "Ruin · Silent warden tower", blueprint: ruin-tower }
   - { id: umbrakor-ruin-hall, label: "Ruin · Struck-out temple hall", blueprint: ruin-hall }
   - { id: umbrakor-ruin-wall, label: "Ruin · Collapsed ward wall", blueprint: ruin-wall }
+  - { id: umbrakor-place-fungus, label: "Place · Fungus garden", blueprint: place-fungus }
 styles:
   basalt: &basalt { kind: curved-volume, surface: masonry, stonework: ashlar, thickness: 0.5, shutters: false, windowBoxes: false, chimney: false, ivyDensity: 0, age: 0.35, base: { style: plinth, height: 0.68, out: 0.12 } }
 presets:

@@ -5,6 +5,10 @@ import { attribute, color, float, fract, hash, instanceIndex, length, mix, sin, 
 /** Metres of ground that one flame lights. */
 const POOL = 4.6;
 const HALO = 1.5;
+/** A fire so many metres over the ground throws no pool on it. */
+const HIGH = 3.4;
+/** Linear light of a common flame, and how much of it a coloured one throws on the ground: the eye takes green for far brighter than red. */
+const COLD = 0.4, EMBER = [1, 0.254, 0.034] as const;
 /** Rays and rings of a pool, which lies on uneven ground. */
 const RAYS = 20;
 const RINGS = 6;
@@ -15,15 +19,18 @@ export interface Fire { readonly x: number; readonly y: number; readonly z: numb
   /** 1 for a torch. */
   readonly size: number;
   /** Whether one sees it burn: a lantern's is behind glass. */
-  readonly open: boolean }
+  readonly open: boolean;
+  /** Linear light it burns in, when it is not that of a common flame. */
+  readonly color?: readonly [number, number, number] | null }
 
 /** Discs that follow the ground, all in one piece. */
 function poolGeometry(fires: readonly Fire[], land: Land): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
   const owners: number[] = [];
+  const tints: number[] = [];
   const indices: number[] = [];
-  fires.forEach(({ x, z, size }, fire) => {
+  fires.forEach(({ x, z, size, color: tint }, fire) => {
     const first = owners.length;
     for (let ring = 0; ring <= RINGS; ring += 1) {
       for (let ray = 0; ray < RAYS; ray += 1) {
@@ -32,6 +39,7 @@ function poolGeometry(fires: readonly Fire[], land: Land): THREE.BufferGeometry 
         positions.push(px, land.at(px, pz) + 0.03, pz);
         uvs.push(0.5 + u / 2, 0.5 + v / 2);
         owners.push(fire);
+        tints.push(...(tint?.map((v) => v * COLD) ?? EMBER));
         if (ring === 0) continue;
         const [here, next] = [first + ring * RAYS + ray, first + ring * RAYS + ((ray + 1) % RAYS)];
         indices.push(here - RAYS, here, next, here - RAYS, next, next - RAYS);
@@ -42,6 +50,7 @@ function poolGeometry(fires: readonly Fire[], land: Land): THREE.BufferGeometry 
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setAttribute('fire', new THREE.Float32BufferAttribute(owners, 1));
+  geometry.setAttribute('tint', new THREE.Float32BufferAttribute(tints, 3));
   geometry.setIndex(indices);
   return geometry;
 }
@@ -63,9 +72,11 @@ export class FireGlow {
   public set(fires: readonly Fire[], land: Land = FLAT_LAND): void {
     this.dispose();
     if (fires.length === 0) return;
-    const pools = new THREE.Mesh(poolGeometry(fires, land), this.material(0.5, 2, float(attribute<'float'>('fire', 'float'))));
+    const pools = new THREE.Mesh(poolGeometry(fires.filter(({ x, y, z }) => y - land.at(x, z) < HIGH), land), this.material(0.5, 2, float(attribute<'float'>('fire', 'float'))));
     pools.frustumCulled = false;
-    const halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(HALO, HALO), this.material(0.75, 2.6, float(instanceIndex)), fires.length);
+    const halo = new THREE.PlaneGeometry(HALO, HALO);
+    halo.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(fires.flatMap(({ color: tint }) => [...(tint ?? EMBER)])), 3));
+    const halos = new THREE.InstancedMesh(halo, this.material(0.75, 2.6, float(instanceIndex)), fires.length);
     fires.forEach(({ x, y, z }, index) => halos.setMatrixAt(index, new THREE.Matrix4().makeTranslation(x, y, z)));
     pools.name = 'fire-pools';
     halos.name = 'fire-halos';
@@ -146,7 +157,8 @@ export class FireGlow {
   }
 
   private material(strength: number, falloff: number, which: ReturnType<typeof float>): THREE.MeshBasicNodeMaterial {
-    const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: '#ff8a34' });
+    const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    material.colorNode = attribute<'vec3'>('tint', 'vec3');
     material.fog = false;
     const phase = hash(which).mul(20);
     const flicker = sin(this.time.mul(7).add(phase)).mul(0.07).add(sin(this.time.mul(17).add(phase.mul(1.7))).mul(0.05)).add(fract(phase).mul(0.15)).add(0.85);

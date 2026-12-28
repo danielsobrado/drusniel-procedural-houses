@@ -68,6 +68,7 @@ kit:
   - { id: lumeshire-ruin-tower, label: "Ruin · Fallen signal tower", blueprint: ruin-tower }
   - { id: lumeshire-ruin-hall, label: "Ruin · Burned chapter hall", blueprint: ruin-hall }
   - { id: lumeshire-ruin-wall, label: "Ruin · Old border wall", blueprint: ruin-wall }
+  - { id: lumeshire-place-pond, label: "Place · Village pond", blueprint: place-pond }
 presets:
   - id: lumeshire-paladin-chapterhouse
     label: "Landmark · Paladin chapterhouse with oath tower and drill yard"

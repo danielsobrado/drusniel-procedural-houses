@@ -58,6 +58,12 @@ export function cityMaterialDocument(realm, palette, primitives, mainSurface = '
   const materialAreaOverrides = {};
   for (const p of primitives) {
     if (p.kind === 'traversal') continue;
+    // Poles and planks that stand about are of the wood that walls are boarded with, not of beams black with smoke.
+    if (p.kind === 'fittings') {
+      if (has('planks')) materialAreaOverrides[`${p.id}:inserts`] = `${realm}-planks`;
+      if (has('masonry')) materialAreaOverrides[`${p.id}:trim`] = `${realm}-masonry`;
+      continue;
+    }
     const surface = p.surface ?? (p.kind === 'curved-wall' ? 'masonry' : 'plaster');
     if (surface === 'masonry' && has('masonry')) {
       materialAreaOverrides[`${p.id}:walls`] = `${realm}-mortar`;
@@ -65,7 +71,7 @@ export function cityMaterialDocument(realm, palette, primitives, mainSurface = '
     } else if (has(surface)) materialAreaOverrides[`${p.id}:walls`] = `${realm}-${surface}`;
     // The boards themselves, and not only the wall behind them.
     if (surface === 'planks' && has('planks')) materialAreaOverrides[`${p.id}:boards`] = `${realm}-planks`;
-    if (p.roof?.cover && has('roof')) materialAreaOverrides[`${p.id}:shakes`] = `${realm}-roof`;
+    if (p.roof?.cover === 'boards' && has('roof')) materialAreaOverrides[`${p.id}:shakes`] = `${realm}-roof`;
     // A flat top is a walked stone deck (tower leads, terraces), not roofing.
     if (p.roof?.family === 'flat' && has('trim')) materialAreaOverrides[`${p.id}:roof`] = `${realm}-trim`;
   }

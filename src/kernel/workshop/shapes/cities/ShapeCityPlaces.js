@@ -1,0 +1,27 @@
+import { each, fittings } from './ShapeCityFittings.js';
+
+/** One small place for each people, made of what they work with and what grows there. */
+const MILD = '#ffd28a', PALE = '#8dffd2', DEEP = '#57e6b0';
+const place = (id, label, items) => () => [fittings(id, label, items)];
+const pool = (points, more = {}) => ({ is: 'water', points, ...more });
+
+export const PLACE_BLUEPRINTS = {
+  // Lumeshire: a boat, a landing stage and an old tree by still water.
+  'place-pond': place('pond', 'Village pond', [pool([[-6, -3], [-1, -5], [5, -3.6], [6.4, 1], [2, 4], [-4, 3.4]]), ...each('lily-pads', [[-3, -2], [3.4, 0.6]]), ...each('reeds', [[-5.8, 1], [5.8, -2.6], [1.6, -4.6]], { count: 26 }), { is: 'boardwalk', at: [0.4, 5.6], to: [0.4, 0.6], height: 0.15, rise: 0.3, rail: 'right' }, { is: 'boat', at: [2.4, 1.6], turn: 80, y: 0.02 },
+    { is: 'swamp-tree', at: [-7.6, -4], height: 8.4, moss: 0, crown: 1.3 }, { is: 'bench', at: [-3.4, 5.4] }, { is: 'lantern', at: [2, 5.4], color: MILD }, { is: 'stores', at: [3.8, 5.6], count: 3 }]),
+  // Stonehold: metal is beaten in the open, where the smoke can go.
+  'place-forge-yard': place('forge-yard', 'Forge yard', [{ is: 'paving', radius: 5.2, count: 110 }, { is: 'forge', at: [-2, -2.6], width: 2.4 }, { is: 'forge', at: [2.4, -2.6], width: 1.8 }, ...each('weapon-rack', [[-4.8, -0.6, 90], [4.8, -0.6, -90]], { width: 2.2 }), { is: 'cauldron', at: [0.2, 1.8], radius: 0.55, color: '#ff7a1e' }, ...each('stores', [[-3.4, 2.8], [3.6, 2.6]], { count: 4 }), ...each('boulder', [[-5.6, -3.6], [5.4, -3.8]], { radius: 0.9 }), ...each('lantern', [[-1.8, 4.6, 180], [1.8, 4.6]], { color: MILD })]),
+  // Frostgard: a hole in the ice, a fire and furs.
+  'place-ice-camp': place('ice-camp', 'Ice fishers\' camp', [pool([[-7, -1], [-2, -4.4], [5, -3.4], [7, 0.4], [2, 2.4], [-4, 2]]), { is: 'boat', at: [3.6, 1.8], turn: -20 }, { is: 'boardwalk', at: [-1, 4.4], to: [-1, -0.6], height: 0.15, rise: 0.3 }, { is: 'campfire', at: [2.6, 5.6] }, ...each('bench', [[2.6, 7.4], [4.6, 5.6, 90]]), { is: 'awning', at: [-4.4, 5.4], color: '#8d8274' }, { is: 'stores', at: [-4.4, 5.4], count: 4 },
+    ...each('fir', [[-8.6, -4.4], [-5, -7], [0.6, -7.6], [6.4, -6.4], [9.4, -2.4]], { height: 8.4 }), ...each('fir', [[-9.6, 1.4], [9.2, 3.4], [3.4, -8.8]], { height: 5.4 }), { is: 'skull-post', at: [0.8, 4.2] }, ...each('boulder', [[-7.6, 2.4], [7.6, 1.8]])]),
+  // Zuraldi: boats go out from here, and nets and linen dry in the wind.
+  'place-landing': place('landing', 'Fishers\' landing', [pool([[-9, -1], [-8, -7], [0, -8.4], [8, -7], [9, -0.6], [3, 0.6], [-3, 0.2]]), { is: 'boardwalk', points: [[0, 1.6], [0, -2.6], [0.4, -6.4]], height: 0.4, rise: 0.25, width: 2.1 }, { is: 'boardwalk', at: [0.2, -4], to: [4.8, -4.6], height: 0.6, width: 1.6 }, ...each('boat', [[-2.2, -4, 80], [3.2, -2.6, 10], [-5.4, -2.2, 50]], { size: 1.15 }), { is: 'clothesline', at: [-7, 2.8], to: [-2, 3.2] }, { is: 'clothesline', at: [-7, 4], to: [-2, 4.4] },
+    { is: 'awning', at: [4.4, 3.4], width: 3.2, color: '#9c3b2f' }, { is: 'stores', at: [4.4, 3.4], count: 6 }, { is: 'lantern', at: [1.5, -2], color: MILD }, { is: 'boat', at: [7.6, 2.6], turn: 65 }]),
+  // Elenoria: a floor in the crowns, and light that is not fire.
+  'place-canopy': place('canopy', 'Canopy terrace', [...each('swamp-tree', [[-4.6, -1.6, 10], [4.8, -2, 140], [0, -6.6, 260]], { height: 11.5, moss: 0.5, crown: 1.1 }), { is: 'platform', at: [-3, 0.6], width: 4.4, depth: 4, height: 3.6, sides: 'front left back', gaps: [['back', 1.2, 1.4], ['front', 1.4, 1.4]] }, { is: 'platform', at: [5, 0.4], width: 3.8, depth: 3.6, height: 3.9, sides: 'front right back', gaps: [] }, { is: 'rope-bridge', at: [-0.8, 0.4], to: [3.1, 0.4], height: 3.62, rise: 0.3, sag: 0.4 },
+    { is: 'spiral-stair', at: [-1.6, 4.1], height: 3.6, radius: 1.5 }, ...each('lantern', [[-4.9, 2.4], [-1.1, 2.4], [6.6, 2]], { y: 5, reach: 0, color: PALE }), ...each('mushrooms', [[-6, 1.4], [6.6, -3], [1.6, -5.4], [2.4, 3]], { color: '#8fd8c8', count: 8, radius: 0.9 }), { is: 'bench', at: [2.4, 3.4] }]),
+  // Umbra'kor: what is eaten below grows without the sun.
+  'place-fungus': place('fungus', 'Fungus garden', [...each('mushrooms', [[-3, -2], [2.4, -2.8]], { size: 6, count: 3, radius: 0.35, color: '#5b3f8c' }), ...each('mushrooms', [[0.4, 1.6], [-4.4, 1.6], [4.6, 0.8]], { size: 2.6, count: 6, radius: 0.5, color: '#3f7f8c' }), pool([[-1.6, -1], [1.2, -1.6], [2.4, 0.2], [0.2, 0.8]]), ...each('shards', [[-6, -3.4], [5.8, -4]], { height: 3.4 }), ...each('lantern', [[-2, 3.4, 180], [2.6, 3.2]], { color: DEEP }), { is: 'beetle', at: [3.6, 2.8], turn: 40, size: 2 }, { is: 'pen', at: [-5.4, 4.6], width: 3.4, depth: 3 }, ...each('beetle', [[-5.9, 4.4, 20], [-4.8, 4.9, 200]], { size: 1.6 }), { is: 'paving', at: [0, 3.4], radius: 1.8, count: 24 }]),
+  // Contia: the green where the guild shoots on feast days.
+  'place-shooting-green': place('green', 'Shooting green', [...each('target', [[-3, -6], [0, -6.4], [3, -6]], { radius: 0.62 }), { is: 'weapon-rack', at: [-5, 2.4], turn: 90, width: 2 }, ...each('awning', [[-4.4, 5.4], [4.4, 5.4]], { width: 3.4, color: '#2f5a78' }), { is: 'stores', at: [4.4, 5.2], count: 6, kind: 'barrels', radius: 1 }, ...each('bench', [[-4.4, 5.8], [-1.6, 4], [1.6, 4]]), { is: 'campfire', at: [0, 6.4] }, { is: 'cauldron', at: [1.8, 6.8] }, ...each('fir', [[-6, -8.4], [-2, -9.4], [2.4, -9.2], [6.4, -8]], { height: 8 }), ...each('lantern', [[-2.6, 7.4, 180], [2.8, 8]], { color: MILD })])
+};

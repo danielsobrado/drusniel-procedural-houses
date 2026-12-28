@@ -17,7 +17,7 @@ export interface ExportGlbOptions {
 }
 
 /** Glass and flames are no scans. */
-const BARE = new Set(['recess', 'glow']);
+const BARE = new Set(['recess', 'glow', 'water']);
 const slotOf = (material: MeshStandardNodeMaterial): string => String(material.userData.workshopSlot ?? material.name);
 
 function exported(source: MeshStandardNodeMaterial, textures: boolean): MeshStandardMaterial {

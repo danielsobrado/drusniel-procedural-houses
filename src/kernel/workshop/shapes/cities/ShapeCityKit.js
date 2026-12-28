@@ -5,12 +5,17 @@ import { STAIR_BLUEPRINTS, TOWER_BLUEPRINTS, WALL_BLUEPRINTS } from './ShapeCity
 import { PLAZA_BLUEPRINTS } from './ShapeCityPlazas.js';
 import { expandPlacedPrimitive } from './ShapeSidePlacement.js';
 import { addSurroundings } from './ShapeCitySurroundings.js';
+import { BOG_BLUEPRINTS } from './ShapeCityBogs.js';
+import { FORT_BLUEPRINTS } from './ShapeCityForts.js';
+import { LAIR_BLUEPRINTS } from './ShapeCityLairs.js';
+import { PLACE_BLUEPRINTS } from './ShapeCityPlaces.js';
 import { siteStyle } from './ShapeCitySite.js';
 import { POST_BLUEPRINTS, RUIN_BLUEPRINTS } from './ShapeCityOutlands.js';
 
 /** Every reusable city building type, keyed by the `blueprint` a realm catalog names. */
 export const CITY_BLUEPRINTS = Object.freeze({ ...HOUSE_BLUEPRINTS, ...FARM_BLUEPRINTS, ...INN_BLUEPRINTS,
-  ...SHOP_BLUEPRINTS, ...TOWER_BLUEPRINTS, ...WALL_BLUEPRINTS, ...STAIR_BLUEPRINTS, ...PLAZA_BLUEPRINTS, ...POST_BLUEPRINTS, ...RUIN_BLUEPRINTS });
+  ...SHOP_BLUEPRINTS, ...TOWER_BLUEPRINTS, ...WALL_BLUEPRINTS, ...STAIR_BLUEPRINTS, ...PLAZA_BLUEPRINTS, ...POST_BLUEPRINTS, ...RUIN_BLUEPRINTS,
+  ...BOG_BLUEPRINTS, ...FORT_BLUEPRINTS, ...LAIR_BLUEPRINTS, ...PLACE_BLUEPRINTS });
 
 /**
  * Shape primitives for one kit entry of a realm catalog: the blueprint drawn in the realm's

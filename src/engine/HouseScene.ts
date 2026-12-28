@@ -7,6 +7,7 @@ import { createGroundContact, createHouseObject, createSunShafts, type GroundCon
 import { seededRandom } from '../app/villageLayout';
 import { doorsOf } from './doorsOf';
 import { hasOpenArch } from './openArch';
+import { HouseFires } from './HouseFires';
 import { distanceToFeet, placesAtFeet, wearFeet, type Standing } from './feet';
 import type { LabStage } from './LabStage';
 import type { Visitable } from './OpenHouses';
@@ -34,6 +35,7 @@ export class HouseScene {
   private asked: HouseObject | null = null;
   private foot: { readonly footprint: Footprint; readonly contact: GroundContact } | null = null;
   private readonly clay = new SketchView();
+  private readonly fires: HouseFires;
   /** A grip is held: what is finished meanwhile does not end the sketch. */
   private held = false;
   private wireframe = false;
@@ -48,7 +50,8 @@ export class HouseScene {
 
   public constructor(private readonly stage: LabStage, private readonly builder: HouseBuilder) {
     stage.scene.add(this.group);
-    this.group.add(this.front, this.clay.group);
+    this.fires = new HouseFires(stage);
+    this.group.add(this.front, this.clay.group, this.fires.object);
   }
 
   public get mesh(): HouseMesh | null {
@@ -91,6 +94,8 @@ export class HouseScene {
 
   private showFront(shown: boolean): void {
     this.front.visible = shown;
+    // Nothing burns before the last log lies.
+    this.fires.object.visible = shown && !this.moving;
     if (this.foot) this.foot.contact.mesh.visible = shown;
     this.stage.invalidate();
   }
@@ -168,6 +173,7 @@ export class HouseScene {
 
   /** The sun moved, or the weather changed. */
   public relight(): void {
+    this.fires.setDusk();
     if (!this.furnished) return;
     this.shafts.aim(this.furnished.source, this.stage.sunlight);
     this.shafts.clear();
@@ -274,6 +280,7 @@ export class HouseScene {
     this.foot = { footprint, contact: createGroundContact(footprint) };
     this.group.add(this.foot.contact.mesh);
     this.applyWireframe(next);
+    this.fires.light(next.meshes[0] as HouseMesh);
     // A house that was still being built when the next pull began waits behind the sketch.
     if (this.held && this.clay.shown) this.showFront(false);
     else if (this.held) this.stage.invalidate();
@@ -286,6 +293,7 @@ export class HouseScene {
     if (step && this.group.visible && !this.stage.still) this.onKnock(step.knocks);
     if (step?.moving) return true;
     this.stage.tasks.delete(this.move);
+    this.fires.object.visible = this.front.visible;
     for (const resolve of this.arrivals.splice(0)) resolve();
     return false;
   };

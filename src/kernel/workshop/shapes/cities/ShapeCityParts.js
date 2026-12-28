@@ -87,7 +87,7 @@ export function volume(st, id, label, o) {
     stonework: o.stonework ?? st.stonework,
     roof: roof.family === 'flat' ? { family: 'flat' } : {
       family: roof.family, axis, overhang: roof.overhang, sweep: roof.sweep, sag: conical ? 0 : roof.sag,
-      ...(roof.cover ? { cover: roof.cover } : {}), ...(roof.heads ? { heads: roof.heads } : {}), ...(roof.poles ? { poles: roof.poles } : {}),
+      ...(roof.cover ? { cover: roof.cover } : {}), ...(roof.heads ? { heads: roof.heads } : {}), ...(roof.poles ? { poles: roof.poles } : {}), ...(roof.patches ? { patches: roof.patches } : {}),
       rise: r2(clamp(roof.rise ?? roof.pitch * span * (conical ? 1.3 : 1), 0.4, 12)),
     },
     shutters: o.shutters ?? st.shutters, windowBoxes: o.windowBoxes ?? st.windowBoxes,

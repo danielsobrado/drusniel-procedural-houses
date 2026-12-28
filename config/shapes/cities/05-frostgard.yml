@@ -82,6 +82,7 @@ kit:
   - { id: frostgard-ruin-tower, label: "Ruin · Giant-struck tower", blueprint: ruin-tower }
   - { id: frostgard-ruin-hall, label: "Ruin · Roofless mead hall", blueprint: ruin-hall }
   - { id: frostgard-ruin-wall, label: "Ruin · Fallen border wall", blueprint: ruin-wall }
+  - { id: frostgard-place-ice-camp, label: "Place · Ice fishers' camp", blueprint: place-ice-camp }
 styles:
   logs: &logs { kind: curved-volume, surface: planks, boarding: logs, thickness: 0.34, shutters: true, windowBoxes: false, chimney: true, ivyDensity: 0, age: 0.5, base: { style: plinth, height: 0.6, out: 0.16 } }
 presets:

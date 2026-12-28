@@ -45,7 +45,7 @@ function addFlaredCap(meshes, [cx, topY, cz], [w, d], tint, fx, fz, tx, tz, deta
     [cx + tx * hw + fx * hd, topY + 0.055, cz + tz * hw + fz * hd],
     [cx - tx * hw + fx * hd, topY + 0.055, cz - tz * hw + fz * hd],
   ];
-  const darkMesh = meshes.roof ?? meshes.glazing ?? meshes.trim;
+  const darkMesh = meshes.roof ?? meshes.trim;
   if (bore) {
     const outer = [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b]) =>
       [cx+0.67*(tx*w*a+fx*d*b),topY+0.06,cz+0.67*(tz*w*a+fz*d*b)]);
@@ -111,8 +111,9 @@ export function buildShapeRoofChimney(plan, detail, meshes, recipe, surface) {
     taperedBox(meshes.trim, [x, base + i * stepH, z], [w0, d0], [w1, d1], stepH - 0.008, tone, 2);
   }
   // Small dark flue vent slit on the upper stack front
-  if (meshes.glazing && height > 0.9) {
-    meshes.glazing.box([x, detail.top - 0.34, z + 0.25], [0.14, 0.16, 0.05], [0.14, 0.14, 0.14]);
+  if (height > 0.9) {
+    // Of stone in deep shade: glass would light up at night.
+    meshes.trim.box([x, detail.top - 0.34, z + 0.25], [0.14, 0.16, 0.05], [0.14, 0.14, 0.14]);
   }
   addFlaredCap(meshes, [x, detail.top, z], [0.5, 0.48], tint, 0, 1, 1, 0, 2);
   addRoofFlashing(meshes, [x, base, z], [0.68, 0.64], surface, 0, 1, 1, 0);
@@ -188,12 +189,12 @@ export function buildShapeFeatureChimney(plan, feature, meshes, recipe, roofSurf
     taperedBox(meshes.trim, [cx, y0, cz], [w0, d0], [w1, d1], dh - 0.008, tone, 2, [fx, fz], [tx, tz]);
   }
   // Flue vent slot seated flush against the upper outward shaft face
-  if (meshes.glazing && c.topY - roofH > 0.55) {
+  if (c.topY - roofH > 0.55) {
     const ventY = c.topY - 0.42;
     const tv = Math.max(0, (ventY - shaftY0) / Math.max(0.4, c.topY - shaftY0));
     const ventD = c.depth + (topD - c.depth) * (tv * tv * 0.6 + tv * 0.4);
     const ventOff = ventD * 0.5;
-    taperedBox(meshes.glazing, [cx + fx * ventOff, ventY - 0.09, cz + fz * ventOff], [0.14, 0.04], [0.14, 0.04], 0.18, [0.12, 0.12, 0.12], 1, [fx, fz], [tx, tz]);
+    taperedBox(meshes.trim, [cx + fx * ventOff, ventY - 0.09, cz + fz * ventOff], [0.14, 0.04], [0.14, 0.04], 0.18, [0.12, 0.12, 0.12], 1, [fx, fz], [tx, tz]);
   }
   addFlaredCap(meshes, [cx, c.topY, cz], [topW, topD], tint, fx, fz, tx, tz, 2);
   if (roofSurface && c.roofY > baseY && c.roofY < c.topY) {

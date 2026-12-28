@@ -1,5 +1,6 @@
 import { normalizeShapeVolume, planShapeVolume } from './ShapeVolume.js';
 import { normalizeShapeWall, planShapeWall } from './ShapeWall.js';
+import { normalizeShapeFittings, planShapeFittings } from './fittings/ShapeFittings.js';
 import { normalizeShapeTraversal, planShapeTraversal } from './ShapeTraversal.js';
 
 /** Renderer-free capabilities; presets never change the core archetype dispatcher. */
@@ -8,6 +9,7 @@ for (const [kind, normalize, plan] of [
   ['curved-volume', normalizeShapeVolume, planShapeVolume],
   ['curved-wall', normalizeShapeWall, planShapeWall],
   ['traversal', normalizeShapeTraversal, planShapeTraversal],
+  ['fittings', normalizeShapeFittings, planShapeFittings],
 ]) {
   if (capabilities.has(kind)) throw new Error(`Duplicate shape capability: ${kind}.`);
   capabilities.set(kind, Object.freeze({ normalize, plan }));

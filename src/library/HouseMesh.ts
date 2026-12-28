@@ -2,7 +2,7 @@ import type { HouseInterior } from './interior/HouseInterior';
 import type { PartStones } from './walls/stones';
 
 /** The family of materials a part is drawn with. */
-export type HouseSlot = 'stone' | 'mortar' | 'wood' | 'roof' | 'metal' | 'foliage' | 'recess' | 'glow' | 'room';
+export type HouseSlot = 'stone' | 'mortar' | 'wood' | 'roof' | 'metal' | 'foliage' | 'recess' | 'glow' | 'water' | 'room';
 
 /** How much of the house is built: everything, plain blocks without ivy and tiny fittings, or its body alone. */
 export type HouseLevel = 'near' | 'middle' | 'far';
@@ -61,6 +61,21 @@ export interface HouseStats {
   readonly steps: Readonly<Record<string, number>>;
 }
 
+/** A fire, a lantern or a smoking pot in the house's own frame. */
+export interface HouseFire {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** 1 for a torch, 0 where only smoke rises. */
+  readonly size: number;
+  /** 1 for as much smoke as a chimney gives. */
+  readonly smoke: number;
+  /** Whether one sees the flame: a lantern's is behind glass. */
+  readonly open: boolean;
+  /** Linear light it burns in, or null for a common flame. */
+  readonly color: readonly [number, number, number] | null;
+}
+
 /** A finished house, free of any renderer. Metres, Y up, standing on y = 0. */
 export interface HouseMesh {
   readonly level: HouseLevel;
@@ -71,6 +86,8 @@ export interface HouseMesh {
   readonly interior: HouseInterior | null;
   /** The mouths of its chimneys, for smoke. */
   readonly chimneys: readonly (readonly [number, number, number])[];
+  /** What burns or smokes in the open round it. */
+  readonly fires: readonly HouseFire[];
   /** Places along the low edges of its roofs, where water drips and ice hangs: x, y, z of each. Empty for the `far` level. */
   readonly eaves: Float32Array;
   readonly stats: HouseStats;

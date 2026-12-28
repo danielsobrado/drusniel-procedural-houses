@@ -1,0 +1,78 @@
+{
+  "shot": {
+    "design": "grukmar-goblin-place-bog-village",
+    "camera": {
+      "from": [
+        -4,
+        15,
+        32
+      ],
+      "to": [
+        1,
+        2,
+        0
+      ]
+    }
+  },
+  "triangles": 332441,
+  "drawCalls": 21,
+  "generator": "369f9956319fa042",
+  "recipe": "7a05fde98204",
+  "seed": 1,
+  "time": "morning",
+  "scene": {
+    "look": "designed",
+    "time": "morning",
+    "sun": 32,
+    "turn": -28,
+    "power": 1,
+    "exposure": 1,
+    "fog": 0.24,
+    "dusk": 0,
+    "rays": 0.5,
+    "snow": 0,
+    "flakes": 0,
+    "wet": 0,
+    "moss": 1,
+    "grime": 1,
+    "wear": 1,
+    "ground": "grass",
+    "blades": 0.7,
+    "figure": false,
+    "wireframe": false
+  },
+  "camera": {
+    "position": [
+      -4,
+      15,
+      32
+    ],
+    "target": [
+      1,
+      2,
+      0
+    ],
+    "fieldOfView": 40
+  },
+  "backend": "WebGPU",
+  "pixels": [
+    1600,
+    1000
+  ],
+  "scale": 1,
+  "pixelRatio": 1,
+  "browser": "Chrome/159.0.0.0 Safari/537.36",
+  "buildSteps": {
+    "shape": 4146,
+    "weld": 470,
+    "occlusion": 707,
+    "eaves": 188
+  },
+  "commit": "dc64364+changes",
+  "cache": "new page",
+  "window": [
+    1600,
+    1000
+  ],
+  "errors": []
+}

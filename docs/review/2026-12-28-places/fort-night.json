@@ -1,0 +1,79 @@
+{
+  "shot": {
+    "design": "grukmar-orc-place-war-fort",
+    "time": "night",
+    "camera": {
+      "from": [
+        -12,
+        13,
+        34
+      ],
+      "to": [
+        0,
+        2,
+        0
+      ]
+    }
+  },
+  "triangles": 325064,
+  "drawCalls": 24,
+  "generator": "3e40ee336cef3614",
+  "recipe": "46ed40d6282d",
+  "seed": 1,
+  "time": "night",
+  "scene": {
+    "look": "designed",
+    "time": "night",
+    "sun": 38,
+    "turn": -58,
+    "power": 1,
+    "exposure": 1,
+    "fog": 0.3,
+    "dusk": 1,
+    "rays": 0.5,
+    "snow": 0,
+    "flakes": 0,
+    "wet": 0,
+    "moss": 1,
+    "grime": 1,
+    "wear": 1,
+    "ground": "grass",
+    "blades": 0.7,
+    "figure": false,
+    "wireframe": false
+  },
+  "camera": {
+    "position": [
+      -12,
+      13,
+      34
+    ],
+    "target": [
+      0,
+      2,
+      0
+    ],
+    "fieldOfView": 40
+  },
+  "backend": "WebGPU",
+  "pixels": [
+    1600,
+    1000
+  ],
+  "scale": 1,
+  "pixelRatio": 1,
+  "browser": "Chrome/159.0.0.0 Safari/537.36",
+  "buildSteps": {
+    "shape": 1576,
+    "weld": 185,
+    "occlusion": 248,
+    "eaves": 142
+  },
+  "commit": "dc64364+changes",
+  "cache": "new page",
+  "window": [
+    1600,
+    1000
+  ],
+  "errors": []
+}

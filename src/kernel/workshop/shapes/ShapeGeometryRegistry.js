@@ -3,6 +3,7 @@ import { ShapeMesh } from './ShapeMesh.js';
 import { buildShapeWalls } from './ShapeWallBuilder.js';
 import { buildShapeRoof } from './ShapeRoofBuilder.js';
 import { buildShapeSupports, buildShapeTraversal } from './ShapeTraversalBuilder.js';
+import { buildShapeFittings } from './fittings/ShapeFittings.js';
 import { buildShapeIvy } from './ShapeIvyBuilder.js';
 import { shapeProductDomains } from './ShapeProductDomains.js';
 import { buildShapeFloors } from './ShapeFloorBuilder.js';
@@ -29,6 +30,7 @@ const builders = new Map([
   ['supports', (plan, meshes) => buildShapeSupports(plan, meshes.supports)],
   ['posts', buildShapePosts],
   ['traversal', buildShapeTraversal],
+  ['fittings', buildShapeFittings],
   ['features', buildShapeFeatures],
   ['ground', buildShapeGrounding],
 ]);
@@ -47,6 +49,7 @@ const slots = Object.freeze({
   supports: 'stone',
   rails: 'stone',
   glow: 'glow',
+  water: 'water',
 });
 
 /** What boards and wooden roofs take their colour from when they have none of their own. */

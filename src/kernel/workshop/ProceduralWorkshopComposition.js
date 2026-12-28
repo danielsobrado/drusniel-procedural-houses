@@ -323,8 +323,12 @@ export function planWorkshopComposition(recipe, dirtyIds = []) {
   const coverSurfaces = [];
   const portals = [];
   const stairSockets = [];
-  const shapeResolution = resolveShapeChemistry(composition.primitives
-    .filter(primitive => shapeCapability(primitive.kind)).map(planRegisteredShape));
+  const plans = composition.primitives.filter(primitive => shapeCapability(primitive.kind)).map(planRegisteredShape);
+  // Fittings stand where they were put: nothing gives way to them, and they to nothing.
+  const [fittings, buildings] = [true, false].map(loose => plans.filter(({ primitive }) => (primitive.kind === 'fittings') === loose));
+  const resolution = resolveShapeChemistry(buildings);
+  const order = new Map(plans.map(({ id }, index) => [id, index]));
+  const shapeResolution = { ...resolution, plans: [...resolution.plans, ...fittings].sort((a, b) => order.get(a.id) - order.get(b.id)) };
   const shapePlans = new Map(shapeResolution.plans.map(plan => [plan.id, plan]));
   for (const primitive of composition.primitives) {
     const shapePlan = shapePlans.get(primitive.id);

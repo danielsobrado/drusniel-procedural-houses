@@ -147,6 +147,8 @@ const kept = new Map<string, SketchParts>();
 
 function sketchVolume(volume: Volume): SketchParts {
   const clay = new Clay();
+  // What stands about has no mass of its own to pull.
+  if ((volume.kind as string) === 'fittings') return clay.parts;
   const plan = planRegisteredShape(volume as never) as unknown as Plan;
   if (volume.kind === 'traversal') {
     sketchPath(clay, plan);

@@ -77,6 +77,9 @@ kit:
   - { id: wyrmreach-ruin-tower, label: "Ruin · Split obsidian tower", blueprint: ruin-tower }
   - { id: wyrmreach-ruin-hall, label: "Ruin · Hall under the crust", blueprint: ruin-hall }
   - { id: wyrmreach-ruin-wall, label: "Ruin · Black wall remnant", blueprint: ruin-wall }
+  - { id: wyrmreach-lair-dragon, label: "Lair · Dragon's den", blueprint: lair-dragon }
+  - { id: wyrmreach-lair-clutch, label: "Lair · Clutch among the shards", blueprint: lair-clutch }
+  - { id: wyrmreach-lair-bones, label: "Lair · Dragon grave", blueprint: lair-bones }
 presets:
   - id: wyrmreach-black-wall
     label: "Landmark · Pre-kingdom black wall"

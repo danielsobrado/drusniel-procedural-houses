@@ -2,6 +2,7 @@ import { isOpenShape } from './ShapePosts.js';
 
 export function shapeProductDomains(plan, recipe) {
   if (plan.primitive.kind === 'traversal') return ['traversal'];
+  if (plan.primitive.kind === 'fittings') return ['fittings'];
   if (isOpenShape(plan.primitive)) return ['posts', 'roof'];
   return [
     'walls',
@@ -98,7 +99,7 @@ export function shapeProductKey(recipe, plan, domain) {
             }
       : domain === 'ivy'
         ? { primitive: body(p), ivyDensity: p.ivyDensity, openings: plan.openings.map(openingCut), neighbors }
-      : domain === 'traversal'
+      : domain === 'traversal' || domain === 'fittings'
             ? plan
             : {
                 primitive: body(p),
@@ -120,6 +121,7 @@ export function shapeProductKey(recipe, plan, domain) {
     crown: ['walls', 'trim', 'deck'],
     ivy: ['foliage'],
     traversal: ['deck', 'trim', 'supports', 'rails'],
+    fittings: ['inserts', 'trim', 'metal', 'foliage', 'glow', 'water', 'roof'],
     facade: ['inserts', 'foliage', 'metal'],
     features: ['walls', 'roof', 'shakes', 'trim', 'deck', 'inserts', 'boards', 'glazing', 'metal', 'flashing'],
     ground: ['trim', 'foliage'],
