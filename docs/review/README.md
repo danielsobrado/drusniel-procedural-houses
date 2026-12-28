@@ -8,6 +8,12 @@ verified and what is open. **That plan is not finished yet**: 06 waits for a pho
 versions can be laid side by side. The `.json` beside each one gives the recipe, seed, camera, light, commit, triangles and draw calls.
 The `use` and `phone` pictures are taken on the way by `tools/check-editor.mjs`, `tools/check-towers.mjs`, `tools/check-paths.mjs` and `tools/check-surfaces.mjs`, which work the Lab with a real pointer.
 
+## 2026-12-28 · stones that move
+
+New: the stones of a drawn wall go to their places one by one, and are heard as they knock. [A wall going up](2026-12-28-stones/walls-stones-land.jpg) shows it
+after 0.10, 0.18, 0.26, 0.34, 0.45 and 0.70 s. `node tools/check-stones.mjs` draws and raises a wall and counts the clicks: about 25 a second while it is raised.
+The timing was measured in videos of Tiny Glade. Houses still change at once; only drawn walls move stone by stone.
+
 ## 2026-12-27, third version · ten regions in any land
 
 New: every region builds in its own way, with ruins and outposts, and a house or a village can stand in any of Azgaar's 13 biomes, at any height, humidity and

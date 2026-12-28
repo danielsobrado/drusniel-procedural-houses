@@ -97,6 +97,30 @@
       "seconds": 0.6,
       "prompt": "One heavy stone block set down on another stone, short grind and thud, dry"
     },
+    "brick": {
+      "files": [
+        "raise"
+      ],
+      "skip": 0.03,
+      "length": 0.09,
+      "gain": 0.5,
+      "gap": 55,
+      "vary": 0.3,
+      "seconds": 0.5,
+      "prompt": "One fist-sized stone set on another, dull, dry, very short"
+    },
+    "chip": {
+      "files": [
+        "roof"
+      ],
+      "skip": 0.09,
+      "length": 0.08,
+      "gain": 0.32,
+      "gap": 55,
+      "vary": 0.3,
+      "seconds": 0.5,
+      "prompt": "One small stone clicks against another, dry, very short"
+    },
     "timber": {
       "files": [
         "timber"

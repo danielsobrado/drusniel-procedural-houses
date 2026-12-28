@@ -253,10 +253,12 @@ export class App {
     shell.setPanels(this.preferences.answer('panels', true));
     store.onChange((project, before) => {
       const cue = this.trying ? null : cueOf(project, before);
-      if (cue) this.sounds.play(cue);
+      // The stones of a wall are heard one by one.
+      if (cue && !(cue === 'stone' && project.mode === 'walls' && !stage.still)) this.sounds.play(cue);
       this.sounds.accompany(musicOf(project));
       this.follow(project, before);
     });
+    this.walls.onKnock = (stones) => this.sounds.rattle(stones);
     this.sounds.accompany(musicOf(store.project));
     new SoundMenu(shell.sound, this.preferences.sound, (sound) => {
       this.preferences.setSound(sound);

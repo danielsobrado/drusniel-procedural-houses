@@ -1,6 +1,7 @@
 import { BufferAttribute, Color, Group, Mesh, MeshStandardMaterial, type BufferGeometry, type MeshStandardNodeMaterial, type Object3D } from 'three/webgpu';
 import { gradeHouseColor, HOUSE_AO_ATTRIBUTE } from '../../kernel/materials/houseGrade.js';
 import { textureMean } from '../../kernel/materials/houseMean.js';
+import { STONE_FROM_ATTRIBUTE, STONE_PIVOT_ATTRIBUTE } from '../../kernel/construction/render/stoneMotion.js';
 import { HOUSE_ROOM_ATTRIBUTE, HOUSE_SURFACE_ATTRIBUTE } from '../../kernel/materials/houseRooms.js';
 import { serializeHouseRecipe, type HouseRecipe } from '../HouseRecipe';
 import { serializeWalls } from '../walls/Wall';
@@ -48,7 +49,7 @@ function palette(source: MeshStandardNodeMaterial): (color: Color) => Color {
 /** Shade goes into the vertex colours, where every viewer shows it. */
 function exportedGeometry(source: BufferGeometry, paint: ((color: Color) => Color) | null): BufferGeometry {
   const geometry = source.clone();
-  for (const name of [HOUSE_AO_ATTRIBUTE, HOUSE_ROOM_ATTRIBUTE, HOUSE_SURFACE_ATTRIBUTE]) geometry.deleteAttribute(name);
+  for (const name of [HOUSE_AO_ATTRIBUTE, HOUSE_ROOM_ATTRIBUTE, HOUSE_SURFACE_ATTRIBUTE, STONE_PIVOT_ATTRIBUTE, STONE_FROM_ATTRIBUTE]) geometry.deleteAttribute(name);
   const color = geometry.getAttribute('color');
   const shade = source.getAttribute(HOUSE_AO_ATTRIBUTE);
   const baked = new Float32Array(shade.count * 3);

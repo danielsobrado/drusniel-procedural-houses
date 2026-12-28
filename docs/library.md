@@ -286,6 +286,9 @@ const next = raiseWall(wall, { x: 2, z: 0 }, 0.5);
 object.update(next, await builder.build(next, { known: object.known() }));
 ```
 
+With `createWallObject(wall, mesh, { moving: true })` the stones travel: new ones drop in, the lowest course first, and those that lay there before go to their
+new place. Call `object.advance(seconds)` on every frame while its `moving` is true; `knocks` says how many stones touched just then, for a sound.
+
 | Function | What it does |
 |---|---|
 | `drawWall` | Freehand stroke, straight line or circle to a wall. Closes a loop that ends where it began; `null` when too short |

@@ -17,6 +17,9 @@ cues:
   grab: { files: [grab], gain: 0.4, gap: 80, vary: 0.05, seconds: 0.5, prompt: 'A hand takes hold of a rope and a wooden handle creaks once, short, close' }
   stretch: { files: [stretch], gain: 0.3, gap: 110, vary: 0.12, seconds: 0.5, prompt: 'One single click of a wooden ratchet winch, short, dry' }
   stone: { files: [gravel-2, gravel-3], gain: 0.6, gap: 130, vary: 0.12, seconds: 0.6, prompt: 'One heavy stone block set down on another stone, short grind and thud, dry' }
+  # Stones of a wall that come to rest: a dull one and a bright one, by turns. Many a second, so each is short.
+  brick: { files: [raise], skip: 0.03, length: 0.09, gain: 0.5, gap: 55, vary: 0.3, seconds: 0.5, prompt: 'One fist-sized stone set on another, dull, dry, very short' }
+  chip: { files: [roof], skip: 0.09, length: 0.08, gain: 0.32, gap: 55, vary: 0.3, seconds: 0.5, prompt: 'One small stone clicks against another, dry, very short' }
   timber: { files: [timber], skip: 0.77, length: 0.3, gain: 0.6, gap: 130, vary: 0.1, seconds: 1.2, prompt: 'Hammer hits wood, one knock, isolated foley sound effect' }
   roof: { files: [roof], gain: 0.5, gap: 150, vary: 0.1, seconds: 0.7, prompt: 'A few clay roof tiles laid on each other, light ceramic clack, short' }
   raise: { files: [raise], gain: 0.6, gap: 500, vary: 0.05, seconds: 1.8, prompt: 'A small timber and stone building set in place, wood creaks, stones settle, a final soft thud' }

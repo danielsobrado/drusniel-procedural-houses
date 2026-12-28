@@ -50,7 +50,16 @@ export class Sounds {
     this.fetchAll();
   }
 
-  public play(id: CueId): void {
+  /** Stones that knock against each other: one or two clicks, a moment apart. Called on every frame, it makes a rattle. */
+  public rattle(stones: number): void {
+    const level = (): number => Math.min(1, 0.35 + stones * 0.08) * (0.55 + Math.random() * 0.45);
+    const [first, second]: [CueId, CueId] = Math.random() < 0.6 ? ['brick', 'chip'] : ['chip', 'brick'];
+    this.play(first, level());
+    if (stones > 1) this.play(second, level() * 0.8, 0.015 + Math.random() * 0.03);
+  }
+
+  /** @param level Loudness of this one time, 0 to 1. @param later Seconds until it is heard. */
+  public play(id: CueId, level = 1, later = 0): void {
     const { context, effects } = this;
     if (!context || !effects || this.settings.muted || this.settings.sounds === 0 || document.hidden) return;
     const now = performance.now();
@@ -66,10 +75,16 @@ export class Sounds {
       // One that took long to come belongs to nothing any more.
       if (!buffer || performance.now() - now > 400) return;
       const source = new AudioBufferSourceNode(context, { buffer, playbackRate: 1 + (Math.random() * 2 - 1) * vary });
-      const volume = new GainNode(context, { gain: gain * (1 - Math.random() * 0.2) });
+      const volume = new GainNode(context, { gain: gain * level * (1 - Math.random() * 0.2) });
+      if (length !== undefined) {
+        // What is cut out of a longer recording fades, or its end would click.
+        const from = context.currentTime + later;
+        volume.gain.setValueAtTime(volume.gain.value, from + length * 0.4);
+        volume.gain.linearRampToValueAtTime(0, from + length * 0.95);
+      }
       source.connect(volume).connect(effects);
       source.onended = () => volume.disconnect();
-      source.start(0, skip, length);
+      source.start(context.currentTime + later, skip, length);
     });
   }
 

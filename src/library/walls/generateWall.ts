@@ -4,6 +4,7 @@ import { weldGeometry } from '../../kernel/weldGeometry.js';
 import { planConstruction } from '../../kernel/construction/planning/ConstructionPlanner.js';
 import type { HouseBounds, HouseLevel, HousePart, HouseSlot } from '../HouseMesh';
 import type { Wall } from './Wall';
+import { findStones } from './stones';
 import { wallLine } from './wallCurve';
 
 /** Heights of the land under a wall, as plain data. */
@@ -100,9 +101,11 @@ function partOf({ attributes, index, userData }: EncodedMesh, [x, z]: readonly [
     colors: attributes.color?.array ?? null,
     indices: index
   });
+  const slot = SLOTS[userData.constructionMaterialSlot] as HouseSlot;
   return {
     ...welded,
-    slot: SLOTS[userData.constructionMaterialSlot] as HouseSlot,
+    slot,
+    ...(slot === 'stone' ? { stones: findStones(welded.positions, welded.indices) } : {}),
     preset: null,
     region: null,
     component: null,

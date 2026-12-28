@@ -1,4 +1,5 @@
 import type { HouseInterior } from './interior/HouseInterior';
+import type { PartStones } from './walls/stones';
 
 /** The family of materials a part is drawn with. */
 export type HouseSlot = 'stone' | 'mortar' | 'wood' | 'roof' | 'metal' | 'foliage' | 'recess' | 'glow' | 'room';
@@ -27,6 +28,8 @@ export interface HousePart {
   /** On what stands in the rooms, four bytes a vertex: roughness, metalness, pattern and wear. */
   readonly surface?: Uint8Array | null;
   readonly indices: Uint16Array | Uint32Array;
+  /** In a wall that was drawn, which stone each vertex belongs to. */
+  readonly stones?: PartStones | null;
 }
 
 export interface HouseBounds {
@@ -75,7 +78,7 @@ export interface HouseMesh {
 
 /** Every array of a part. */
 export function partArrays(part: Omit<HousePart, 'occlusion'> & Partial<Pick<HousePart, 'occlusion'>>): (Float32Array | Uint8Array | Uint16Array | Uint32Array)[] {
-  return [part.positions, part.normals, part.uvs, part.colors, part.occlusion, part.room, part.surface, part.indices].filter((array) => array !== null && array !== undefined);
+  return [part.positions, part.normals, part.uvs, part.colors, part.occlusion, part.room, part.surface, part.indices, part.stones?.of, part.stones?.centres].filter((array) => array !== null && array !== undefined);
 }
 
 /** What a mesh takes in memory: its buffers. */

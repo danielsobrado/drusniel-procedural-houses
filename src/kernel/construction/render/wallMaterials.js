@@ -10,6 +10,7 @@ import { applyStoneGrain, sharedStoneGrainTexture } from '../../workshop/StoneGr
 import { WORKSHOP_UV_DENSITY } from '../../workshop/WorkshopProjectedUv.js';
 import { constructionStyle } from '../masonry/ConstructionStyleCatalog.js';
 import { mortarProfile } from './ConstructionMortarConfig.js';
+import { moveStones, sinkFilling } from './stoneMotion.js';
 
 /** The kernel takes only built-in presets for walls, so an empty library is enough to look them up in. */
 const NO_LIBRARY = Object.freeze({ materialLibrary: Object.freeze({ presets: Object.freeze({}), sources: Object.freeze({}) }) });
@@ -56,6 +57,8 @@ function createSet(record, weather) {
     mortar: applyPreset(plainMortar, presetOf(mortarId), NO_LIBRARY),
     foliage: new THREE.MeshStandardNodeMaterial({ color: '#ffffff', vertexColors: true, roughness: 1, side: THREE.DoubleSide }),
   };
+  moveStones(set.stone);
+  sinkFilling(set.mortar);
   for (const [slot, material] of Object.entries(set)) {
     material.userData.workshopSlot = slot;
     // Where a capping stone is gone the filling lies open, and things take root in it.

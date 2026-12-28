@@ -9,7 +9,6 @@ import { boxOf } from './HouseScene';
 import type { LabStage } from './LabStage';
 import type { Obstacle } from './walkGround';
 
-const RISE_SECONDS = 0.28;
 const SMALLEST_REACH = 9;
 /** Metres of worn grass beside a path, where the earth fades out. */
 const PATH_EDGE = 0.35;
@@ -26,7 +25,8 @@ export class WallScene {
 
   private readonly entries = new Map<string, Entry>();
   private readonly feet = new Map<WallMesh, { readonly footprint: Footprint; readonly contact: GroundContact }>();
-  private readonly rising = new Map<THREE.Object3D, number>();
+  /** How many stones knocked against others just now. */
+  public onKnock: (stones: number) => void = () => undefined;
   private readonly caster = new THREE.Raycaster();
   private waiting: (() => void)[] = [];
 
@@ -180,33 +180,27 @@ export class WallScene {
   }
 
   private present(entry: Entry, wall: Wall, mesh: WallMesh): void {
-    let fresh: readonly THREE.Object3D[];
-    if (entry.object) fresh = entry.object.update(wall, mesh);
+    if (entry.object) entry.object.update(wall, mesh);
     else {
-      entry.object = createWallObject(wall, mesh);
+      entry.object = createWallObject(wall, mesh, { moving: !this.stage.still });
       this.group.add(entry.object.object);
-      fresh = entry.object.object.children;
     }
-    // New stretches come up out of the ground.
-    for (const piece of fresh) this.rising.set(piece, 0);
-    if (fresh.length > 0) this.stage.tasks.add(this.rise);
+    this.stage.tasks.add(this.move);
     this.stage.invalidate();
   }
 
-  private readonly rise = (seconds: number): boolean => {
-    for (const [piece, age] of this.rising) {
-      const share = Math.min(1, age + seconds / RISE_SECONDS);
-      // A little too far, then back.
-      const back = 1 - share;
-      piece.scale.y = Math.max(0.01, 1 - back * back * (2.7 * back - 1.7));
-      if (share >= 1 || !piece.parent) {
-        piece.scale.y = 1;
-        this.rising.delete(piece);
-      } else this.rising.set(piece, share);
+  private readonly move = (seconds: number): boolean => {
+    let stones = 0;
+    let moving = false;
+    for (const object of this.objects) {
+      // Where nothing is to move, everything is there at once.
+      const step = object.advance(this.stage.still ? 1e3 : seconds);
+      stones += step.knocks;
+      moving ||= step.moving;
     }
     this.stage.invalidate();
-    if (this.rising.size > 0) return true;
-    this.stage.tasks.delete(this.rise);
-    return false;
+    if (stones > 0 && this.group.visible && !this.stage.still) this.onKnock(stones);
+    if (!moving) this.stage.tasks.delete(this.move);
+    return moving;
   };
 }
