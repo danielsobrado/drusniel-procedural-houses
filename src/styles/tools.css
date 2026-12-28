@@ -116,6 +116,8 @@
 [data-on-stage="house"] .toast { bottom: 150px; }
 
 .lab-canvas.is-pointing { cursor: pointer; }
+.lab-canvas.is-sliding { cursor: grab; }
+.lab-canvas.is-sliding:active { cursor: grabbing; }
 .surface-label, .surface-hint { position: absolute; z-index: 2; top: 0; left: 0; border-radius: 8px; background: var(--overlay); color: var(--ink); white-space: nowrap; }
 .surface-label { padding: 4px 9px; margin: 14px 0 0 14px; font-size: var(--text-small); pointer-events: none; }
 .surface-label.is-left { margin-left: -14px; translate: -100% 0; }

@@ -60,7 +60,16 @@ export class SurfaceView {
   }
 
   /** The surface at a place of the page, seen from the camera. */
-  public pick({ clientX, clientY }: { readonly clientX: number; readonly clientY: number }): string | null {
+  public pick(place: { readonly clientX: number; readonly clientY: number }): string | null {
+    return this.meet(place).found;
+  }
+
+  /** How far away the house is at a place of the page. Infinite beside it. */
+  public distance(place: { readonly clientX: number; readonly clientY: number }): number {
+    return this.meet(place).nearest;
+  }
+
+  private meet({ clientX, clientY }: { readonly clientX: number; readonly clientY: number }): { readonly found: string | null; readonly nearest: number } {
     const { left, top, width, height } = this.stage.renderer.domElement.getBoundingClientRect();
     this.caster.setFromCamera(new THREE.Vector2(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2), this.stage.camera);
     const { origin, direction } = this.caster.ray;
@@ -70,7 +79,7 @@ export class SurfaceView {
       const distance = rayDistance(run, origin.toArray(), direction.toArray(), nearest);
       if (distance < nearest) [nearest, found] = [distance, run.part.region?.id ?? null];
     }
-    return found;
+    return { found, nearest };
   }
 
   /** Lights a surface up until another one is, or null. */

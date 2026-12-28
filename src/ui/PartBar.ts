@@ -16,10 +16,20 @@ export type PartAction = 'wing' | 'lean-to' | 'porch' | 'turn' | 'raise' | 'post
 export interface PartBarHost {
   select(id: string): void;
   act(action: PartAction): void;
+  /** Something is done with the window in hand. */
+  opening(action: OpeningAction): void;
   /** Whether a pull is taken to what it nearly meets. */
   join(on: boolean): void;
   close(): void;
 }
+
+/** A window or a door in hand. */
+export interface OpeningChoice {
+  readonly door: boolean;
+  readonly moved: boolean;
+}
+
+export type OpeningAction = 'restore' | 'let-go';
 
 const NO_GRIPS = 'These walls stay as they are. Build on to them.';
 
@@ -47,13 +57,14 @@ export class PartBar {
     this.bar.append(head, this.rows);
     parent.append(this.bar);
     this.bar.addEventListener('click', ({ target }) => {
-      const { part, act, close, join } = (target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
+      const { part, act, close, join, opening } = (target as HTMLElement).closest<HTMLElement>('button')?.dataset ?? {};
       if (close !== undefined) host.close();
       else if (join !== undefined) {
         this.joins = !this.joins;
         this.bar.querySelector('[data-join]')?.setAttribute('aria-pressed', String(this.joins));
         host.join(this.joins);
-      } else if (part !== undefined) host.select(part);
+      } else if (opening !== undefined) host.opening(opening as OpeningAction);
+      else if (part !== undefined) host.select(part);
       else if (act !== undefined) host.act(act as PartAction);
     });
   }
@@ -77,12 +88,13 @@ export class PartBar {
     this.bar.classList.toggle('is-refused', message !== null);
   }
 
-  public render(parts: readonly PartChoice[], selected: string | null, hint: string | null): void {
-    this.hint = hint ?? NO_GRIPS;
+  public render(parts: readonly PartChoice[], selected: string | null, hint: string | null, opening: OpeningChoice | null = null): void {
+    this.hint = opening ? (opening.door ? 'Drag the door along its wall' : 'Drag the window, or an arrow to make it larger') : hint ? `${hint}, or a window` : NO_GRIPS;
     this.say(this.refusal);
     const { kind, posts = false } = parts.find(({ id }) => id === selected) ?? {};
     const chip = (act: PartAction, label: string, more = ''): string => `<button class="chip" type="button" data-act="${act}"${more}>${label}</button>`;
-    const html = `
+    const html = opening ? `
+      <div class="wall-options"><div class="chips"><button class="chip" type="button" data-opening="let-go">Back to the house</button>${opening.moved ? '<button class="chip" type="button" data-opening="restore">Put it back</button>' : ''}</div></div>` : `
       <div class="wall-options"><div class="chips" role="radiogroup" aria-label="Part">${parts.map(({ id, label }) => `<button class="chip" type="button" role="radio" data-part="${id}" aria-checked="${id === selected}">${label}</button>`).join('')}</div></div>
       <div class="wall-options"><div class="chips">${chip('wing', '+ Wing')}${chip('lean-to', '+ Lean-to')}${chip('porch', '+ Porch')}${kind && kind !== 'house' ? chip('turn', 'Other side') + (kind === 'wing' ? chip('raise', 'Storeys') : '') + chip('posts', 'On posts', ` aria-pressed="${posts}"`) + chip('remove', 'Remove') : ''}</div></div>`;
     if (html === this.shown) return;

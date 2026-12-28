@@ -117,6 +117,11 @@ export class ResizeEditor {
     return this.rings.length > 0 ? `Drag a ring, an arrow${this.cross ? ' or the cross' : ''}` : this.cross ? 'Drag an arrow or the cross' : 'Drag an arrow';
   }
 
+  /** Without grips to be seen while a window is in hand. */
+  public setShown(shown: boolean): void {
+    this.overlay.setShown(shown);
+  }
+
   /** Pixels at the bottom of the stage where no grip can be reached. */
   public setCovered(pixels: number): void {
     this.overlay.setCovered(pixels);

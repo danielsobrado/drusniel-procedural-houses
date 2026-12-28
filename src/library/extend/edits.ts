@@ -32,15 +32,39 @@ export interface HouseExtension {
  */
 export type HouseStretch = { readonly [Way in HouseSide | 'rise' | 'wide' | 'tall' | 'x' | 'z']?: number };
 
+/** How far a window or a door was moved along and up its wall, and how much larger it was made, metres. */
+export interface HouseOpeningEdit {
+  readonly along: number;
+  readonly up: number;
+  readonly wide: number;
+  readonly tall: number;
+}
+
+/** A door or an archway that a path cuts into a wall at the ground. `at`: its middle along the wall, as for an extension. */
+export interface HouseCut {
+  readonly id: string;
+  readonly host: string;
+  readonly side: HouseSide;
+  readonly kind: 'door' | 'arch';
+  readonly at: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface HouseEdits {
   /** By the part of the house: the front wing of a cottage, or a volume of a free-form house. */
   readonly stretches: Readonly<Record<string, HouseStretch>>;
   readonly extensions: readonly HouseExtension[];
+  /** By the part an opening is in and its lasting name, as `editableOpenings` tells it. */
+  readonly openings?: Readonly<Record<string, HouseOpeningEdit>>;
+  readonly cuts?: readonly HouseCut[];
 }
 
 export type HouseEditsInput = {
   readonly stretches?: Readonly<Record<string, HouseStretch>>;
   readonly extensions?: readonly (Omit<HouseExtension, 'storeys' | 'height'> & Partial<HouseExtension>)[];
+  readonly openings?: Readonly<Record<string, Partial<HouseOpeningEdit>>>;
+  readonly cuts?: readonly HouseCut[];
 };
 
 export const NO_EDITS: HouseEdits = Object.freeze({ stretches: Object.freeze({}), extensions: Object.freeze([]) });
@@ -71,6 +95,8 @@ export const RULES: {
   readonly porch: { readonly width: number; readonly depth: number };
   readonly stretch: { readonly least: number; readonly most: number; readonly ridge: Range };
   readonly round: { readonly width: Range; readonly height: Range; readonly ridge: Range; readonly away: number };
+  readonly window: { readonly corner: number; readonly gap: number; readonly sill: number; readonly width: Range; readonly height: Range };
+  readonly passage: { readonly door: number; readonly side: number; readonly arch: number; readonly pier: number; readonly corner: number; readonly height: Range; readonly over: number; readonly slant: number };
   readonly wing: { readonly width: Range; readonly depth: Range; readonly ridge: Range };
 } = rules;
 
@@ -80,6 +106,6 @@ export function normalizeHouseEdits(input: HouseEditsInput | null | undefined): 
   return (normalize(input) as HouseEdits | null) ?? NO_EDITS;
 }
 
-export const isEdited = ({ stretches, extensions }: HouseEdits): boolean => extensions.length > 0 || Object.keys(stretches).length > 0;
+export const isEdited = ({ stretches, extensions, openings, cuts }: HouseEdits): boolean => extensions.length > 0 || Object.keys(stretches).length > 0 || openings !== undefined || cuts !== undefined;
 export const snap = (value: number): number => Number((Math.round(value / RULES.snap) * RULES.snap).toFixed(3));
 export const clamp = (value: number, [low, high]: readonly number[]): number => Math.min(high as number, Math.max(low as number, value));

@@ -1,9 +1,10 @@
 import { LAB, type Climate, type GroundId, type PeopleId, type TimeId } from '../config/labConfig';
 import {
-  HOUSE_BIOMES, HOUSE_RESHAPE_LIMITS, NO_EDITS, editHouse, isEdited, normalizeHouseEdits, normalizeHouseRecipe, normalizeHouseSite, reshapeHouse, siteKey, siteWeather, withLastingEdits,
-  type HouseEdits, type HouseLevel, type HouseRecipe, type HouseRecipeInput, type HouseReshape, type HouseSite
+  HOUSE_BIOMES, HOUSE_RESHAPE_LIMITS, NO_EDITS, editHouse, isEdited, normalizeHouseEdits, normalizeHouseRecipe, normalizeHouseSite, pathCuts, reshapeHouse, siteKey, siteWeather, withLastingEdits,
+  type HouseCut, type HouseEdits, type HouseLevel, type HouseRecipe, type HouseRecipeInput, type HouseReshape, type HouseSite
 } from '../library/index';
 import { HOUSE_PRESETS, createHouseRecipe } from '../library/presets';
+import { pathLine, wallLine, type WallPath } from '../library/walls/index';
 import { HOUSE_LOOKS, type HouseLookId } from '../library/three/looks';
 import { exampleWalls, normalizeWalls, type WallsLook } from './walls';
 
@@ -207,8 +208,33 @@ export function recipeOf(project: Project): HouseRecipe {
   return recipe;
 }
 
+const opened = new WeakMap<readonly WallPath[], { readonly key: readonly unknown[]; readonly cuts: readonly HouseCut[] }>();
+
+/** What the paths do to the house, for whoever asks whether it is still the same. */
+export const pathsInto = (project: Project): string => { const cuts = cutsOf(project); return cuts.length === 0 ? '' : JSON.stringify(cuts); };
+
+/** The doorways that the paths among the walls open in the house. A stroke gives a new project many times a second, so they are kept. */
+function cutsOf(project: Project): readonly HouseCut[] {
+  const { mode, walls, preset, custom, changes, edits, site } = project;
+  if (mode !== 'walls' || !walls.house || walls.paths.length === 0) return [];
+  const key = [preset, custom, changes, edits, site];
+  const known = opened.get(walls.paths);
+  if (known && known.key.every((part, index) => part === key[index])) return known.cuts;
+  const lines = walls.paths.map((path) => ({ width: path.width, points: wallLine(pathLine(path)) }));
+  const cuts = pathCuts(plainRecipe(project), edits, lines);
+  opened.set(walls.paths, { key, cuts });
+  return cuts;
+}
+
+/** The edits of the house with what the paths do to it. */
+function editsOf(project: Project): HouseEdits {
+  const cuts = cutsOf(project);
+  return cuts.length === 0 ? project.edits : { ...project.edits, cuts: [...(project.edits.cuts ?? []).filter(({ id }) => !cuts.some((cut) => cut.id === id)), ...cuts] };
+}
+
 function builtRecipe(project: Project): HouseRecipe {
-  const recipe = isEdited(project.edits) ? editHouse(plainRecipe(project), project.edits) : plainRecipe(project);
+  const edits = editsOf(project);
+  const recipe = isEdited(edits) ? editHouse(plainRecipe(project), edits) : plainRecipe(project);
   const plain = Object.entries(AS_DESIGNED).every(([name, value]) => project.reshape[name as keyof HouseReshape] === value);
   return plain ? recipe : reshapeHouse(recipe, project.reshape);
 }

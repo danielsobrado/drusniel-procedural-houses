@@ -25,11 +25,12 @@ import type { ControlGroup } from '../ui/controls';
 import { controlGroups } from '../ui/parameters';
 import { Shell, type ShownMode } from '../ui/Shell';
 import { downloadBlob } from '../utils/download';
-import { baseRecipe, isAltered, presetLabel, recipeOf, resetHouse, startProject, withPreset, withSite, type Project, type StageMode } from './Project';
+import { baseRecipe, isAltered, presetLabel, recipeOf, resetHouse, startProject, withPreset, withSite, type Project, type StageMode, pathsInto } from './Project';
 import { differences, withMaterialsOf, withShapeOf } from './compare';
 import { FLAT_LAND } from './land';
 import { ProjectStore } from './ProjectStore';
 import { ProjectFiles } from './ProjectFiles';
+import { OpeningEditor } from './OpeningEditor';
 import { ResizeEditor } from './ResizeEditor';
 import { withPartAction } from './partActions';
 import { readShareLink } from './ShareLink';
@@ -54,7 +55,10 @@ const WORKERS = Math.min(4, Math.max(2, Math.floor((navigator.hardwareConcurrenc
 const PART_IN_SIGHT = 0.3;
 /** CSS pixels. */
 const SMALL_STAGE = 700;
-const houseKey = ({ preset, custom, changes, edits, reshape, level, site }: Project): string => JSON.stringify([preset, custom, changes, edits, reshape, level, custom ? '' : siteKey(site)]);
+const houseKey = (project: Project): string => {
+  const { preset, custom, changes, edits, reshape, level, site } = project;
+  return JSON.stringify([preset, custom, changes, edits, reshape, level, custom ? '' : siteKey(site), pathsInto(project)]);
+};
 const villageKey = ({ village, site }: Project): string => JSON.stringify([village, siteKey(site)]);
 
 /** Brings project, stage and interface together. */
@@ -72,6 +76,7 @@ export class App {
   private readonly walls: WallScene;
   private readonly wallEditor: WallEditor;
   private readonly resizer: ResizeEditor;
+  private readonly openings: OpeningEditor;
   private readonly parts: PartBar;
   private readonly files: ProjectFiles;
   private readonly inspector: Inspector;
@@ -127,7 +132,21 @@ export class App {
       stepped: () => this.sounds.play('stretch'),
       refused: (reason) => this.refuse(reason)
     });
-    this.parts = new PartBar(shell.viewport, { select: (id) => this.choosePart(id), act: (action) => this.actOnPart(action), join: (on) => { this.resizer.joins = on; }, close: () => this.setResizing(false) });
+    this.openings = new OpeningEditor(shell.viewport, stage, {
+      project: () => this.store.project,
+      change: (next, commit) => this.store.update(next, commit),
+      cancel: () => this.store.cancel(),
+      ready: () => this.jobs === 0 && this.pending === 0,
+      distance: (at) => this.surfaces.distance(at),
+      select: (opening) => {
+        if (opening) this.sounds.play('grab');
+        this.draw();
+      },
+      refused: (reason) => this.refuse(reason),
+      stepped: () => this.sounds.play('stretch')
+    });
+    this.parts = new PartBar(shell.viewport, {
+      opening: (action) => (action === 'restore' ? this.openings.restore() : void this.openings.clear()), select: (id) => this.choosePart(id), act: (action) => this.actOnPart(action), join: (on) => { this.resizer.joins = on; }, close: () => this.setResizing(false) });
     this.files = new ProjectFiles(this.builder, () => this.store.project, async () => {
       await this.walls.ready();
       return this.walls.objects;
@@ -151,7 +170,7 @@ export class App {
     });
     this.surfaces = new SurfaceTool(shell.viewport, stage, this.house, this.builder, {
       project: () => this.store.project,
-      purpose: () => (this.store.project.mode !== 'house' || this.walker || this.resizer.pulling ? null : this.resizing ? 'part' : this.painting ? 'paint' : 'choose'),
+      purpose: () => (this.store.project.mode !== 'house' || this.walker || this.resizer.pulling || this.openings.pointing ? null : this.resizing ? 'part' : this.painting ? 'paint' : 'choose'),
       changed: () => this.drawSurface(),
       part: (surface) => {
         const part = partOf(this.store.project, surface);
@@ -375,8 +394,9 @@ export class App {
       event.preventDefault();
       return;
     }
-    if (key === 'escape') {
-      if (this.inspector.cancel()) return;
+    if (this.openings.step(key)) event.preventDefault();
+    else if (key === 'escape') {
+      if (this.inspector.cancel() || this.openings.clear()) return;
       this.setResizing(false);
       this.setPainting(false);
       this.leaveWalk();
@@ -446,7 +466,10 @@ export class App {
     this.wallEditor.render();
     this.resizer.render();
     this.parts.setVisible(this.resizing && !pulling);
-    if (this.resizing) this.parts.render(this.resizer.choices(), this.resizer.selected, this.resizer.hasGrips ? this.resizer.hint : null);
+    const opening = this.openings.selected;
+    this.resizer.setShown(opening === null);
+    if (this.resizing) this.parts.render(this.resizer.choices(), this.resizer.selected, this.resizer.hasGrips ? this.resizer.hint : null, opening && { door: opening.door, moved: project.edits.openings?.[opening.key] !== undefined });
+    this.openings.render();
     // It hides while a grip is held; the grips do not jump for that.
     if (!pulling) this.resizer.setCovered(this.parts.covers);
     this.surfaces.refresh();
@@ -729,6 +752,9 @@ export class App {
     }
     this.resizing = on;
     this.resizer.setActive(on);
+    this.openings.setActive(on);
+    // They tell what hides a window from a finger.
+    if (on) void this.attempt(() => this.surfaces.ready());
     this.shell.setPressed('resize', on);
     this.parts.say(null);
     this.draw();

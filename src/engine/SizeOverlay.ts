@@ -95,6 +95,11 @@ export class SizeOverlay {
     stage.tasks.add(() => this.follow());
   }
 
+  /** Hides everything, while something else has the grips. */
+  public setShown(shown: boolean): void {
+    this.root.hidden = !shown;
+  }
+
   /** Pixels at the bottom that something else covers. */
   public setCovered(pixels: number): void {
     if (pixels === this.covered) return;
@@ -170,7 +175,8 @@ export class SizeOverlay {
   }
 
   private follow(): boolean {
-    if (this.buttons.size === 0 && this.edges.length === 0) return false;
+    // What was drawn last is wiped once.
+    if (this.buttons.size === 0 && this.edges.length === 0 && this.view !== '') return false;
     const { camera } = this.stage;
     const { clientWidth: width, clientHeight: height } = this.root;
     const view = `${width} ${height} ${camera.matrixWorld.elements.join()} ${camera.projectionMatrix.elements.join()}`;

@@ -30,6 +30,7 @@ export { houseSizeLimits, resizedHouse, type HouseDimension, type HouseSize } fr
 export { sketchHouse, type HouseSketch, type SketchSlot } from './sketchHouse';
 export {
   addExtension, editableParts, editHouse, isEdited, NO_EDITS, normalizeHouseEdits, raiseExtension, removeExtension, standOnPosts, turnExtension,
+  editableOpenings, moveOpening, pathCuts, type EditableOpening, type HouseCut, type HouseOpeningEdit, type OpeningPlace, type PathLine,
   type EditablePart, type ExtensionKind, type HouseEdits, type HouseEditsInput, type HouseExtension, type HouseSide, type HouseStretch,
   JOINS, type PartGrip, type PartMeasure, type PartMove, type PartRing, type PartStop, type Pulled, type Tried
 } from './extend/index';

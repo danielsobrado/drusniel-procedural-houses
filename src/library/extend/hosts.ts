@@ -10,7 +10,7 @@ import { houseFrame } from '../../kernel/workshop/village/HouseGenerator.js';
 import { withGeometryOnly } from '../../kernel/workshop/WorkshopGeometryMode.js';
 import type { HouseRecipe } from '../HouseRecipe';
 import { RULES, type HouseSide } from './edits';
-import { placeOf, type Plan } from './perimeter';
+import { placeOf, shareAt, type Place, type Plan } from './perimeter';
 
 /** A box in the frame of a host: `x` along its front, `z` out of it, from its middle. */
 export interface Block {
@@ -67,6 +67,8 @@ export interface Host {
   readonly broken: ((side: HouseSide, from: number, to: number) => number) | null;
   /** Its own walls can be pulled. */
   readonly pulls: boolean;
+  /** Its windows can be moved, and paths open its walls. */
+  readonly opens: boolean;
   /** Roofs that meet are cut to each other, so one need not pass clear under the other. */
   readonly merges: boolean;
 }
@@ -148,7 +150,8 @@ const pullable = ({ footprint, elevation, taper, stages, ruin, features, roof }:
 /** Straight wall outside, from the outline between the middles of the walls. */
 export const outer = ({ footprint, thickness }: Volume): { width: number; depth: number } => ({ width: footprint.width + thickness, depth: footprint.depth + thickness });
 
-const FEATURES: Readonly<Record<string, string>> = { dormer: 'A dormer', bay: 'The bay window', porch: 'The porch', buttress: 'A buttress', balcony: 'The balcony', turret: 'The turret', chimney: 'The chimney', crest: 'The crest' };
+export const BUTTRESS = 'A buttress';
+const FEATURES: Readonly<Record<string, string>> = { dormer: 'A dormer', bay: 'The bay window', porch: 'The porch', buttress: BUTTRESS, balcony: 'The balcony', turret: 'The turret', chimney: 'The chimney', crest: 'The crest' };
 
 /** A volume is no narrower than two metres between the middles of its walls. */
 const NARROWEST = 2.3;
@@ -156,6 +159,9 @@ const NARROWEST = 2.3;
 interface HeightField { heightAt(x: number, z: number): number }
 interface WallSurface { point(distance: number, y: number, offset: number): readonly [number, number, number]; ruinHeight(distance: number): number; readonly length: number }
 type Point = readonly [number, number];
+
+/** Places at which the outline of a round plan is tried. */
+const OUTLINE = 720;
 
 /** Metres between two places where the plan of a wall is looked at. */
 const LOOK = 0.12;
@@ -261,6 +267,21 @@ function deckOf({ elevation }: Volume, other: Volume, line: readonly Point[]): b
     });
 }
 
+/** The share of a volume's outline at a place on one of its walls, whatever its plan. */
+export function shareOf(volume: Volume, side: HouseSide, along: number): number {
+  if (volume.footprint.family === 'rounded') return shareAt(volume.footprint, side, along);
+  const { place } = wallsOf(volume);
+  let [best, off] = [0, Infinity];
+  for (let step = 0; step < OUTLINE; step += 1) {
+    const found = place(step / OUTLINE);
+    if (found.side === side && Math.abs(found.along - along) < off) [best, off] = [step / OUTLINE, Math.abs(found.along - along)];
+  }
+  return best;
+}
+
+/** The wall that a share of a volume's outline falls on, and where. */
+export const sideOf = (volume: Volume, share: number): Place => wallsOf(volume).place(share);
+
 function volumeHost(volume: Volume, all: readonly Volume[]): Host {
   const { place: placeAt, ...walls } = wallsOf(volume);
   const size = walls;
@@ -299,7 +320,7 @@ function volumeHost(volume: Volume, all: readonly Volume[]): Host {
     }
   }
   return {
-    id: volume.id, label: volume.label, ...frame, ...walls, blocks, openings, merges: true, least: NARROWEST, floor: volume.elevation > 0.05 ? volume.elevation : 0, pulls: pullable(volume),
+    id: volume.id, label: volume.label, ...frame, ...walls, blocks, openings, merges: true, least: NARROWEST, floor: volume.elevation > 0.05 ? volume.elevation : 0, pulls: pullable(volume), opens: walls.broken === null,
     sides: SIDES,
     tops: storeysOf(volume),
     ridge: volume.roof.family === 'flat' ? volume.height : volume.height + volume.roof.rise,
@@ -356,7 +377,7 @@ function storeyHost({ storeys, stack, openings, facades, roofs, solids, centre }
   const top = stack.at(-1)!.box.y1 - floor;
   const heightOf = (roof: Frame['roofs'][number], x: number, z: number): number | null => { const y = roof.heightAt(x, z); return y === null ? null : y - floor; };
   return {
-    id: ground.id, label: 'House', at: [mx - centre.x, mz - centre.z], turn: 0, ...size, merges: false, least: 0, floor: Math.max(0, floor), pulls: false, broken: null,
+    id: ground.id, label: 'House', at: [mx - centre.x, mz - centre.z], turn: 0, ...size, merges: false, least: 0, floor: Math.max(0, floor), pulls: false, opens: !whole, broken: null,
     reach: (side) => (ground.round ? roundReach(ground.round, ground.thick!) : wallLength(size, side) / 2 - RULES.corner),
     setBack: (_side, from, to) => drawnBack(ground as never, { at: (from + to) / 2, width: to - from } as never),
     tops: stack.map(({ box }) => box.y1 - floor),
@@ -382,7 +403,7 @@ const KEPT = 12;
 /** The house that a village design stands its extensions against. Worked out once for each shape. */
 function villageHost(recipe: HouseRecipe): Host | null {
   const { materialLibrary: _l, materialDefaults: _d, materialAreaOverrides: _o, componentTransforms: _t, edits, ...shape } = recipe;
-  const key = JSON.stringify([shape, edits?.stretches]);
+  const key = JSON.stringify([shape, edits?.stretches, edits?.openings, edits?.cuts]);
   let host = frames.get(key);
   if (host === undefined) {
     host = storeyHost(withGeometryOnly(() => (recipe.archetype === 'house' ? houseFrame(recipe) : bodyFrame(recipe, manorFront(recipe)))) as unknown as Frame, recipe.archetype !== 'house');

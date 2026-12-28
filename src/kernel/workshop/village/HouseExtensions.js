@@ -5,6 +5,7 @@ import { OpeningNumbering, sideLength } from './HouseDesign.js';
 import { clearOpenings } from './HouseOpeningPlaces.js';
 import { buildStairs } from './HouseDetails.js';
 import { boxFacades, facadePoint } from './HouseFacade.js';
+import { editOpenings, TURNED } from './HouseOpeningEdits.js';
 import { buildHousePosts } from './HousePosts.js';
 import { layPosts, waysOut } from './PostLayout.js';
 
@@ -104,9 +105,6 @@ function addOpenings(numbering, all, { kind, side: outer, width }, arch, drawn) 
   });
 }
 
-/** Which way along a wall its openings are counted, against the way an extension's place is. */
-const TURNED = Object.freeze({ front: 1, left: 1, back: -1, right: -1 });
-
 /** Posts for the open storey of an extension, clear of the doors behind it. */
 function postsOf({ openings }, ground, extension) {
   const { id, side, width, depth } = extension, host = storeyHostId(ground, side);
@@ -126,7 +124,8 @@ const roofMass = (storeys, { rise }) => {
  * A design with the extensions of its recipe. Everything the design had stays as it was, save for windows that an
  * extension would hide: those move along their wall, or go where there is no room for them.
  */
-export function extendDesign(house, recipe) {
+export function extendDesign(designed, recipe) {
+  const openings = editOpenings(designed.storeys, designed.openings, recipe.edits), house = openings === designed.openings ? designed : { ...designed, openings };
   const wanted = recipe.edits?.extensions ?? [];
   const added = [];
   for (const extension of wanted) {

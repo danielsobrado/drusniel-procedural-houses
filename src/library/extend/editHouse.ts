@@ -3,6 +3,7 @@ import { isEdited, normalizeHouseEdits, RULES, snap, type ExtensionKind, type Ho
 import { hostsOf, volumesOf, wallLength, type Host, type Volume } from './hosts';
 import { fitExtension, narrowest, plainExtension } from './rules';
 import { isRound, groundRefusal, regrounded, withoutBlind } from './groundEdits';
+import { openedVolumes } from './openings';
 import { extensionVolume, follow, refusal, stretchVolume, uncovered } from './shapeEdits';
 
 /** The front wing of the L-shaped cottage, the one wing of a village design that can be pulled. */
@@ -19,7 +20,9 @@ export function stretched(recipe: HouseRecipe, edits: HouseEdits): Stretched {
   if (volumesOf(recipe).length === 0) {
     const { edits: _own, ...rest } = recipe;
     const { [COTTAGE_WING]: wing } = edits.stretches;
-    const plain = hasOwnWing(recipe) && wing ? normalizeHouseRecipe({ ...rest, edits: { stretches: { [COTTAGE_WING]: wing }, extensions: [] } }) : rest;
+    const { openings, cuts } = edits;
+    const own = hasOwnWing(recipe) && wing ? { [COTTAGE_WING]: wing } : null;
+    const plain = own || openings || cuts ? normalizeHouseRecipe({ ...rest, edits: { stretches: own ?? {}, extensions: [], ...(openings ? { openings } : {}), ...(cuts ? { cuts } : {}) } }) : rest;
     return { recipe: plain, hosts: hostsOf(plain).hosts };
   }
   let primitives = volumesOf(recipe);
@@ -32,6 +35,7 @@ export function stretched(recipe: HouseRecipe, edits: HouseEdits): Stretched {
     if (!groundRefusal(withoutBlind(ground, volumesOf(recipe)), id, volumesOf(recipe))) primitives = ground;
   }
   if (Object.values(edits.stretches).some(({ x, z, wide }) => x || z || wide)) primitives = withoutBlind(primitives, volumesOf(recipe));
+  primitives = openedVolumes(primitives, edits);
   const pulled = primitives === recipe.composition.primitives ? recipe : normalizeHouseRecipe({ ...recipe, composition: { ...recipe.composition, primitives } });
   return { recipe: pulled, hosts: hostsOf(pulled).hosts };
 }
@@ -57,7 +61,7 @@ export function editHouse(recipe: HouseRecipe, input: HouseEditsInput): HouseRec
   const { recipe: pulled, hosts } = stretched(recipe, edits);
   const extensions = settled(hosts, edits.extensions);
   const volumes = volumesOf(pulled);
-  if (volumes.length === 0) return normalizeHouseRecipe({ ...pulled, edits: { stretches: pulled.edits?.stretches ?? {}, extensions } });
+  if (volumes.length === 0) return normalizeHouseRecipe({ ...pulled, edits: { ...pulled.edits, stretches: pulled.edits?.stretches ?? {}, extensions } });
   if (extensions.length === 0) return pulled;
   const known = new Map(hosts.map((host) => [host.id, host]));
   const primitives: Volume[] = [

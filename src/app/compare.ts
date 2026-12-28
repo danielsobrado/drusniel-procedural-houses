@@ -61,7 +61,7 @@ export function differences(a: Project, b: Project, groups: readonly ControlGrou
   for (const { label, controls } of groups) {
     for (const control of controls) note(control.label === label ? label : `${label} · ${control.label}`, valueOf(control, a), valueOf(control, b));
   }
-  const parts = ({ edits }: Project): string => `${edits.extensions.length} built on, ${Object.keys(edits.stretches).length} pulled`;
+  const parts = ({ edits }: Project): string => `${edits.extensions.length} built on, ${Object.keys(edits.stretches).length} pulled${edits.openings ? `, ${Object.keys(edits.openings).length} windows moved` : ''}`;
   if (JSON.stringify(a.edits) !== JSON.stringify(b.edits)) found.push({ label: 'Parts of the house', a: parts(a), b: parts(b) });
   if (JSON.stringify(recipeOf(a).materialAreaOverrides) !== JSON.stringify(recipeOf(b).materialAreaOverrides)) found.push({ label: 'Surfaces with a material of their own', a: String(painted(a)), b: String(painted(b)) });
   return found;

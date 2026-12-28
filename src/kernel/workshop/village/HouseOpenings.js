@@ -443,16 +443,36 @@ export function buildDoor(kit, facade, opening, { wall = 'plaster', thickness = 
   }
 }
 
+/** An archway without a door, where a path goes in: the frame of a door, and nothing in it. */
+export function buildPassage(kit, facade, opening, { wall = 'plaster', thickness = 0.22 } = {}) {
+  const frame = frameOf(facade, opening);
+  if (wall === 'stone') stoneDressings(kit, facade, frame, thickness, { sill: false, door: false });
+  else emit(kit, timberSurround(facade, frame, 0.03, 0.15).map((beam) => ['wood', beam]), { ...opening, door: true });
+}
+
+/** Whether both leaves of a window's shutters find wall to lie against. */
+function shuttersFit(facade, opening, openings) {
+  const reach = opening.width + FRAME + 0.04;
+  if (opening.width < 0.4 || Math.abs(opening.centerX) + reach > facade.length / 2) return false;
+  const [low, high] = [opening.bottom, opening.bottom + opening.springHeight + opening.radius];
+  return openings.every((other) => other === opening || other.bottom > high || other.bottom + other.springHeight + other.radius < low
+    || Math.abs(other.centerX - opening.centerX) > reach + other.width / 2 + FRAME);
+}
+
 function noteFacadeOpening(facade, opening, thickness = 0.22) {
   const centre = facadePoint(facade, facade.length / 2 + opening.centerX, facade.y0 + opening.bottom, -thickness / 2);
-  noteOpening({ kind: opening.door ? 'door' : 'window', centre: [...centre], normal: [...facade.normal], width: opening.width,
+  noteOpening({ kind: opening.passage ? 'arch' : opening.door ? 'door' : 'window', centre: [...centre], normal: [...facade.normal], width: opening.width,
     height: opening.springHeight + opening.radius, depth: thickness });
 }
 
 /** Build every opening on a facade, dispatching doors and windows. */
 export function buildOpenings(kit, facade, openings, options = {}) {
+  // A design has room for its shutters. Once something was moved, they are left out where they have none.
+  const touched = openings.some(({ placed }) => placed);
   for (const opening of openings) {
     if (isHouseOpen()) noteFacadeOpening(facade, opening, options.thickness);
-    kit.lane(opening.key ?? opening.componentId, () => (opening.door ? buildDoor : buildWindow)(kit, facade, opening, options));
+    const build = opening.passage ? buildPassage : opening.door ? buildDoor : buildWindow;
+    const own = touched && options.shutters && !shuttersFit(facade, opening, openings) ? { ...options, shutters: false } : options;
+    kit.lane(opening.key ?? opening.componentId, () => build(kit, facade, opening, own));
   }
 }

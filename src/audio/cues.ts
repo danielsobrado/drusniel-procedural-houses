@@ -37,6 +37,7 @@ export function cueOf(now: Project, before: Project): CueId | null {
   const [built, had] = [now.edits.extensions, before.edits.extensions];
   if (built.length !== had.length) return built.length > had.length ? 'raise' : 'remove';
   if (!same(built, had) || !same(now.edits.stretches, before.edits.stretches)) return frame;
+  if (!same(now.edits.openings, before.edits.openings)) return 'stretch';
   if (!same(now.reshape, before.reshape)) return now.reshape.age === before.reshape.age ? 'roof' : 'brush';
   const changes = changedKeys(before.changes, now.changes);
   if (changes.length === 0) return null;

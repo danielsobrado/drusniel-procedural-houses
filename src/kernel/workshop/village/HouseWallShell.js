@@ -9,7 +9,7 @@ const CLEAR = 0.04;
 function cutOpenings(kit, openings) {
   if (isHouseOpen()) return openings;
   const id = kit.recipe.openDoorId;
-  return id ? openings.filter(opening => opening.door && opening.componentId === id) : [];
+  return openings.filter(opening => opening.passage || (id && opening.door && opening.componentId === id));
 }
 
 /** The parts of a wall's rectangle left round a doorway: beside it on either side, over it, and any sill under it. */
@@ -33,7 +33,7 @@ export function piercedWall(u0, u1, y0, y1, holes) {
  */
 export function wallShell(kit, facade, { start, end, depth, d, openings = [] }) {
   const holes = cutOpenings(kit, openings).map((opening) => {
-    const u = facade.length / 2 + opening.centerX, clear = opening.door ? CLEAR : 0;
+    const u = facade.length / 2 + opening.centerX, clear = opening.door || opening.passage ? CLEAR : 0;
     return { u0: u - opening.width / 2 - clear, u1: u + opening.width / 2 + clear,
       y0: facade.y0 + opening.bottom, y1: facade.y0 + opening.bottom + opening.springHeight + opening.radius + clear };
   });

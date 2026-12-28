@@ -88,6 +88,11 @@ export class SurfaceTool {
     return this.view.pick(place);
   }
 
+  /** How far away the house is at a place of the page, or null while its surfaces are not there. */
+  public distance(place: { readonly clientX: number; readonly clientY: number }): number | null {
+    return this.built ? this.view.distance(place) : null;
+  }
+
   public choose(id: string | null): void {
     this.picked = id;
     this.point(null);

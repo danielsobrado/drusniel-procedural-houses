@@ -1,6 +1,7 @@
 import { resolveWorkshopOpeningLayout } from '../ProceduralWorkshopOpeningLayout.js';
 import { buildExtensions, extendDesign, storeyStack } from './HouseExtensions.js';
 import { footprintCentre, HouseKit, moveBy } from './HouseKit.js';
+import { editOpenings } from './HouseOpeningEdits.js';
 import { buildTradeEntrance } from './HouseTradeEntrance.js';
 import { TILES_PER_ROOF } from './HouseRoof.js';
 import { blockStorey, SketchKit } from './HouseSketch.js';
@@ -72,7 +73,7 @@ export function houseFrame(recipe) {
   const sets = emptySets(), kit = new SketchKit(plain, sets), house = designFor(plain);
   const facades = new Map(house.storeys.map((storey) => [storey.id, blockStorey(kit, storey, new Map())]));
   house.build(kit, { resolved: new Map(), facades });
-  return { storeys: house.storeys, stack: storeyStack(house.storeys, 'structure-main'), openings: house.openings, facades, roofs: kit.roofs, solids: kit.solids, centre: footprintCentre(sets) };
+  return { storeys: house.storeys, stack: storeyStack(house.storeys, 'structure-main'), openings: editOpenings(house.storeys, house.openings, plain.edits), facades, roofs: kit.roofs, solids: kit.solids, centre: footprintCentre(sets) };
 }
 
 const emptySets = () => ({ stone: [], mortar: [], wood: [], roof: [], metal: [], foliage: [], recess: [], glow: [] });

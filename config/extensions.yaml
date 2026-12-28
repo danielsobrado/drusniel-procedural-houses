@@ -46,3 +46,8 @@ stretch: { least: 3, most: 16, ridge: [0.5, 6] }
 round: { width: [2.6, 14], height: [2.4, 24], ridge: [0.5, 14], away: 12 }
 # The front wing that the L-shaped cottage is designed with.
 wing: { width: [2.4, 6], depth: [2, 6], ridge: [0.8, 4] }
+# A window that is slid along its wall: wall kept to its corners, between it and the next, and over the floor; and its least and greatest size.
+window: { corner: 0.3, gap: 0.2, sill: 0.3, width: [0.4, 2.4], height: [0.4, 2.2] }
+# What a path does to a house: how much wider a door is than the path; up to where it is one door and no arcade; about how wide one
+# arch of an arcade is, and the pier between two; how high they are, and what is left of the storey over them.
+passage: { door: 1.7, side: 0.1, arch: 1.45, pier: 0.32, corner: 0.35, height: [1.85, 2.7], over: 0.15, slant: 0.5 }
