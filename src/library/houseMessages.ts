@@ -8,6 +8,8 @@ export interface HouseRequest {
   readonly levels: readonly HouseLevel[];
   readonly components: boolean;
   readonly interior: boolean;
+  /** Tell its stones, beams and tiles apart, so that they can move. */
+  readonly pieces: boolean;
   /** Look here first, and keep here what had to be built. */
   readonly store: HouseStoreOptions | null;
 }

@@ -133,6 +133,18 @@
       "seconds": 1.2,
       "prompt": "Hammer hits wood, one knock, isolated foley sound effect"
     },
+    "beam": {
+      "files": [
+        "timber"
+      ],
+      "skip": 0.77,
+      "length": 0.12,
+      "gain": 0.38,
+      "gap": 75,
+      "vary": 0.25,
+      "seconds": 0.5,
+      "prompt": "One light knock of wood on wood, dry, very short"
+    },
     "roof": {
       "files": [
         "roof"

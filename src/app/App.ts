@@ -214,7 +214,7 @@ export class App {
 
   /** For scripts that photograph the Lab. */
   public get settled(): boolean {
-    return this.jobs === 0 && this.furnishing === 0 && this.pending === 0 && this.stage.settled;
+    return this.jobs === 0 && this.furnishing === 0 && this.pending === 0 && !this.house.moving && this.stage.settled;
   }
 
   /** Everything asked for is there, though it may go on moving. */
@@ -259,6 +259,7 @@ export class App {
       this.follow(project, before);
     });
     this.walls.onKnock = (stones) => this.sounds.rattle(stones);
+    this.house.onKnock = (knocks) => this.sounds.build(knocks);
     this.sounds.accompany(musicOf(store.project));
     new SoundMenu(shell.sound, this.preferences.sound, (sound) => {
       this.preferences.setSound(sound);
@@ -500,7 +501,7 @@ export class App {
     if (key !== this.shownHouse) {
       this.shownHouse = key;
       try {
-        if (!(await this.house.show(recipeOf(project), project.level))) return false;
+        if (!(await this.house.show(recipeOf(project), project.level, `${project.preset} ${project.custom ? 'custom' : ''}`))) return false;
       } catch (error) {
         this.shownHouse = '';
         this.house.endSketch();

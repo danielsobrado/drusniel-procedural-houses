@@ -21,6 +21,8 @@ cues:
   brick: { files: [raise], skip: 0.03, length: 0.09, gain: 0.5, gap: 55, vary: 0.3, seconds: 0.5, prompt: 'One fist-sized stone set on another, dull, dry, very short' }
   chip: { files: [roof], skip: 0.09, length: 0.08, gain: 0.32, gap: 55, vary: 0.3, seconds: 0.5, prompt: 'One small stone clicks against another, dry, very short' }
   timber: { files: [timber], skip: 0.77, length: 0.3, gain: 0.6, gap: 130, vary: 0.1, seconds: 1.2, prompt: 'Hammer hits wood, one knock, isolated foley sound effect' }
+  # Beams of a house that find their places. The same knock, shorter and softer.
+  beam: { files: [timber], skip: 0.77, length: 0.12, gain: 0.38, gap: 75, vary: 0.25, seconds: 0.5, prompt: 'One light knock of wood on wood, dry, very short' }
   roof: { files: [roof], gain: 0.5, gap: 150, vary: 0.1, seconds: 0.7, prompt: 'A few clay roof tiles laid on each other, light ceramic clack, short' }
   raise: { files: [raise], gain: 0.6, gap: 500, vary: 0.05, seconds: 1.8, prompt: 'A small timber and stone building set in place, wood creaks, stones settle, a final soft thud' }
   gravel: { files: [gravel-1, gravel-2, gravel-3], gain: 0.5, gap: 150, vary: 0.12, seconds: 0.7, prompt: 'A shovel of gravel spread on a path, short, dry' }

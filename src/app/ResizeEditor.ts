@@ -3,6 +3,7 @@ import type { HouseScene } from '../engine/HouseScene';
 import type { LabStage } from '../engine/LabStage';
 import { SizeOverlay, type SizeGrip } from '../engine/SizeOverlay';
 import { sketchHouse, type PartMove } from '../library/index';
+import { buildsWithFrame } from '../library/three/index';
 import { isFreeForm, recipeOf, type Project } from './Project';
 import type { PartChoice } from '../ui/PartBar';
 import { groundPuller, groundStep, linePuller, moveText, ringHandle, type Puller, type PullStep } from './pulls';
@@ -237,7 +238,7 @@ export class ResizeEditor {
     pull.asked = 0;
     const recipe = recipeOf(step.project);
     const sketch = sketchHouse(recipe);
-    this.house.sketch(sketch, roomOf(recipe, finished, sketch));
+    this.house.sketch(sketch, roomOf(recipe, finished, sketch), buildsWithFrame(recipe));
     if (this.rings.length > 0 || id === MOVE) {
       const { frame, rings } = sizeHandles(step.project, finished, pull.part);
       this.overlay.frame(frame, rings);

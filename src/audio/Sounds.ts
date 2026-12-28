@@ -58,6 +58,13 @@ export class Sounds {
     if (stones > 1) this.play(second, level() * 0.8, 0.015 + Math.random() * 0.03);
   }
 
+  /** A house whose pieces find their places: the rattle of its stones and tiles, and wood knocking on wood. */
+  public build({ stone = 0, mortar = 0, roof = 0, wood = 0, metal = 0 }: Partial<Record<string, number>>): void {
+    if (stone + mortar > 0) this.rattle(stone + mortar);
+    if (roof > 0) this.play('chip', Math.min(1, 0.4 + roof * 0.06));
+    if (wood + metal > 0) this.play('beam', Math.min(1, 0.35 + wood * 0.03) * (0.6 + Math.random() * 0.4));
+  }
+
   /** @param level Loudness of this one time, 0 to 1. @param later Seconds until it is heard. */
   public play(id: CueId, level = 1, later = 0): void {
     const { context, effects } = this;

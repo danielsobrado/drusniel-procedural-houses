@@ -1,7 +1,11 @@
 import * as THREE from 'three/webgpu';
 import type { HouseBounds, HouseSketch, SketchSlot } from '../library/index';
+import { frameOf } from './sketchFrame';
 
 const COLORS: Readonly<Record<SketchSlot, string>> = { wall: '#d8d2c4', roof: '#a9785c', opening: '#4a4f55', detail: '#9a7f60' };
+
+/** The most beams a frame is drawn with. */
+const BEAMS = 1600;
 
 /** Space kept for a sketch that grows while it is pulled: another bay brings more windows. */
 const ROOM = 1.5;
@@ -11,6 +15,10 @@ export class SketchView {
   public readonly group = new THREE.Group();
   private readonly materials = Object.fromEntries(Object.entries(COLORS).map(([slot, color]) =>
     [slot, new THREE.MeshStandardNodeMaterial({ color, roughness: 0.95, flatShading: true })])) as unknown as Record<SketchSlot, THREE.Material>;
+  /** What walls and roofs are filled with while their frame is shown. */
+  private readonly veil = Object.fromEntries((['wall', 'roof'] as const).map((slot) =>
+    [slot, new THREE.MeshStandardNodeMaterial({ color: COLORS[slot], roughness: 0.95, transparent: true, opacity: 0.16, depthWrite: false })])) as Partial<Record<SketchSlot, THREE.Material>>;
+  private readonly beams = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardNodeMaterial({ color: '#8a6440', roughness: 0.9 }), BEAMS);
   private readonly line = new THREE.LineBasicNodeMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthTest: false });
   private readonly model = new THREE.Group();
   /** A model stands there, not only the line. */
@@ -22,18 +30,31 @@ export class SketchView {
   private ghost: THREE.LineSegments | null = null;
 
   public constructor() {
-    this.group.add(this.model);
+    this.beams.castShadow = this.beams.receiveShadow = true;
+    this.beams.frustumCulled = false;
+    this.beams.visible = false;
+    this.group.add(this.model, this.beams);
     this.group.visible = false;
   }
 
-  /** Shows a sketch, or a plain block for a building that has none. */
-  public show(sketch: HouseSketch | null, room: HouseBounds): void {
+  /** Shows a sketch, or a plain block for a building that has none. With `framed` it is a frame of beams, as a carpenter would raise it. */
+  public show(sketch: HouseSketch | null, room: HouseBounds, framed = false): void {
+    const beams = framed && sketch ? sketch.parts.flatMap(({ slot, positions }) => (slot === 'wall' || slot === 'roof' ? frameOf(positions) : [])).slice(0, BEAMS) : [];
+    this.beams.visible = beams.length > 0;
+    this.beams.count = beams.length;
+    beams.forEach((beam, index) => this.beams.setMatrixAt(index, beam));
+    this.beams.instanceMatrix.needsUpdate = true;
     for (const mesh of this.meshes.values()) mesh.visible = false;
     if (sketch) for (const { slot, positions } of sketch.parts) this.fill(slot, positions);
     else {
       const block = blockOf(room);
       this.fill('wall', block.getAttribute('position').array as Float32Array);
       block.dispose();
+    }
+    for (const [slot, mesh] of this.meshes) {
+      const veil = beams.length > 0 ? this.veil[slot] : undefined;
+      mesh.material = veil ?? this.materials[slot];
+      mesh.castShadow = !veil;
     }
     this.group.visible = true;
   }
@@ -86,6 +107,7 @@ export class SketchView {
       mesh.removeFromParent();
     }
     this.meshes.clear();
+    this.beams.visible = false;
   }
 
   private forget(): void {

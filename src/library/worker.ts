@@ -1,6 +1,7 @@
 import { generateHouseLevels } from './generateHouse';
 import { houseTransferables, type HouseMesh } from './HouseMesh';
 import { parseHouseRecipe } from './HouseRecipe';
+import { withPieces } from './housePieces';
 import type { HouseReply, HouseRequest } from './houseMessages';
 import { houseKey, openHouseStore, type HouseStore } from './houseStore';
 
@@ -28,7 +29,9 @@ async function build({ recipe, levels, components, interior, store: options }: H
 
 scope.onmessage = async ({ data }) => {
   try {
-    const meshes = await build(data);
+    const built = await build(data);
+    // What is kept in the browser has none: they are found quickly, and most houses never move.
+    const meshes = data.pieces ? built.map(withPieces) : built;
     scope.postMessage({ id: data.id, meshes }, houseTransferables(meshes));
   } catch (error) {
     scope.postMessage({ id: data.id, error: error instanceof Error ? error.message : String(error) });

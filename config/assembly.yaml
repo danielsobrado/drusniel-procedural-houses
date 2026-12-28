@@ -1,0 +1,50 @@
+# How a house goes up before one's eyes, by the people who build it.
+# after: seconds from which the pieces of each material set out   span: seconds from the first to the last of a material
+# sweep: in what order they come: `up` from the ground, `round` along the walls, `out` from the middle of the ground
+# from: metres above its place a piece starts; below 0 it comes out of the ground   travel: seconds a piece is on its way
+ways:
+  # A timber frame first, then its walls, then the tiles from the eaves to the ridge.
+  framed:
+    after: { wood: 0, metal: 0.55, stone: 0.2, mortar: 0.18, recess: 0.45, roof: 0.45, foliage: 0.75, glow: 0.7 }
+    span: 0.32
+    sweep: up
+    from: 0.3
+    travel: 0.24
+  # Course on course, with the wood set in last.
+  walled:
+    after: { stone: 0, mortar: 0, wood: 0.4, recess: 0.45, roof: 0.5, metal: 0.6, foliage: 0.75, glow: 0.7 }
+    span: 0.42
+    sweep: up
+    from: 0.22
+    travel: 0.22
+  # Stakes rammed in one after another round the camp, and hides thrown over them.
+  rammed:
+    after: { mortar: 0, wood: 0.05, stone: 0.1, recess: 0.45, roof: 0.6, metal: 0.65, foliage: 0.75, glow: 0.8 }
+    span: 0.5
+    sweep: round
+    from: 1.3
+    travel: 0.2
+  # Not built at all: the rock lets go of it.
+  carved:
+    after: { mortar: 0, stone: 0.05, roof: 0.2, wood: 0.35, recess: 0.3, metal: 0.55, foliage: 0.6, glow: 0.7 }
+    span: 0.45
+    sweep: up
+    from: -0.7
+    travel: 0.36
+  # It grows out of the ground, from its middle to its tips.
+  grown:
+    after: { mortar: 0, wood: 0, stone: 0.05, roof: 0.3, recess: 0.45, metal: 0.55, foliage: 0.4, glow: 0.7 }
+    span: 0.6
+    sweep: out
+    from: -0.35
+    travel: 0.45
+# Who builds in which way. Everybody else builds `framed`.
+regions:
+  stonehold: walled
+  umbrakor: carved
+  wyrmreach: carved
+  elenoria: grown
+  grukmar-orc: rammed
+  grukmar-goblin: rammed
+# Buildings of these kinds have no frame wherever they stand.
+kinds: { tower: walled, square-tower: walled, gatehouse: walled, wall: walled }

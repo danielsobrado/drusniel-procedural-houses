@@ -4,6 +4,8 @@ import type { HouseLevel, HouseMesh, HousePart } from '../HouseMesh';
 import type { HouseRecipe } from '../HouseRecipe';
 import { createDoorAir } from './doorAir';
 import { placeEaveStone } from './eaveStone';
+import { moveStones } from '../../kernel/construction/render/stoneMotion.js';
+import { createHouseMotion, type HouseMotion } from './houseMotion';
 import { createIcicles } from './icicles';
 import { firstDepth } from './firstDepth';
 import { createHouseGeometry } from './houseGeometry';
@@ -14,6 +16,8 @@ export interface HouseObjectOptions {
   readonly weather?: HouseWeather;
   /** The sunbeams that a house with rooms is drawn with. */
   readonly shafts?: SunShafts;
+  /** Bring its stones, beams and tiles to their places one by one, as its people build: from nothing with `true`, or out of the house whose place it takes. Its first mesh needs `pieces`. Call `advance` on every frame while its motion lasts. */
+  readonly moving?: true | HouseObject;
   /** Multiplies the distances at which plainer levels take over. */
   readonly lodScale?: number;
 }
@@ -26,6 +30,8 @@ export interface HouseObject {
   /** What is drawn of each mesh, in the same order. */
   readonly levels: readonly Group[];
   readonly materials: readonly Material[];
+  /** How its pieces find their places, for a house made with `moving`. */
+  readonly motion: HouseMotion | null;
   dispose(): void;
 }
 
@@ -89,6 +95,15 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
     if (ice) levels[index]?.add(ice);
     return ice ? [ice.material as Material] : [];
   });
+  let motion: HouseMotion | null = null;
+  if (options.moving && first.parts.some(({ stones }) => stones)) {
+    for (const material of materials.materials) moveStones(material);
+    const before = options.moving === true ? null : options.moving.motion;
+    motion = createHouseMotion(meshes.flatMap(({ parts }, index) => parts.map((part, at) => {
+      const child = (levels[index] as Group).children[at] as Mesh;
+      return { part, geometry: child.geometry, object: child };
+    })), recipe, first.bounds, before);
+  }
   let object: Object3D = levels[0] as Group;
   if (levels.length > 1) {
     const lod = new LOD();
@@ -104,6 +119,7 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
     meshes,
     levels,
     materials: materials.materials,
+    motion,
     dispose() {
       object.removeFromParent();
       for (const level of levels) for (const child of level.children) (child as Mesh).geometry.dispose();

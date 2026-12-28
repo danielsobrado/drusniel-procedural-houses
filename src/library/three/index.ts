@@ -4,6 +4,8 @@ export { createGroundContact, type GroundContact } from './groundContact';
 export { createHouseCrowd, HOUSE_SHADOW_LAYER, type HouseCopy, type HouseCrowd, type HouseCrowdOptions } from './houseCrowd';
 export { createHouseGeometry } from './houseGeometry';
 export { createHouseObject, housePartOf, type HouseObject, type HouseObjectOptions } from './houseObject';
+export { buildsWithFrame } from './houseMotion';
+export type { HouseKnocks, HouseMotion } from './houseMotion';
 export { HOUSE_LOOKS, houseLook, type HouseLookId, type HouseLookValues } from './looks';
 export { createHouseWeather, HOUSE_WEATHER, type HouseWeather, type HouseWeatherValues } from './houseWeather';
 export { createDustMotes, type DustMotes } from './dustMotes';

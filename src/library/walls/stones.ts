@@ -4,6 +4,8 @@ export interface PartStones {
   readonly of: Uint16Array;
   /** Three numbers a stone. */
   readonly centres: Float32Array;
+  /** Metres from its foot to its top. */
+  readonly heights: Float32Array;
 }
 
 /** Corners nearer than this are one, metres. Joints are wider. */
@@ -52,5 +54,9 @@ export function findStones(positions: Float32Array, indices: ArrayLike<number>):
       high[stone * 3 + axis] = Math.max(high[stone * 3 + axis] as number, value);
     }
   }
-  return { of, centres: Float32Array.from(low, (value, i) => (value + (high[i] as number)) / 2) };
+  return {
+    of,
+    centres: Float32Array.from(low, (value, i) => (value + (high[i] as number)) / 2),
+    heights: Float32Array.from({ length: numbers.size }, (_, stone) => (high[stone * 3 + 1] as number) - (low[stone * 3 + 1] as number))
+  };
 }

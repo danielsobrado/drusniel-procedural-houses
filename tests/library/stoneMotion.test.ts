@@ -6,7 +6,7 @@ import { drawWall, generateWall, withWallLook, WALL_STYLES, type Wall } from '..
 import { findStones, type PartStones } from '../../src/library/walls/stones';
 
 const line = (length: number, style = WALL_STYLES[0]!.id): Wall => withWallLook(drawWall([{ x: 0, z: 0 }, { x: length, z: 0 }], { id: 'one', shape: 'line' }) as Wall, { style });
-const at = (...centres: number[]): PartStones => ({ of: new Uint16Array(0), centres: Float32Array.from(centres) });
+const at = (...centres: number[]): PartStones => ({ of: new Uint16Array(0), centres: Float32Array.from(centres), heights: new Float32Array(centres.length / 3) });
 const never = (): number => 0;
 
 it('tells stones apart by what no triangle joins', () => {

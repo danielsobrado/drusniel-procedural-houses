@@ -25,32 +25,34 @@ export interface StonePose {
 /** The way of every stone in one piece of a wall. */
 export interface StoneWays {
   readonly centres: Float32Array;
-  /** Four numbers a stone: from where, beside its place, and how large it is there. */
+  /** Four numbers a stone: from where, beside its place, and how large it is there. Below 0 only its height grows, from its centre up. */
   readonly from: Float32Array;
   /** Seconds before it sets out. Below 0 for one that lies still. */
   readonly wait: Float32Array;
   /** Seconds after which all lie still. */
   readonly end: number;
+  /** Seconds one stone is on its way. */
+  readonly travel: number;
 }
 
 /** Stones that never moved. */
-export function stillWays({ centres }: PartStones): StoneWays {
+export function stillWays({ centres }: Pick<PartStones, 'centres'>): StoneWays {
   const count = centres.length / 3;
-  return { centres, from: new Float32Array(count * 4).map((_, i) => (i % 4 === 3 ? 1 : 0)), wait: new Float32Array(count).fill(-1), end: 0 };
+  return { centres, from: new Float32Array(count * 4).map((_, i) => (i % 4 === 3 ? 1 : 0)), wait: new Float32Array(count).fill(-1), end: 0, travel: STONE_TRAVEL };
 }
 
-export function posesAt({ centres, from, wait }: StoneWays, age: number): StonePose[] {
+export function posesAt({ centres, from, wait, travel }: StoneWays, age: number): StonePose[] {
   return Array.from(wait, (before, stone) => {
-    const away = before < 0 ? 0 : 1 - stoneWay((age - before) / STONE_TRAVEL);
+    const away = before < 0 ? 0 : 1 - stoneWay((age - before) / travel);
     const at = (axis: number): number => (centres[stone * 3 + axis] as number) + (from[stone * 4 + axis] as number) * away;
-    return { x: at(0), y: at(1), z: at(2), scale: 1 - (1 - (from[stone * 4 + 3] as number)) * away, wait: Math.max(0, before - age) };
+    return { x: at(0), y: at(1), z: at(2), scale: 1 - (1 - Math.abs(from[stone * 4 + 3] as number)) * away, wait: Math.max(0, before - age) };
   });
 }
 
 const cell = (value: number): number => Math.floor(value / REACH);
 
 /** Sends stones from where they are seen to where they belong now. What finds none to come from is new. */
-export function planWays({ centres }: PartStones, before: readonly StonePose[], chance: () => number): StoneWays {
+export function planWays({ centres }: Pick<PartStones, 'centres'>, before: readonly StonePose[], chance: () => number): StoneWays {
   const near = new Map<string, StonePose[]>();
   for (const pose of before) {
     const key = `${cell(pose.x)},${cell(pose.y)},${cell(pose.z)}`;
@@ -59,7 +61,7 @@ export function planWays({ centres }: PartStones, before: readonly StonePose[], 
     else near.set(key, [pose]);
   }
   const count = centres.length / 3;
-  const { from, wait } = stillWays({ centres, of: new Uint16Array(0) });
+  const { from, wait } = stillWays({ centres });
   let end = 0;
   const pairs: { readonly stone: number; readonly pose: StonePose; readonly far: number }[] = [];
   for (let stone = 0; stone < count; stone += 1) {
@@ -102,20 +104,20 @@ export function planWays({ centres }: PartStones, before: readonly StonePose[], 
     }
     if ((wait[stone] as number) >= 0) end = Math.max(end, (wait[stone] as number) + STONE_TRAVEL);
   }
-  return { centres, from, wait, end };
+  return { centres, from, wait, end, travel: STONE_TRAVEL };
 }
 
 /** Metres a stone has to go for its setting out to be heard. */
 const HEARD = 0.02;
 
 /** How many knock between two ages: when they are pushed off their place, and when they come to rest. A stone that is pulled on and on never rests. */
-export function knocks({ wait, from }: StoneWays, before: number, now: number): number {
+export function knocks({ wait, from, travel }: StoneWays, before: number, now: number): number {
   let count = 0;
   wait.forEach((start, stone) => {
     if (start < 0) return;
     const pushed = (from[stone * 4 + 3] as number) < 0.9 || Math.hypot(from[stone * 4] as number, from[stone * 4 + 1] as number, from[stone * 4 + 2] as number) > HEARD;
     if (pushed && start >= before && start < now) count += 1;
-    if (start + STONE_TRAVEL > before && start + STONE_TRAVEL <= now) count += 1;
+    if (start + travel > before && start + travel <= now) count += 1;
   });
   return count;
 }

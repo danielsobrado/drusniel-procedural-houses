@@ -3,7 +3,7 @@ import type { DoorPlace } from '../app/pathStroke';
 import type { SceneLook } from '../app/Project';
 import { createFootprint, type Footprint, type HouseBounds, type HouseLevel, type HouseMesh, type HouseRecipe, type HouseSketch } from '../library/index';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
-import { createGroundContact, createHouseObject, createSunShafts, type GroundContact, type HouseBuilder, type HouseObject, type ShaftSource } from '../library/three/index';
+import { createGroundContact, createHouseObject, createSunShafts, type GroundContact, type HouseBuilder, type HouseKnocks, type HouseObject, type ShaftSource } from '../library/three/index';
 import { seededRandom } from '../app/villageLayout';
 import { doorsOf } from './doorsOf';
 import { hasOpenArch } from './openArch';
@@ -37,6 +37,11 @@ export class HouseScene {
   /** A grip is held: what is finished meanwhile does not end the sketch. */
   private held = false;
   private wireframe = false;
+  /** The design that stands there: another one is built from the ground, a change of it only moves what has to. */
+  private design = '';
+  private arrivals: (() => void)[] = [];
+  /** What knocked against others just now, by what it is made of. */
+  public onKnock: (knocks: HouseKnocks) => void = () => undefined;
   private building: AbortController | null = null;
 
   public constructor(private readonly stage: LabStage, private readonly builder: HouseBuilder) {
@@ -64,9 +69,9 @@ export class HouseScene {
     this.clay.remember(outline);
   }
 
-  /** A clay model in place of the house, for as long as its size is not settled. Nothing else changes. */
-  public sketch(sketch: HouseSketch | null, room: HouseBounds): void {
-    this.clay.show(sketch, room);
+  /** A clay model, or a bare frame of beams, in place of the house for as long as its size is not settled. Nothing else changes. */
+  public sketch(sketch: HouseSketch | null, room: HouseBounds, framed: boolean): void {
+    this.clay.show(sketch, room, framed);
     this.showFront(false);
   }
 
@@ -88,15 +93,23 @@ export class HouseScene {
     this.stage.invalidate();
   }
 
+  /** Its pieces are on their way. */
+  public get moving(): boolean {
+    return this.house?.motion?.moving ?? false;
+  }
+
   /** Builds and shows a recipe. False when a newer one overtook it. */
-  public async show(recipe: HouseRecipe, level: HouseLevel): Promise<boolean> {
+  public async show(recipe: HouseRecipe, level: HouseLevel, design: string): Promise<boolean> {
     this.building?.abort();
     const building = new AbortController();
     this.building = building;
     try {
-      const meshes = await this.builder.build(recipe, { levels: [level], signal: building.signal });
+      const meshes = await this.builder.build(recipe, { levels: [level], pieces: !this.stage.still, signal: building.signal });
       if (building.signal.aborted) return false;
-      this.replace(createHouseObject(recipe, meshes));
+      // What was sketched is built from the ground; any other change of a house only moves what has to.
+      const known = this.design === design && this.house?.motion && !this.clay.shown ? this.house : true;
+      this.design = design;
+      this.replace(createHouseObject(recipe, meshes, this.stage.still ? {} : { moving: known }));
       return true;
     } catch (error) {
       if (building.signal.aborted) return false;
@@ -115,6 +128,8 @@ export class HouseScene {
       const object = createHouseObject(house.recipe, [mesh], { shafts: this.shafts });
       const furnished = { object, source: { interior: mesh.interior, walk: createHouseWalkMap(mesh), x: 0, z: 0, yaw: 0 } };
       await stage.prepare(object.object);
+      // Rooms are seen when the last tile lies.
+      if (this.moving) await new Promise<void>((resolve) => this.arrivals.push(resolve));
       if (signal.aborted) {
         object.dispose();
         return;
@@ -233,6 +248,7 @@ export class HouseScene {
     this.walk = null;
     this.house = next;
     this.front.add(next.object);
+    if (next.motion) this.stage.tasks.add(this.move);
     const footprint = createFootprint(next.meshes[0] as HouseMesh);
     this.foot = { footprint, contact: createGroundContact(footprint) };
     this.group.add(this.foot.contact.mesh);
@@ -242,6 +258,16 @@ export class HouseScene {
     else if (this.held) this.stage.invalidate();
     else this.endSketch();
   }
+
+  private readonly move = (seconds: number): boolean => {
+    const step = this.house?.motion?.advance(this.stage.still ? 1e3 : seconds);
+    this.stage.invalidate();
+    if (step && this.group.visible && !this.stage.still) this.onKnock(step.knocks);
+    if (step?.moving) return true;
+    this.stage.tasks.delete(this.move);
+    for (const resolve of this.arrivals.splice(0)) resolve();
+    return false;
+  };
 
   private applyWireframe({ materials }: HouseObject): void {
     for (const material of materials) (material as THREE.MeshStandardNodeMaterial).wireframe = this.wireframe;
