@@ -9,7 +9,7 @@ import { createServer } from 'vite';
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 /** What a picture depends on. */
 const SOURCES = ['src', 'config', 'index.html'];
-const GPU = ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])];
+const GPU = ['--disable-dev-shm-usage','--enable-unsafe-webgpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])];
 const START_MS = 60_000;
 
 async function newest(path) {
@@ -25,6 +25,7 @@ export class Lab {
   #browser = null;
   #page = null;
   #loaded = 0;
+  #settings = '';
   #errors = [];
   #queue = Promise.resolve();
 
@@ -39,17 +40,25 @@ export class Lab {
     // Nothing may write to stdout, which belongs to the protocol.
     this.#server ??= await (await createServer({ root: ROOT, configFile: join(ROOT, 'vite.config.ts'), logLevel: 'silent', clearScreen: false, server: { host: '127.0.0.1', port: 0, hmr: false } })).listen();
     if (!this.#browser?.isConnected()) {
-      this.#browser = await chromium.launch({ channel: process.env.LAB_BROWSER ?? 'chrome', headless: true, args: GPU });
+      this.#browser = await chromium.launch({ ...(process.env.LAB_EXECUTABLE ? { executablePath: process.env.LAB_EXECUTABLE } : { channel: process.env.LAB_BROWSER ?? 'chrome' }), headless: true, args: GPU });
       this.#page = null;
     }
   }
 
-  async #open() {
+  async #open({backend,lighting,trial} = {}) {
+    const settings = new URLSearchParams();
+    if (backend) settings.set('backend',backend);
+    if (lighting) settings.set('lighting',lighting);
+    if (trial) settings.set('trial',trial);
+    if (settings.toString() !== this.#settings) {
+      await this.#page?.close();
+      this.#settings = settings.toString();
+    }
     await this.#start();
     const changed = Math.max(...await Promise.all(SOURCES.map((name) => newest(join(ROOT, name)))));
     if (this.#page && !this.#page.isClosed() && changed <= this.#loaded) return this.#page;
     // Makes the configuration, and the version that finished houses are kept under.
-    await promisify(execFile)(process.execPath, [process.env.npm_execpath ?? join(process.execPath, '../node_modules/npm/bin/npm-cli.js'), 'run', '-s', 'generate:config'], { cwd: ROOT });
+    await promisify(execFile)(process.execPath, [join(ROOT, 'scripts/generate-config.mjs')], { cwd: ROOT });
     this.#loaded = Date.now();
     await this.#page?.close();
     this.#page = await this.#browser.newPage();
@@ -57,7 +66,7 @@ export class Lab {
     this.#page.on('console', (message) => message.type() === 'error' && this.#errors.push(message.text()));
     const { port } = this.#server.httpServer.address();
     const load = async () => {
-      await this.#page.goto(`http://127.0.0.1:${port}/`);
+      await this.#page.goto(`http://127.0.0.1:${port}/?${this.#settings}`);
       await this.#page.waitForFunction(() => window.houseLab, null, { timeout: START_MS });
     };
     // The first visit may be cut short while Vite prepares the dependencies.
@@ -80,18 +89,35 @@ export class Lab {
     return this.#inTurn(async () => {
       this.#errors = [];
       const known = this.#page;
-      const page = await this.#open();
+      const page = await this.#open(shot);
       await page.setViewportSize({ width, height });
       const report = await page.evaluate(async (wanted) => (await import('/src/dev/director.ts')).direct(window.houseLab, wanted), shot);
-      const image = await page.screenshot({ type: 'jpeg', quality: 90 });
+      const image = report.comparison?.image ? Buffer.from(report.comparison.image.split(',')[1], 'base64') : await page.screenshot({ type: 'jpeg', quality: 90 });
+      if (report.comparison) delete report.comparison.image;
       Object.assign(report.record, { commit: await this.#commit(), cache: page === known ? 'same page' : 'new page', window: [width, height] });
       return { image, report, errors: [...new Set(this.#errors)].slice(0, 5) };
     });
   }
 
+  replay(shot, frames) {
+    return this.#inTurn(async () => {
+      const page = await this.#open(shot);
+      const trace = await page.evaluate(async count => {
+        const { replayLighting } = await import('/src/dev/lightingReplay.ts');
+        return replayLighting(window.houseLab, count);
+      },frames);
+      return {trace,errors:[...this.#errors]};
+    });
+  }
+
+  async box(shot) {
+    const page = await this.#open(shot);
+    return page.evaluate(async () => (await import('/src/dev/lightingReplay.ts')).boxControl());
+  }
+
   measure(shot, frames) {
     return this.#inTurn(async () => {
-      const page = await this.#open();
+      const page = await this.#open(shot);
       await page.setViewportSize({ width: 1600, height: 900 });
       return page.evaluate(async ([wanted, count]) => {
         const { direct, measure } = await import('/src/dev/director.ts');

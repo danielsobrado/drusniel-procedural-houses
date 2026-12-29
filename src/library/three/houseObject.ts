@@ -14,6 +14,8 @@ import { HOUSE_WEATHER, type HouseWeather } from './houseWeather';
 
 export interface HouseObjectOptions {
   readonly weather?: HouseWeather;
+  readonly geometrySource?: HouseObject;
+  readonly roomMap?: import('three/webgpu').DataTexture;
   /** The sunbeams that a house with rooms is drawn with. */
   readonly shafts?: SunShafts;
   /** Bring its stones, beams and tiles to their places one by one, as its people build: from nothing with `true`, or out of the house whose place it takes. Its first mesh needs `pieces`. Call `advance` on every frame while its motion lasts. */
@@ -58,11 +60,11 @@ export function housePartOf(object: Object3D): HousePart | undefined {
   return object.userData.housePart as HousePart | undefined;
 }
 
-function levelObject(mesh: HouseMesh, materials: MaterialSet): Group {
+function levelObject(mesh: HouseMesh, materials: MaterialSet, source?:Group): Group {
   const group = new Group();
   group.name = `house-${mesh.level}`;
   for (const part of mesh.parts) {
-    const child = new Mesh(createHouseGeometry(part), materials.get(part.slot, part.preset));
+    const child = new Mesh((source?.children[group.children.length] as Mesh | undefined)?.geometry ?? createHouseGeometry(part), materials.get(part.slot, part.preset));
     child.name = part.region?.label ?? part.slot;
     child.castShadow = part.slot !== 'glow' && part.slot !== 'water' && part.slot !== 'recess';
     child.receiveShadow = part.slot !== 'glow';
@@ -81,10 +83,11 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
   const { weather = HOUSE_WEATHER, shafts = HOUSE_SUN_SHAFTS, lodScale = 1 } = options;
   const wanted = meshes.flatMap(({ parts }) => parts.map(({ slot, preset }) => ({ slot, preset })));
   const materials = createHouseMaterialSet(recipe, wanted, {
-    weather, bakedAo: true, shafts: meshes.some(({ parts }) => parts.some(({ room }) => room)) ? shaftUniforms(shafts) : null
+    weather, bakedAo: true, shafts: meshes.some(({ parts }) => parts.some(({ room }) => room)) ? { ...shaftUniforms(shafts), roomMap: options.roomMap } : null
   }) as unknown as MaterialSet;
   placeEaveStone(first, materials.eave);
-  const levels = meshes.map((mesh) => levelObject(mesh, materials));
+  if(options.geometrySource && (options.geometrySource.meshes!==meshes || options.moving || options.geometrySource.motion)) throw Error('Geometry sharing requires the same static design');
+  const levels = meshes.map((mesh,i) => levelObject(mesh, materials,options.geometrySource?.levels[i]));
   const airs = meshes.flatMap(({ interior }, index) => {
     const air = interior && createDoorAir(interior, shaftUniforms(shafts) as object);
     if (air) levels[index]?.add(air);
@@ -122,7 +125,7 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
     motion,
     dispose() {
       object.removeFromParent();
-      for (const level of levels) for (const child of level.children) (child as Mesh).geometry.dispose();
+      for (const level of levels) for (const child of level.children) if (!options.geometrySource || !housePartOf(child)) (child as Mesh).geometry.dispose();
       for (const extra of [...airs, ...ices]) extra.dispose();
       materials.dispose();
     }

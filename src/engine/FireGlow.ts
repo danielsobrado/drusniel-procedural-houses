@@ -1,3 +1,5 @@
+import { receivers, surfaceBelow, type Receiver } from './lighting/fireReceivers';
+import { lighting } from './lighting/LightingPolicy';
 import * as THREE from 'three/webgpu';
 import { FLAT_LAND, type Land } from '../app/land';
 import { attribute, color, float, fract, hash, instanceIndex, length, mix, sin, smoothstep, uniform, uv } from 'three/tsl';
@@ -24,26 +26,47 @@ export interface Fire { readonly x: number; readonly y: number; readonly z: numb
   readonly color?: readonly [number, number, number] | null }
 
 /** Discs that follow the ground, all in one piece. */
-function poolGeometry(fires: readonly Fire[], land: Land): THREE.BufferGeometry {
+function poolGeometry(fires: readonly Fire[], land: Land, placements: readonly Receiver[]): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
   const owners: number[] = [];
   const tints: number[] = [];
   const indices: number[] = [];
-  fires.forEach(({ x, z, size, color: tint }, fire) => {
+  const hit = receivers(lighting.correctPools ? placements : []);
+  const visible: boolean[] = [];
+  fires.forEach(({ x, y, z, size, color: tint }, fire) => {
+    const ground = land.at(x,z);
+    const base = lighting.correctPools ? surfaceBelow(hit,x,z,y,ground) : ground;
+    if (y-base >= HIGH) return;
+    const rings = lighting.correctPools ? Math.min(RINGS * lighting.poolDepth, Math.floor(lighting.poolTriangles / (2*RAYS))) : RINGS;
     const first = owners.length;
-    for (let ring = 0; ring <= RINGS; ring += 1) {
+    for (let ring = 0; ring <= rings; ring += 1) {
       for (let ray = 0; ray < RAYS; ray += 1) {
-        const [u, v] = [Math.sin((ray / RAYS) * Math.PI * 2) * (ring / RINGS), Math.cos((ray / RAYS) * Math.PI * 2) * (ring / RINGS)];
+        const [u, v] = [Math.sin((ray / RAYS) * Math.PI * 2) * (ring / rings), Math.cos((ray / RAYS) * Math.PI * 2) * (ring / rings)];
         const [px, pz] = [x + u * POOL * size, z + v * POOL * size];
-        positions.push(px, land.at(px, pz) + 0.03, pz);
+        const py = lighting.correctPools ? surfaceBelow(hit,px,pz,y,land.at(px,pz)) : land.at(px,pz);
+        positions.push(px, py + 0.03, pz);
+        visible.push(!lighting.correctPools || (py < y && !Number.isFinite(hit([x,y,z],[px,py+0.03,pz]))));
         uvs.push(0.5 + u / 2, 0.5 + v / 2);
         owners.push(fire);
         tints.push(...(tint?.map((v) => v * COLD) ?? EMBER));
         if (ring === 0) continue;
         const [here, next] = [first + ring * RAYS + ray, first + ring * RAYS + ((ray + 1) % RAYS)];
-        indices.push(here - RAYS, here, next, here - RAYS, next, next - RAYS);
+        if (!lighting.correctPools) indices.push(here - RAYS, here, next, here - RAYS, next, next - RAYS);
       }
+    }
+    if (!lighting.correctPools) return;
+    const emit = (a:number,b:number,c:number) => {
+      if (!visible[a] || !visible[b] || !visible[c]) return;
+      const at = (k:number) => (positions[a*3+k]!+positions[b*3+k]!+positions[c*3+k]!)/3;
+      const u = at(0), h = at(1), v = at(2);
+      if (Math.abs(h-0.03-surfaceBelow(hit,u,v,y,land.at(u,v))) > 0.04) return;
+      if (!Number.isFinite(hit([x,y,z],[u,h,v]))) indices.push(a,b,c);
+    };
+    for(let i=first+RAYS;i<owners.length;i++) {
+      const next = (i-first+1)%RAYS === 0 ? i-RAYS+1 : i+1;
+      emit(i-RAYS,i,next);
+      emit(i-RAYS,next,next-RAYS);
     }
   });
   const geometry = new THREE.BufferGeometry();
@@ -69,10 +92,10 @@ export class FireGlow {
   private dusk = 0;
 
   /** Lights these fires and puts out all others. */
-  public set(fires: readonly Fire[], land: Land = FLAT_LAND): void {
+  public set(fires: readonly Fire[], land: Land = FLAT_LAND, placements: readonly Receiver[] = []): void {
     this.dispose();
     if (fires.length === 0) return;
-    const pools = new THREE.Mesh(poolGeometry(fires.filter(({ x, y, z }) => y - land.at(x, z) < HIGH), land), this.material(0.5, 2, float(attribute<'float'>('fire', 'float'))));
+    const pools = new THREE.Mesh(poolGeometry(fires, land, placements), this.material(0.5, 2, float(attribute<'float'>('fire', 'float'))));
     pools.frustumCulled = false;
     const halo = new THREE.PlaneGeometry(HALO, HALO);
     halo.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(fires.flatMap(({ color: tint }) => [...(tint ?? EMBER)])), 3));

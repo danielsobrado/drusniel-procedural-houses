@@ -62,7 +62,7 @@ export class CutPart {
   }
 
   /** The part with these triangles, and with only the vertices they use. `light` holds two bytes for each vertex in a room. */
-  public finish(indices: readonly number[], light: ReadonlyMap<number, number>): { part: OpenPart; light: Uint8Array } {
+  public finish(indices: readonly number[], light: ReadonlyMap<number, number>, owners?: ReadonlyMap<number, number>): { part: OpenPart; light: Uint8Array } {
     const places = new Int32Array(this.count).fill(-1);
     const used: number[] = [];
     const next = indices.map((vertex) => {
@@ -84,6 +84,7 @@ export class CutPart {
     });
     return {
       part: {
+        ...(owners ? {samples: Uint16Array.from(used, vertex => owners.get(vertex) ?? 0)} : {}),
         ...part,
         positions: channel('positions'), normals: channel('normals'),
         uvs: part.uvs && channel('uvs'), colors: part.colors && channel('colors'),

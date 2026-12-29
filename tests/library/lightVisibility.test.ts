@@ -1,0 +1,76 @@
+import { expect, test } from 'vitest';
+import { lightIndex } from '../../src/library/interior/lightIndex';
+import { solveRoom } from '../../src/engine/lighting/solveRoom';
+import { houseKey } from '../../src/library/houseStore';
+import { createHouseRecipe } from '../../src/library/presets';
+import { generateHouse } from '../../src/library/generateHouse';
+import { houseTransferables, meshBytes } from '../../src/library/HouseMesh';
+
+test('finite rays from outside, endpoints and either winding', () => {
+  const { firstHit } = lightIndex([
+    { slot: 'stone', positions: new Float32Array([1, 0, -1, 1, 2, -1, 1, 2, 1, 1, 0, 1]), indices: new Uint16Array([0, 1, 2, 0, 3, 2]) }
+  ]);
+  expect(firstHit([0, 1, 0], [2, 1, 0])?.distance).toBe(1);
+  expect(firstHit([2, 1, 0], [0, 1, 0])?.offset).toBe(0);
+  expect(firstHit([0, 1, 0], [1, 1, 0])).toBeNull();
+  expect(firstHit([0, 1, 0], [0, 1, 0])).toBeNull();
+  let count = 0;
+  for (let i = 0; i < 10000; i++) {
+    const y = ((i % 100) + 0.5) / 25 - 1,
+      z = (Math.floor(i / 100) + 0.5) / 25 - 2;
+    if (!!firstHit([-1, y, z], [2, y, z]) !== (y > 0 && y < 2 && Math.abs(z) < 1)) count++;
+  }
+  expect(count).toBe(0);
+});
+test('a single coloured bounce does not add direct sunlight twice', () => {
+  const result = solveRoom(
+    {
+      starts: new Uint32Array([0, 0, 1]),
+      senders: new Uint16Array([1]),
+      weights: new Float32Array([0.25]),
+      illumination: new Uint8Array(4),
+      normals: new Float32Array([0, 1, 0, 0, 1, 0]),
+      positions: new Float32Array(6),
+      diffuse: new Float32Array([0.8, 0.2, 0.1, 1, 1, 1])
+    },
+    { sun: [0, 1, 0], power: [2 * Math.PI, 2 * Math.PI, 2 * Math.PI], daylight: [0, 0, 0], dusk: 0 }
+  );
+  expect([...result]).toEqual([...new Float32Array([0, 0, 0, 0.4, 0.1, 0.05])]);
+});
+test('transport survives transfer and distinct cache keys', { timeout: 60000 }, () => {
+  expect(houseKey('x', 'near', false, true, 'visible')).not.toBe(houseKey('x', 'near', false, true, 'transport'));
+  expect(houseKey('x', 'far', false, true, 'visible')).toBe(houseKey('x', 'far', false, true, 'transport'));
+  const mesh = generateHouse(createHouseRecipe('house-cottage', { seed: 7 }), { interior: true, bake: 'transport' });
+  const bytes = meshBytes(mesh);
+  const copy = structuredClone(mesh, { transfer: houseTransferables([mesh]) });
+  expect(meshBytes(copy)).toBe(bytes);
+  const { starts, weights, senders } = copy.transport!;
+  expect(starts.length).toBeGreaterThan(1);
+  expect(weights.length).toBeGreaterThan(0);
+  let worst = 0;
+  for (let i = 0; i < starts.length - 1; i++) {
+    let total = 0;
+    for (let k = starts[i]!; k < starts[i + 1]!; k++) {
+      if (!senders[k] || senders[k]! >= starts.length) throw Error('Invalid sender');
+      total += weights[k]!;
+    }
+    worst = Math.max(worst, total);
+  }
+  expect(worst).toBeLessThanOrEqual(1.000001);
+});
+test('each emitter can be extinguished independently without resampling', () => {
+  const data = {
+    positions: new Float32Array(3),
+    normals: new Float32Array([0, 1, 0]),
+    diffuse: new Float32Array(3),
+    illumination: new Uint8Array(2),
+    starts: new Uint32Array(2),
+    senders: new Uint16Array(),
+    weights: new Float32Array(),
+    fireStarts: new Uint32Array([0, 2]),
+    fireIds: new Uint32Array([0, 1]),
+    fireWeights: new Float32Array([0.125, 0.25])
+  };
+  const red = (firePower: number[]) => solveRoom(data, { sun: [0, 1, 0], power: [0, 0, 0], daylight: [0, 0, 0], dusk: 0, firePower })[0];
+  expect([red([0, 0]), red([1, 0]), red([0, 1]), red([1, 1])]).toEqual([0, 0.25, 0.5, 0.75]);
+});

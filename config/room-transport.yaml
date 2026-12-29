@@ -1,0 +1,10 @@
+schema: 1
+epsilonM: 0.005
+cellM: 0.25
+retryCellM: 0.5
+maxSamples: 8192
+maxNormalDegrees: 20
+rays: 16
+maxLinks: 8
+rangeM: 8
+glassTransmission: 0.7

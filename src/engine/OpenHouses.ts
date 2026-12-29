@@ -1,3 +1,4 @@
+import { bindRoom } from './lighting/RoomBinding';
 import * as THREE from 'three/webgpu';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
 import type { HouseMesh, HouseRecipe } from '../library/index';
@@ -36,12 +37,13 @@ interface Design {
 
 /** Opens the houses round a walker: builds the one with rooms behind the scenes and puts it in the place of the shut one. */
 export class OpenHouses {
-  private readonly open = new Map<Visitable, { readonly entry: OpenHouse; readonly shown: THREE.Object3D }>();
+  private readonly open = new Map<Visitable, { readonly entry: OpenHouse; readonly release: () => void; readonly shown: THREE.Object3D }>();
   private readonly designs = new Map<string, Design>();
   private readonly stop = new AbortController();
   private readonly plain = new Set<Visitable>();
   private readonly group = new THREE.Group();
   private solid: readonly Obstacle[];
+  private pinned?: Visitable;
   private opening: Visitable | null = null;
   private place = { x: 0, z: 0 };
 
@@ -65,9 +67,10 @@ export class OpenHouses {
     return [...this.open.values()].map(({ entry }) => entry);
   }
 
-  public visit(x: number, z: number): void {
+  public visit(x: number, z: number, foot = 0): void {
+    this.pinned = this.roomAt(x,z,foot)?.entry.house;
     this.place = { x, z };
-    for (const [house] of this.open) if (this.distance(house) > CLOSES_AT) this.shut(house);
+    for (const [house] of this.open) if (house !== this.pinned && this.distance(house) > CLOSES_AT) this.shut(house);
     this.openNext();
   }
 
@@ -92,7 +95,7 @@ export class OpenHouses {
     const [next] = this.houses.filter((house) => !this.open.has(house) && !this.plain.has(house) && this.distance(house) < OPENS_AT).sort((a, b) => this.distance(a) - this.distance(b));
     if (!next) return;
     if (this.open.size >= MOST_OPEN) {
-      const [far] = [...this.open.keys()].sort((a, b) => this.distance(b) - this.distance(a));
+      const [far] = [...this.open.keys()].filter(item => item !== this.pinned).sort((a, b) => this.distance(b) - this.distance(a));
       if (!far || this.distance(far) < this.distance(next) + 3) return;
       this.shut(far);
     }
@@ -111,8 +114,8 @@ export class OpenHouses {
     const { signal } = this.stop;
     let design = this.designs.get(house.design);
     if (!design) {
-      const [mesh] = await this.builder.build(house.recipe, { interior: true, signal });
-      if (signal.aborted || !mesh) return;
+      const [mesh] = await this.builder.build(house.recipe, { interior: true, signal, bake: this.stage.bake });
+      if (signal.aborted || !mesh || this.distance(house) > CLOSES_AT) return;
       if (!mesh.interior || mesh.interior.rooms.length === 0) {
         // Stairs, a wall or a cart: there is nothing to go into, but the finer map lets one walk on it.
         this.plain.add(house);
@@ -121,8 +124,8 @@ export class OpenHouses {
       }
       design = { object: createHouseObject(house.recipe, [mesh]), walk: createHouseWalkMap(mesh), users: 0 };
       // Pipelines first, so that no step waits for them.
-      await this.stage.prepare(design.object.object);
-      if (signal.aborted) {
+      try { await this.stage.prepare(design.object.object); } catch(error) { design.object.dispose(); throw error; }
+      if (signal.aborted || this.distance(house) > CLOSES_AT) {
         design.object.dispose();
         return;
       }
@@ -130,7 +133,10 @@ export class OpenHouses {
     }
     design.users += 1;
     const { shut } = house;
-    const shown = design.object.object.clone();
+    const binding = bindRoom(this.stage,design.object.meshes[0]!,shut.yaw);
+    const own = binding && createHouseObject(house.recipe,design.object.meshes,{roomMap:binding.map,geometrySource:design.object});
+    const shown = own?.object ?? design.object.object.clone();
+    const release = () => { binding?.dispose(); own?.dispose(); };
     shown.position.set(shut.x, shut.y ?? 0, shut.z);
     shown.rotation.y = shut.yaw;
     this.group.add(shown);
@@ -140,7 +146,7 @@ export class OpenHouses {
     if (!mesh || !interior) return;
     const at = { walk: design.walk, x: shut.x, y: shut.y ?? 0, z: shut.z, yaw: shut.yaw };
     const entry: OpenHouse = { house, mesh, source: { ...at, interior }, obstacle: { ...at, reach: shut.reach } };
-    this.open.set(house, { entry, shown });
+    this.open.set(house, { entry, shown, release });
     this.refresh();
     this.onChange(entry);
   }
@@ -149,6 +155,7 @@ export class OpenHouses {
     const found = this.open.get(house);
     if (!found) return;
     found.shown.removeFromParent();
+    found.release();
     house.object.visible = true;
     this.open.delete(house);
     const design = this.designs.get(house.design);

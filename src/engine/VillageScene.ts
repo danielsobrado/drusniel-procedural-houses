@@ -312,7 +312,7 @@ export class VillageScene {
       return flame ? [{ x, y: y + height - flame[1], z, size: flame[2], smoke: flame[3], open: !name.includes('lantern') }] : [];
     });
     const own = this.placed.map(({ design, placement: { x, z, yaw }, y }) => firesOf(design.house.meshes[0] as HouseMesh, { x, y, z, yaw }));
-    this.fires.set([...burning, ...own.flatMap((fires) => fires.burning)], this.shape);
+    this.fires.set([...burning, ...own.flatMap((fires) => fires.burning)], this.shape, this.placed.map(({design,placement,y}) => ({...placement,y,parts: design.house.meshes[0]!.parts})));
     const hearths = this.placed.flatMap(({ design, placement: { x, z, yaw }, y: ground }): SmokeSource[] => {
       const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
       return (design.house.meshes[0]?.chimneys ?? []).filter(() => random() < LIT)

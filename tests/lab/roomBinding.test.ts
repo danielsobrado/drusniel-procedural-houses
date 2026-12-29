@@ -1,0 +1,50 @@
+import { test, expect, vi } from 'vitest';
+import { bindRoom } from '../../src/engine/lighting/RoomBinding';
+import type { LabStage } from '../../src/engine/LabStage';
+import type { HouseMesh } from '../../src/library/HouseMesh';
+
+test('only the newest live placement publishes and closing cancels pending work', () => {
+  vi.useFakeTimers();
+  const terminate = vi.fn();
+  let send: (revision: number) => void = () => {};
+  class FakeWorker {
+    postMessage = vi.fn();
+    terminate = terminate;
+    onmessage?: (message: unknown) => void;
+    constructor() {
+      send = (revision) => this.onmessage?.({ data: { revision, result: new Float32Array([1, 0, 0]) } });
+    }
+  }
+  vi.stubGlobal('Worker', FakeWorker);
+  vi.stubGlobal('window', globalThis);
+  try {
+    const stage = {
+      lightJobs: new Set(),
+      relight: new Set<() => void>(),
+      look: vi.fn(),
+      weather: { dusk: 0 },
+      sunlight: { from: { x: 1, y: 0, z: 0 }, power: 1, color: { r: 1, g: 1, b: 1 }, daylight: { r: 1, g: 1, b: 1 } }
+    };
+    const mesh = { parts: [], transport: { positions: new Float32Array(3), starts: new Uint32Array(2) } };
+    const binding = bindRoom(stage as unknown as LabStage, mesh as unknown as HouseMesh, 0)!;
+    vi.runAllTimers();
+    stage.sunlight.power = 2;
+    stage.relight.forEach((refresh) => refresh());
+    send(1);
+    expect(stage.look).not.toHaveBeenCalled();
+    send(2);
+    expect(stage.look).toHaveBeenCalledTimes(1);
+    expect(binding.map.image.data![7]).toBe(15360);
+    expect(stage.lightJobs.size).toBe(0);
+    stage.sunlight.power = 3;
+    stage.relight.forEach((refresh) => refresh());
+    binding.dispose();
+    send(3);
+    expect(stage.look).toHaveBeenCalledTimes(1);
+    expect(terminate).toHaveBeenCalledOnce();
+    expect(stage.relight.size + stage.lightJobs.size).toBe(0);
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

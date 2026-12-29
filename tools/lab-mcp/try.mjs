@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
  */
 const calls = process.argv.slice(2);
 const client = new Client({ name: 'try', version: '1' });
-await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('server.mjs', import.meta.url))], stderr: 'inherit' }));
+await client.connect(new StdioClientTransport({ command: process.execPath, env: Object.fromEntries(Object.entries(process.env).filter(([key]) => ['LAB_BROWSER','LAB_EXECUTABLE','PATH','HOME','USERPROFILE','SystemRoot','TEMP','TMP'].includes(key))), args: [fileURLToPath(new URL('server.mjs', import.meta.url))], stderr: 'inherit' }));
 try {
   if (calls.length === 0) for (const { name, description } of (await client.listTools()).tools) console.log(`${name}: ${description}`);
   for (let i = 0; i < calls.length; i += 2) {

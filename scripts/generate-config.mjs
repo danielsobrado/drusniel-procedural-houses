@@ -2,13 +2,33 @@
 import { spawnSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
 import yaml from 'js-yaml';
 
 const check = process.argv.includes('--check');
 const root = new URL('../', import.meta.url);
 
 /** Files that are only read as they are written. */
+const positive = z.number().positive();
+const count = z.int().positive();
+const flag = z.boolean();
+const policies = {
+  'config/lighting.yaml': z.strictObject({
+    profile: z.enum(['performance','balanced','high','ultra']),
+    correctPools: flag, correctVisibility: flag, localTransport: flag, contact: flag, reflections: flag, probeTrial: flag, voxelTrial: flag,
+    publishMs: positive, transitionMs: positive, dragHz: positive, settleFrames: count, stableFrames: count,
+    scales: z.array(positive.max(1)).min(1), poolDepth: count.max(6), poolTriangles: count, voxelResolution: z.literal([64,96,128]), maxTrialMiB: positive
+  }).refine(p => !(p.probeTrial && p.voxelTrial) && (!p.localTransport || p.correctVisibility) && p.stableFrames <= p.settleFrames &&
+    p.scales[0] === 1 && p.scales.every((v,i) => !i || v < p.scales[i-1])),
+  'config/room-transport.yaml': z.strictObject({
+    schema: count, epsilonM: positive, cellM: positive, retryCellM: positive, maxSamples: count.max(8192),
+    maxNormalDegrees: positive.max(90), rays: count.max(256), maxLinks: count, rangeM: positive, glassTransmission: z.number().min(0).max(1)
+  }).refine(p => p.retryCellM >= p.cellM && p.maxLinks <= p.rays)
+};
+for (const [path, schema] of Object.entries(policies)) schema.parse(yaml.load(await readFile(new URL(path, root), 'utf8')));
 const PLAIN = {
+  'config/lighting.yaml': 'src/config/lighting.generated.json',
+  'config/room-transport.yaml': 'src/library/interior/roomTransport.generated.json',
   'config/assembly.yaml': 'src/library/three/assembly.generated.json',
   'config/extensions.yaml': 'src/library/extend/extensions.generated.json',
   'config/lab.yaml': 'src/config/lab.generated.json',

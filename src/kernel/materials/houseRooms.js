@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, cameraProjectionMatrix, cameraViewMatrix, frontFacing, fwidth, hash, instanceIndex, positionGeometry, sin, smoothstep, vec4, abs, attribute, cameraPosition, dot, exp, float, int, length, materialColor, materialEmissive, materialReference, max, min, mix, normalView, normalWorld, normalize,
+  Fn, If, Loop, texture, varying, mod, floor, cameraProjectionMatrix, cameraViewMatrix, frontFacing, fwidth, hash, instanceIndex, positionGeometry, sin, smoothstep, vec4, abs, attribute, cameraPosition, dot, exp, float, int, length, materialColor, materialEmissive, materialReference, max, min, mix, normalView, normalWorld, normalize,
   positionWorld, step, uniform, uniformArray, uv, vec2, vec3, vertexColor,
 } from 'three/tsl';
 import { NOISE, planarNoise } from './houseNoise.js';
@@ -116,6 +116,15 @@ function turnedFromSun(normal, { direction }) {
   return normalize(normal.sub(sun.mul(dot(normal, sun).max(0)).mul(away)));
 }
 
+function diffuseRoom(shafts, surface, legacy) {
+  if (!shafts.roomMap) return legacy;
+  const id = attribute('houseSample', 'float');
+  const size = shafts.roomMap.image;
+  const coord = vec2(mod(id, size.width), floor(id.div(size.width))).add(0.5).div(vec2(size.width, size.height));
+  const light = varying(texture(shafts.roomMap, coord).level(0));
+  return legacy.mul(light.a.oneMinus()).add(surface.rgb.mul(light.rgb));
+}
+
 /** Lights a finished house material as a room's surface where it is one. */
 export function lightRooms(material, { weather, shafts }) {
   const built = material.colorNode ?? materialColor;
@@ -139,7 +148,7 @@ export function lightRooms(material, { weather, shafts }) {
   material.aoNode = own.mul(mix(float(1), float(SKY_IN_ROOM), inside));
   const glow = material.emissiveNode ?? materialEmissive;
   const warm = albedo.rgb.mul(FIRELIGHT).mul(fire()).mul(mix(float(2), float(2.8), weather.dusk));
-  material.emissiveNode = glow.add(warm).add(albedo.rgb.mul(shafts.room).mul(own).mul(inside)).add(shaftLight(shafts));
+  material.emissiveNode = glow.add(diffuseRoom(shafts, albedo, warm.add(albedo.rgb.mul(shafts.room).mul(own).mul(inside)))).add(shaftLight(shafts));
 }
 
 /** Patterns that a surface's byte counts, a fifth of the way each. */
@@ -199,7 +208,7 @@ export function createRoomMaterial({ weather, shafts }) {
   material.metalnessNode = metal.mul(0.6);
   material.aoNode = sky().mul(SKY_IN_ROOM);
   const warm = surface.mul(FIRELIGHT).mul(fire()).mul(mix(float(2), float(2.8), weather.dusk));
-  const lit = warm.add(surface.mul(shafts.room).mul(sky())).add(roomShine(roughness.oneMinus(), metal, surface, { weather, shafts }));
+  const lit = diffuseRoom(shafts, surface.mul(metal.oneMinus()), warm.add(surface.mul(shafts.room).mul(sky()))).add(roomShine(roughness.oneMinus(), metal, surface, { weather, shafts }));
   material.emissiveNode = mix(lit, tint.mul(FLAME_GAIN), flame).add(shaftLight(shafts));
   return material;
 }

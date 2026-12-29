@@ -1,3 +1,4 @@
+import { bindRoom } from './lighting/RoomBinding';
 import * as THREE from 'three/webgpu';
 import type { DoorPlace } from '../app/pathStroke';
 import type { SceneLook } from '../app/Project';
@@ -26,6 +27,7 @@ export class HouseScene {
   /** The house as it is built, and in its place the one with rooms where an arch lets one see in. */
   private readonly front = new THREE.Group();
   private house: HouseObject | null = null;
+  private binding?: ReturnType<typeof bindRoom>;
   private furnished: { readonly object: HouseObject; readonly source: ShaftSource } | null = null;
   /** Colours those rooms with the day; beams are for who walks in. */
   private readonly shafts = createSunShafts();
@@ -149,17 +151,20 @@ export class HouseScene {
     if (!house || !building || this.furnished || !hasOpenArch(house.recipe)) return;
     const { signal } = building;
     try {
-      const [mesh] = await this.builder.build(house.recipe, { interior: true, signal });
+      const [mesh] = await this.builder.build(house.recipe, { interior: true, signal, bake: stage.bake });
       if (signal.aborted || !mesh?.interior?.rooms.length) return;
-      const object = createHouseObject(house.recipe, [mesh], { shafts: this.shafts });
+      const binding = bindRoom(stage,mesh,0);
+      const object = createHouseObject(house.recipe, [mesh], { shafts: this.shafts, roomMap:binding?.map });
       const furnished = { object, source: { interior: mesh.interior, walk: createHouseWalkMap(mesh), x: 0, y: this.height, z: 0, yaw: 0 } };
-      await stage.prepare(object.object);
+      await stage.prepare(object.object).catch(error => { binding?.dispose(); object.dispose(); throw error; });
       // Rooms are seen when the last tile lies.
       if (this.moving) await new Promise<void>((resolve) => this.arrivals.push(resolve));
       if (signal.aborted) {
+        binding?.dispose();
         object.dispose();
         return;
       }
+      this.binding = binding;
       this.furnished = furnished;
       this.relight();
       house.object.visible = false;
@@ -268,6 +273,7 @@ export class HouseScene {
 
   private replace(next: HouseObject): void {
     this.house?.dispose();
+    this.binding?.dispose();
     this.furnished?.object.dispose();
     this.furnished = null;
     this.foot?.contact.dispose();

@@ -21,6 +21,7 @@ export interface GenerateHouseOptions {
    * furnished and lit. Only the `near` level has an inside.
    */
   readonly interior?: boolean;
+  readonly bake?: 'legacy' | 'visible' | 'transport';
 }
 
 interface KernelPart {
@@ -96,11 +97,11 @@ function build(recipe: HouseRecipe, plain: boolean, components: boolean, interio
   return { parts, components: built.components, noted, fires, stones: built.stats.stones, steps: watch.steps };
 }
 
-function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interior = false): HouseMesh {
+function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interior = false, bake: import('./houseMessages').Bake = 'legacy'): HouseMesh {
   const watch = stopwatch();
   const shell = level === 'near' ? house.parts : lighterHouse(house.parts, recipe, level);
   if (level !== 'near') watch.lap('lighten');
-  const furnished = interior ? buildInterior(recipe, shell, boundsOf(shell), house.noted, watch.lap) : null;
+  const furnished = interior ? buildInterior(recipe, shell, boundsOf(shell), house.noted, watch.lap, bake) : null;
   const open = furnished?.parts ?? shell;
   const occlusion = bakeOcclusion(open);
   watch.lap('occlusion');
@@ -121,6 +122,7 @@ function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interi
       yaw: component.frameYaw
     })),
     bounds: boundsOf(shell),
+    ...(furnished?.transport ? { transport: furnished.transport } : {}),
     interior: furnished?.interior ?? null,
     chimneys: house.noted.flues.map(([x, z, top]) => [x, top, z] as const),
     fires: house.fires,
@@ -128,7 +130,7 @@ function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interi
     stats: {
       triangles: parts.reduce((sum, { indices }) => sum + indices.length / 3, 0),
       vertices: parts.reduce((sum, { positions }) => sum + positions.length / 3, 0),
-      bytes: meshBytes({ parts }),
+      bytes: meshBytes({ parts, transport: furnished?.transport }),
       stones: house.stones,
       buildMs: Object.values(steps).reduce((sum, ms) => sum + ms, 0),
       steps
@@ -142,7 +144,7 @@ function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interi
  */
 export function generateHouse(input: HouseRecipeInput, options: GenerateHouseOptions = {}): HouseMesh {
   const { level = 'near', components = false, interior = false } = options;
-  const [mesh] = generateHouseLevels(input, [level], components, interior);
+  const [mesh] = generateHouseLevels(input, [level], components, interior, options.bake);
   return mesh as HouseMesh;
 }
 
@@ -151,12 +153,13 @@ export function generateHouseLevels(
   input: HouseRecipeInput,
   levels: readonly HouseLevel[] = ['near', 'middle', 'far'],
   components = false,
-  interior = false
+  interior = false,
+  bake: import('./houseMessages').Bake = 'legacy'
 ): HouseMesh[] {
   const recipe = normalizeHouseRecipe(input);
   let plain: OpenHouse | undefined;
   return levels.map((level) => {
-    if (level === 'near') return finish(recipe, build(recipe, false, components, interior), level, interior);
+    if (level === 'near') return finish(recipe, build(recipe, false, components, interior), level, interior, bake);
     plain ??= build(recipe, true, false);
     return finish(recipe, plain, level);
   });

@@ -12,6 +12,7 @@ type Triple = readonly [number, number, number];
 
 /** What to picture: everything left out is as the Lab starts. */
 export interface Shot {
+  readonly trial?: 'contact' | 'ssr' | 'probes' | 'voxel';
   readonly mode?: StageMode;
   readonly design?: string;
   /** Laid over the design's recipe, such as `{ "seed": 9 }`. */
@@ -48,6 +49,8 @@ export interface ShotRecord {
   readonly scene: SceneLook;
   readonly camera: { readonly position: Triple; readonly target: Triple; readonly fieldOfView: number };
   readonly backend: string;
+  readonly bake: string;
+  readonly pendingLights: number;
   readonly pixels: readonly [number, number];
   readonly scale: number;
   readonly pixelRatio: number;
@@ -57,6 +60,7 @@ export interface ShotRecord {
 }
 
 export interface ShotReport {
+  readonly comparison?: { image:string; mode: string; slices: number[]; drawCalls: number; triangles: number };
   readonly record: ShotRecord;
   readonly triangles: number;
   readonly drawCalls: number;
@@ -164,6 +168,7 @@ async function recordOf(app: App, project: Project): Promise<ShotRecord> {
     scene: project.scene,
     camera: { position: [round(position.x), round(position.y), round(position.z)], target: [round(target.x), round(target.y), round(target.z)], fieldOfView: fov },
     ...stage.drawnWith,
+    bake: stage.bake, pendingLights: stage.lightJobs.size,
     pixelRatio: window.devicePixelRatio,
     browser: navigator.userAgent.replace(/^.*(Chrome|Edg)/u, '$1'),
     buildSteps: Object.fromEntries(Object.entries(mesh?.stats.steps ?? {}).map(([step, ms]) => [step, Math.round(ms)]))
@@ -198,10 +203,13 @@ export async function direct(app: App, shot: Shot): Promise<ShotReport> {
     stage.look();
   }
   // Light, dust and doors settle in a room; elsewhere the last sharp frame is waited for.
-  await pause(rooms ? 2500 : 200);
-  if (!rooms) await until(() => app.settled, 'the picture');
+  await until(() => app.settled, 'the final picture and room lighting');
+  const comparison = shot.trial && await stage.alone(async () => {
+    const { compareLighting } = await import('../engine/lighting/Comparison.js');
+    return compareLighting(stage,shot.trial);
+  });
   const { triangles, drawCalls } = stage.renderer.info.render;
-  return { triangles, drawCalls, ...(project.mode === 'village' ? { town: app.tools.village.filledIn } : {}), record: await recordOf(app, project), ...(rooms ? { rooms } : {}) };
+  return { comparison, triangles, drawCalls, ...(project.mode === 'village' ? { town: app.tools.village.filledIn } : {}), record: await recordOf(app, project), ...(rooms ? { rooms } : {}) };
 }
 
 export interface Timing {

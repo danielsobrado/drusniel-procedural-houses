@@ -1,3 +1,4 @@
+import { bakeFor, forcedGL, lighting } from './lighting/LightingPolicy';
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { SceneLook } from '../app/Project';
@@ -20,7 +21,7 @@ const FIELD_OF_VIEW = 40;
 /** Trodden earth: what splashes on a wall, whatever grows round it. */
 const EARTH = new THREE.Color(0.19, 0.13, 0.075);
 /** Frames drawn after the last change, for textures and pipelines that arrive late. */
-const SETTLE_FRAMES = 24;
+const SETTLE_FRAMES = lighting.settleFrames;
 /** Frames that draw the shadows again after a change: one more than needed, for what arrives a frame late. */
 const SHADOW_FRAMES = 2;
 /** Eyes that are open wider than this look into a room. */
@@ -34,6 +35,9 @@ export type FrameTask = (seconds: number) => boolean;
 
 /** The renderer, the land and the light. What stands on it is somebody else's concern. */
 export class LabStage {
+  public readonly relight = new Set<() => void>();
+  public readonly lightJobs = new Set<() => void>();
+  public get bake() { return bakeFor(this.drawnWith.backend === 'WebGPU'); }
   public readonly scene = new THREE.Scene();
   public readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.12, 900);
   public readonly controls: OrbitControls;
@@ -48,6 +52,7 @@ export class LabStage {
   /** Called before each frame is drawn. */
   public readonly beforeDrawing = new Set<(camera: THREE.PerspectiveCamera) => void>();
 
+  private readonly observer: ResizeObserver;
   private readonly sky: Sky;
   private readonly sun = new THREE.DirectionalLight('#ffffff', 3);
   private readonly sunFrom = new THREE.Vector3(0, 1, 0);
@@ -99,14 +104,15 @@ export class LabStage {
     this.controls.autoRotateSpeed = TURN_SPEED;
     this.controls.addEventListener('change', () => this.look());
     this.rig = new CameraRig(this.camera, this.controls, () => this.look());
-    new ResizeObserver(() => this.resize()).observe(host);
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(host);
     this.resize();
     renderer.setAnimationLoop((time: number) => this.frame(time));
   }
 
   /** Throws when the browser can draw neither with WebGPU nor with WebGL 2. */
   public static async open(host: HTMLElement): Promise<LabStage> {
-    const renderer = new THREE.WebGPURenderer({ antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: forcedGL, powerPreference: 'high-performance' });
     await renderer.init();
     return new LabStage(host, renderer);
   }
@@ -152,6 +158,7 @@ export class LabStage {
     HOUSE_WEATHER.soilColor.value.set(LAB.grounds[look.ground].color).lerp(EARTH, 0.72);
     this.snowfall.set(this.adapted > INDOORS ? 0 : look.flakes);
     this.figure.visible = look.figure;
+    for (const refresh of this.relight) refresh();
     this.aimShadow();
   }
 
@@ -257,34 +264,55 @@ export class LabStage {
 
   /** One frame drawn now, as a picture. */
   public async picture(type = 'image/png', quality?: number): Promise<Blob> {
-    this.renderer.render(this.scene, this.camera);
+    this.drawNow(this.shadowFrames > 0);
     return new Promise((resolve, reject) => this.renderer.domElement.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The picture came out empty.'))), type, quality));
   }
 
   /** A square picture of a box, for the library. The caller has stopped everything else. */
   public async portrait(box: THREE.Box3, pixels: number): Promise<Blob> {
     const { size, insets } = this;
-    this.renderer.setAnimationLoop(null);
-    this.size = { width: pixels, height: pixels };
-    this.insets = { top: 0, right: 0, bottom: 0, left: 0 };
-    this.camera.aspect = 1;
-    this.camera.clearViewOffset();
-    const { position, target } = this.viewOf(box);
-    this.camera.position.set(...position);
-    this.camera.lookAt(...target);
-    this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(2);
-    this.renderer.setSize(pixels, pixels, false);
-    await this.renderer.compileAsync(this.scene, this.camera);
-    for (const prepare of this.beforeDrawing) prepare(this.camera);
-    this.sun.shadow.needsUpdate = true;
-    this.renderer.render(this.scene, this.camera);
-    const small = document.createElement('canvas');
-    small.width = small.height = pixels;
-    (small.getContext('2d') as CanvasRenderingContext2D).drawImage(this.renderer.domElement, 0, 0, pixels, pixels);
-    this.size = size;
-    this.insets = insets;
-    return new Promise((resolve, reject) => small.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The picture came out empty.'))), 'image/webp', 0.82));
+    const camera = this.camera.clone();
+    const ratio = this.renderer.getPixelRatio();
+    const loop = this.renderer.getAnimationLoop();
+    const shadow = this.sun.shadow.needsUpdate;
+    await this.renderer.setAnimationLoop(null);
+    try {
+      this.size = { width: pixels, height: pixels };
+      this.insets = { top: 0, right: 0, bottom: 0, left: 0 };
+      this.camera.aspect = 1;
+      this.camera.clearViewOffset();
+      const { position, target } = this.viewOf(box);
+      this.camera.position.set(...position);
+      this.camera.lookAt(...target);
+      this.camera.updateProjectionMatrix();
+      this.renderer.setPixelRatio(2);
+      this.renderer.setSize(pixels, pixels, false);
+      await this.renderer.compileAsync(this.scene, this.camera);
+      this.drawNow(true);
+      const small = document.createElement('canvas');
+      small.width = small.height = pixels;
+      (small.getContext('2d') as CanvasRenderingContext2D).drawImage(this.renderer.domElement, 0, 0, pixels, pixels);
+      return await new Promise<Blob>((resolve, reject) => small.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The picture came out empty.'))), 'image/webp', 0.82));
+    } finally {
+      this.size = size;
+      this.insets = insets;
+      this.camera.copy(camera);
+      this.renderer.setPixelRatio(ratio);
+      this.renderer.setSize(size.width, size.height, false);
+      this.sun.shadow.needsUpdate = shadow;
+      await this.renderer.setAnimationLoop(loop);
+      this.invalidate();
+    }
+  }
+
+  public dispose(): void {
+    this.observer.disconnect();
+    void this.renderer.setAnimationLoop(null);
+    this.controls.dispose();
+    this.tasks.clear();
+    this.beforeDrawing.clear();
+    this.sky.dispose();
+    this.renderer.dispose();
   }
 
   private free(): { width: number; height: number } {
@@ -344,14 +372,10 @@ export class LabStage {
     this.wanted -= 1;
     this.governor.sample(elapsed);
     // The picture that stays on screen is always a sharp one.
-    this.setScale(this.wanted === 0 ? 1 : this.governor.scale);
-    if (this.shadowFrames > 0) {
-      this.shadowFrames -= 1;
-      this.sun.shadow.needsUpdate = true;
-    }
-    for (const prepare of this.beforeDrawing) prepare(this.camera);
-    this.renderer.info.reset();
-    this.renderer.render(this.scene, this.camera);
+    this.setScale(!moving && this.wanted < lighting.stableFrames ? 1 : this.governor.scale);
+    const refresh = this.shadowFrames > 0;
+    if (refresh) this.shadowFrames--;
+    this.drawNow(refresh);
     this.drawn += 1;
     this.frames += 1;
     if (time - this.statsAt >= STATS_EVERY_MS) {
@@ -368,7 +392,7 @@ export class LabStage {
   }
 
   public get settled(): boolean {
-    return this.wanted <= 0 && this.waiting === 0;
+    return this.wanted <= 0 && this.waiting === 0 && this.lightJobs.size === 0;
   }
 
   /** What a picture depends on besides the scene, to write down beside it. */

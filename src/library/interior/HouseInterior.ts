@@ -35,6 +35,7 @@ export interface HouseRoom {
   readonly bounds: readonly [number, number, number, number];
   readonly openings: readonly HouseRoomOpening[];
   /** Where a fire burns, if one does. */
+  readonly lights?: readonly { readonly at: readonly [number,number,number]; readonly strength: number }[];
   readonly fire: readonly [number, number, number] | null;
 }
 

@@ -13,12 +13,13 @@ interface WorkerScope {
 const scope = self as unknown as WorkerScope;
 const stores = new Map<string, HouseStore>();
 
-async function build({ recipe, levels, components, interior, store: options }: HouseRequest): Promise<HouseMesh[]> {
-  const fresh = (wanted: HouseRequest['levels']): HouseMesh[] => generateHouseLevels(parseHouseRecipe(recipe), wanted, components, interior);
+async function build({ recipe, levels, components, interior, bake = 'legacy', store: options }: HouseRequest): Promise<HouseMesh[]> {
+  if (!['legacy','visible','transport'].includes(bake)) throw new Error('Invalid light bake');
+  const fresh = (wanted: HouseRequest['levels']): HouseMesh[] => generateHouseLevels(parseHouseRecipe(recipe), wanted, components, interior, bake);
   if (!options) return fresh(levels);
   const store = stores.get(options.name) ?? openHouseStore(options);
   stores.set(options.name, store);
-  const keyOf = (level: HouseRequest['levels'][number]): string => houseKey(recipe, level, components, interior);
+  const keyOf = (level: HouseRequest['levels'][number]): string => houseKey(recipe, level, components, interior, bake);
   const kept = await Promise.all(levels.map((level) => store.get(keyOf(level))));
   const missing = levels.filter((_, index) => !kept[index]);
   if (missing.length === 0) return kept as HouseMesh[];

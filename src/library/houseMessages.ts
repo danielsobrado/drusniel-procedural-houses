@@ -1,7 +1,9 @@
 import type { HouseLevel, HouseMesh } from './HouseMesh';
 import type { HouseStoreOptions } from './houseStore';
 
+export type Bake = 'legacy' | 'visible' | 'transport';
 export interface HouseRequest {
+  readonly bake?: Bake;
   readonly id: number;
   /** From `serializeHouseRecipe`. */
   readonly recipe: string;

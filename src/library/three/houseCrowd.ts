@@ -78,6 +78,7 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
     from: 0, shown: '',
     meshes: partsOf(caster).filter(({ castShadow }) => castShadow).map((part) => {
       const mesh = instanced(part);
+      Object.defineProperty(mesh.userData, 'proxyPart', { value: part.userData.housePart });
       mesh.castShadow = true;
       mesh.layers.set(HOUSE_SHADOW_LAYER);
       return mesh;

@@ -1,0 +1,18 @@
+profile: performance
+correctPools: false
+correctVisibility: false
+localTransport: false
+contact: false
+reflections: false
+probeTrial: false
+voxelTrial: false
+publishMs: 1
+transitionMs: 150
+dragHz: 10
+settleFrames: 24
+stableFrames: 8
+scales: [1, 0.75, 0.5]
+poolDepth: 4
+poolTriangles: 4096
+voxelResolution: 64
+maxTrialMiB: 256

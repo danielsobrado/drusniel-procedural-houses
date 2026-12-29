@@ -30,8 +30,9 @@ interface Use {
 }
 
 /** One key for each level of a house. A changed generator changes every key. */
-export function houseKey(recipe: string, level: HouseLevel, components: boolean, interior: boolean): string {
-  return `${GENERATOR_VERSION}|${level}|${components && level === 'near' ? 'c' : ''}${interior && level === 'near' ? 'i' : ''}|${recipe}`;
+export function houseKey(recipe: string, level: HouseLevel, components: boolean, interior: boolean, bake: import('./houseMessages').Bake = 'legacy'): string {
+  const suffix = level === 'near' && interior && bake !== 'legacy' ? '|' + bake : '';
+  return `${GENERATOR_VERSION}|${level}|${components && level === 'near' ? 'c' : ''}${interior && level === 'near' ? 'i' : ''}|${recipe}${suffix}`;
 }
 
 function done<T>(request: IDBRequest<T>): Promise<T> {

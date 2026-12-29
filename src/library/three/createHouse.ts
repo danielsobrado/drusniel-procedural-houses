@@ -10,6 +10,7 @@ export interface CreateHouseOptions extends HouseObjectOptions {
   readonly components?: boolean;
   /** Build it to be walked into; see `GenerateHouseOptions`. */
   readonly interior?: boolean;
+  readonly bake?: 'legacy' | 'visible' | 'transport';
   readonly signal?: AbortSignal;
 }
 
@@ -17,9 +18,9 @@ const onPage = createHouseBuilder();
 
 /** From recipe to an object to add to a scene. */
 export async function createHouse(input: HouseRecipeInput, options: CreateHouseOptions = {}): Promise<HouseObject> {
-  const { builder = onPage, levels = ['near', 'middle', 'far'], components = false, interior = false, signal, ...object } = options;
+  const { builder = onPage, levels = ['near', 'middle', 'far'], components = false, interior = false, bake, signal, ...object } = options;
   const recipe = normalizeHouseRecipe(input);
-  const meshes = await builder.build(recipe, { levels, components, interior, ...(signal ? { signal } : {}) });
+  const meshes = await builder.build(recipe, { levels, components, interior, bake, ...(signal ? { signal } : {}) });
   signal?.throwIfAborted();
   return createHouseObject(recipe, meshes, object);
 }

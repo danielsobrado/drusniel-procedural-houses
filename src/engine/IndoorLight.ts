@@ -19,6 +19,7 @@ export class IndoorLight {
   private readonly motes = createDustMotes();
   /** Dust only drifts while somebody is indoors to see it. */
   private readonly drift = (seconds: number): boolean => {
+    if (this.stage.still) return false;
     this.motes.drift(seconds);
     return true;
   };

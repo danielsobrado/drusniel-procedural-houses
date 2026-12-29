@@ -14,6 +14,9 @@ const server = new McpServer({ name: 'procedural-house-lab', version: '0.1.0' })
 const triple = z.array(z.number()).length(3);
 const name = z.string().regex(/^[a-z0-9][a-z0-9-]{0,60}$/u).describe('Small letters, digits and hyphens');
 const shotFields = {
+  backend: z.enum(['webgpu','webgl2']).optional(),
+  lighting: z.enum(['legacy','performance','balanced','high','ultra']).optional(),
+  trial: z.enum(['contact','ssr','voxel','probes']).optional(),
   mode: z.enum(['house', 'village', 'walls']).optional(),
   design: z.string().optional().describe('A design from lab_options, such as house-tavern'),
   recipe: z.record(z.string(), z.unknown()).optional().describe('Laid over the design, such as {"seed": 9, "stories": 2}'),

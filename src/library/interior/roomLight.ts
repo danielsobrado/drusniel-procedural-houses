@@ -1,3 +1,4 @@
+import type { LightIndex } from './lightIndex';
 import type { OpenPart } from '../meshPieces';
 import { CutPart, type Place } from './CutPart';
 import type { RoomLight } from './furnishRoom';
@@ -48,8 +49,8 @@ export interface LitParts {
  * triangles that go on behind the next wall and up to the roof, so those are cut small first, and each piece is judged by its
  * middle: what lies in a room shares no vertex with what lies outside.
  */
-export function bakeRoomLight(parts: readonly OpenPart[], rooms: readonly LitRoom[], flames: readonly boolean[] = []): LitParts {
-  const baker = new RoomLightBaker(rooms);
+export function bakeRoomLight(parts: readonly OpenPart[], rooms: readonly LitRoom[], flames: readonly boolean[] = [], index?: LightIndex, transport = false): LitParts {
+  const baker = new RoomLightBaker(rooms, index, transport);
   const lit = parts.map((part, index) => baker.bake(part, index === parts.length - 1 && part.slot === 'room' ? flames : []));
   return { parts: lit.map(({ part }) => part), light: lit.map(({ light }) => light) };
 }
@@ -61,7 +62,7 @@ class RoomLightBaker {
   /** Heights at which one storey's walls end and the next one's begin. */
   private readonly floors: readonly number[];
 
-  public constructor(private readonly rooms: readonly LitRoom[]) {
+  public constructor(private readonly rooms: readonly LitRoom[], private index?: LightIndex, private transport = false) {
     const lowest = Math.min(...rooms.map(({ plan }) => plan.floor));
     this.floors = [...new Set(rooms.map(({ plan }) => plan.floor))].filter((floor) => floor > lowest + UPRIGHT).map((floor) => floor - 0.04);
     this.passages = Passage.of(rooms.map(({ plan }) => plan));
@@ -73,6 +74,7 @@ class RoomLightBaker {
 
   public bake(part: OpenPart, flames: readonly boolean[]): { part: OpenPart; light: Uint8Array } {
     const pieces = new CutPart(part);
+    const owners = this.transport ? new Map<number, number>() : undefined;
     const light = new Map<number, number>();
     const indices: number[] = [];
     const inside = new Map<string, number>();
@@ -104,6 +106,7 @@ class RoomLightBaker {
               own = pieces.copy(vertex);
               inside.set(key, own);
               const packed = this.lightOf(room, pieces.at(vertex), pieces.facing(vertex));
+              owners?.set(own,room+1);
               light.set(own, flames[vertex] ? packed | 255 : packed);
             }
             indices.push(own);
@@ -114,7 +117,7 @@ class RoomLightBaker {
       indices.push(...triangle);
     };
     for (let i = 0; i < part.indices.length; i += 3) visit([part.indices[i] as number, part.indices[i + 1] as number, part.indices[i + 2] as number]);
-    return pieces.finish(indices, light);
+    return pieces.finish(indices, light, owners);
   }
 
   /** A wall that passes a floor is parted there, under the boards: above it another room's light falls on it. */
@@ -194,10 +197,10 @@ class RoomLightBaker {
 
   private lightOf(room: number, [x, y, z]: Place, [nx, ny, nz]: Place): number {
     const axis = Math.abs(nx) > Math.abs(ny) && Math.abs(nx) > Math.abs(nz) ? (nx > 0 ? 0 : 1) : Math.abs(ny) > Math.abs(nz) ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5;
-    const key = `${room}|${Math.round(x / PLACE)}|${Math.round(y / PLACE)}|${Math.round(z / PLACE)}|${axis}`;
+    const key = this.index ? [room,Math.round(x*20),Math.round(y*20),Math.round(z*20),axis].join('|') : `${room}|${Math.round(x / PLACE)}|${Math.round(y / PLACE)}|${Math.round(z / PLACE)}|${axis}`;
     let packed = this.known.get(key);
     if (packed === undefined) {
-      packed = lightAt(this.rooms[room] as LitRoom, this.spread[room] as number, x, y, z, nx, ny, nz);
+      packed = lightAt(this.rooms[room] as LitRoom, this.spread[room] as number, x, y, z, nx, ny, nz, this.index);
       this.known.set(key, packed);
     }
     return packed;
@@ -223,16 +226,28 @@ function nearFloor(plan: RoomPlan, x: number, z: number): boolean {
   return [0.35, 0.7].some((d) => plan.has(x + d, z) || plan.has(x - d, z) || plan.has(x, z + d) || plan.has(x, z - d));
 }
 
-function lightAt({ plan, lights, top = plan.ceiling }: LitRoom, spread: number, x: number, y: number, z: number, nx: number, ny: number, nz: number): number {
+const aperturePoints=[[0,0.5],[-0.35,0.15],[0.35,0.15],[-0.35,0.85],[0.35,0.85]] as const;
+
+function lightAt({ plan, lights, top = plan.ceiling }: LitRoom, spread: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, index?: LightIndex): number {
+  const origin: Place = [x+nx*0.01,y+ny*0.01,z+nz*0.01];
   let sky = spread;
-  for (const { centre, normal, width, height } of plan.openings) {
+  for (const { centre, normal, width, height, depth } of plan.openings) {
     const [dx, dy, dz] = [centre[0] - x, centre[1] + height / 2 - y, centre[2] - z];
     const square = dx * dx + dy * dy + dz * dz + 0.02;
     const distance = Math.sqrt(square);
     const leaving = Math.max(0, (dx * normal[0] + dz * normal[1]) / distance);
     const facing = Math.max(0, (dx * nx + dy * ny + dz * nz) / distance * 0.8 + 0.2);
     const area = width * height;
-    sky += (area * leaving * facing) / (Math.PI * square + area) * 0.75;
+    let visibility=1;
+    if(index){
+      if(!facing || !leaving) continue;
+      let clear=0;
+      for(const [s,t] of aperturePoints) {
+        if(!index.firstHit(origin,[centre[0]-normal[1]*width*s+normal[0]*depth/2,centre[1]+height*t,centre[2]+normal[0]*width*s+normal[1]*depth/2])) clear++;
+      }
+      visibility=clear/aperturePoints.length;
+    }
+    sky += (area * leaving * facing) / (Math.PI * square + area) * 0.75 * visibility;
   }
   if (ny < -0.5) sky *= top > plan.ceiling ? RAFTERS : CEILING;
   let fire = 0;
@@ -240,6 +255,7 @@ function lightAt({ plan, lights, top = plan.ceiling }: LitRoom, spread: number, 
     const [dx, dy, dz] = [at[0] - x, at[1] - y, at[2] - z];
     const square = dx * dx + dy * dy + dz * dz;
     const facing = Math.max(0.12, ((dx * nx + dy * ny + dz * nz) / Math.sqrt(square + 1e-4)) * 0.75 + 0.25);
+    if (index?.firstHit(origin, at)) continue;
     fire += (strength * FIRE * facing) / (0.5 + square * 1.25);
   }
   if (ny < -0.5) fire *= 0.55;

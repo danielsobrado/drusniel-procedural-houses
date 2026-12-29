@@ -21,6 +21,7 @@ export interface HouseBuildRequest {
   readonly components?: boolean;
   /** Build it to be walked into; see `GenerateHouseOptions`. */
   readonly interior?: boolean;
+  readonly bake?: 'legacy' | 'visible' | 'transport';
   /** Tell its stones, beams and tiles apart, for `createHouseObject` to move them. */
   readonly pieces?: boolean;
   /** Leaves this request alone; whoever else asked for the same house still gets it. What has not started is dropped. */
@@ -30,7 +31,7 @@ export interface HouseBuildRequest {
 const NEAR_ONLY: readonly HouseLevel[] = ['near'];
 
 /** One key for each mesh at hand. A house whose pieces are known is another mesh. */
-const keyAtHand = (recipe: string, level: HouseLevel, components: boolean, interior: boolean, pieces: boolean): string => `${pieces ? 'p' : ''}${houseKey(recipe, level, components, interior)}`;
+const keyAtHand = (recipe: string, level: HouseLevel, components: boolean, interior: boolean, pieces: boolean, bake?: HouseRequest['bake']): string => `${pieces ? 'p' : ''}${houseKey(recipe, level, components, interior, bake)}`;
 
 /** Somebody who waits for a house. Whoever leaves takes nothing from the others. */
 interface Waiter {
@@ -106,7 +107,7 @@ export function createHouseBuilder(options: HouseBuilderOptions = {}): HouseBuil
     const lane: Lane = { worker: create(), job: undefined };
     lane.worker.onmessage = ({ data }: MessageEvent<HouseReply>) => {
       if (data.id !== lane.job?.request.id) return;
-      if ('meshes' in data) for (const mesh of data.meshes) hand.put(keyAtHand(lane.job.request.recipe, mesh.level, lane.job.request.components, lane.job.request.interior, lane.job.request.pieces), mesh);
+      if ('meshes' in data) for (const mesh of data.meshes) hand.put(keyAtHand(lane.job.request.recipe, mesh.level, lane.job.request.components, lane.job.request.interior, lane.job.request.pieces, lane.job.request.bake), mesh);
       finish(lane, (waiter) => ('error' in data ? waiter.reject(new Error(data.error)) : waiter.resolve(data.meshes)));
     };
     // A worker that broke is not trusted with the next house.
@@ -131,7 +132,7 @@ export function createHouseBuilder(options: HouseBuilderOptions = {}): HouseBuil
   }
 
   function order(asked: Omit<HouseRequest, 'id'>, signal: AbortSignal | undefined): Promise<readonly HouseMesh[]> {
-    const key = [asked.levels, asked.components, asked.interior, asked.pieces, asked.recipe].join('|');
+    const key = [asked.levels, asked.components, asked.interior, asked.pieces, asked.bake ?? 'legacy', asked.recipe].join('|');
     let job = open.get(key);
     if (!job) {
       job = { key, request: { id: nextId, ...asked }, waiters: new Set() };
@@ -162,11 +163,11 @@ export function createHouseBuilder(options: HouseBuilderOptions = {}): HouseBuil
   }
 
   return {
-    async build(recipe, { levels = NEAR_ONLY, components = false, interior = false, pieces = false, signal } = {}) {
+    async build(recipe, { levels = NEAR_ONLY, components = false, interior = false, pieces = false, bake = 'legacy', signal } = {}) {
       if (disposed) throw new Error('This house builder is closed.');
       signal?.throwIfAborted();
       const text = serializeHouseRecipe(recipe);
-      const kept = levels.map((level) => hand.get(keyAtHand(text, level, components, interior, pieces)));
+      const kept = levels.map((level) => hand.get(keyAtHand(text, level, components, interior, pieces, bake)));
       const missing = levels.filter((_, index) => !kept[index]);
       if (missing.length === 0) return kept as HouseMesh[];
       const whole = (made: readonly HouseMesh[]): readonly HouseMesh[] => (missing.length === levels.length
@@ -174,12 +175,12 @@ export function createHouseBuilder(options: HouseBuilderOptions = {}): HouseBuil
       if (!createWorker) {
         await Promise.resolve();
         signal?.throwIfAborted();
-        const built = generateHouseLevels(recipe, missing, components, interior);
+        const built = generateHouseLevels(recipe, missing, components, interior, bake);
         const made = pieces ? built.map(withPieces) : built;
-        for (const mesh of made) hand.put(keyAtHand(text, mesh.level, components, interior, pieces), mesh);
+        for (const mesh of made) hand.put(keyAtHand(text, mesh.level, components, interior, pieces, bake), mesh);
         return whole(made);
       }
-      return whole(await order({ recipe: text, levels: missing, components, interior, pieces, store }, signal));
+      return whole(await order({ recipe: text, levels: missing, components, interior, pieces, bake, store }, signal));
     },
     dispose() {
       disposed = true;

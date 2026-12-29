@@ -50,7 +50,7 @@ export class Walk {
     const { houses, light } = this;
     const visit = (x: number, z: number, foot: number): void => {
       this.last = { x, z, foot };
-      houses.visit(x, z);
+      houses.visit(x, z, foot);
       light.visit(x, z, foot);
     };
     this.walker = new Walker(stage, { get obstacles() { return houses.obstacles; }, land: plan.land, visit }, plan.place, pad);

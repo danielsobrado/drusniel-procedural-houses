@@ -1,3 +1,4 @@
+import type { Transport } from './interior/transportSamples';
 import type { HouseInterior } from './interior/HouseInterior';
 import type { PartStones } from './walls/stones';
 
@@ -9,6 +10,7 @@ export type HouseLevel = 'near' | 'middle' | 'far';
 
 /** One buffer of triangles that share a material. Plain arrays, so it can cross to and from a worker. */
 export interface HousePart {
+  readonly samples?: Uint16Array;
   readonly slot: HouseSlot;
   /** The material preset it wears, or null for the recipe's own look. */
   readonly preset: string | null;
@@ -83,6 +85,7 @@ export interface HouseMesh {
   readonly components: readonly HouseComponent[];
   readonly bounds: HouseBounds;
   /** The rooms behind the doors, when the house was built with `interior`. */
+  readonly transport?: Transport;
   readonly interior: HouseInterior | null;
   /** The mouths of its chimneys, for smoke. */
   readonly chimneys: readonly (readonly [number, number, number])[];
@@ -95,18 +98,20 @@ export interface HouseMesh {
 
 /** Every array of a part. */
 export function partArrays(part: Omit<HousePart, 'occlusion'> & Partial<Pick<HousePart, 'occlusion'>>): (Float32Array | Uint8Array | Uint16Array | Uint32Array)[] {
-  return [part.positions, part.normals, part.uvs, part.colors, part.occlusion, part.room, part.surface, part.indices, part.stones?.of, part.stones?.centres, part.stones?.heights].filter((array) => array !== null && array !== undefined);
+  return [part.samples, part.positions, part.normals, part.uvs, part.colors, part.occlusion, part.room, part.surface, part.indices, part.stones?.of, part.stones?.centres, part.stones?.heights].filter((array) => array !== null && array !== undefined);
 }
 
 /** What a mesh takes in memory: its buffers. */
-export function meshBytes({ parts }: Pick<HouseMesh, 'parts'>): number {
-  return parts.reduce((sum, part) => sum + partArrays(part).reduce((bytes, array) => bytes + array.byteLength, 0), 0);
+export function meshBytes(mesh: Pick<HouseMesh, 'parts' | 'transport'>): number {
+  const buffers = new Set([...mesh.parts.flatMap(partArrays), ...Object.values(mesh.transport ?? {})].map(array => array.buffer));
+  return [...buffers].reduce((bytes, buffer) => bytes + buffer.byteLength, 0);
 }
 
 /** The buffers of a mesh, to hand over to another thread without copying them. */
 export function houseTransferables(meshes: readonly HouseMesh[]): ArrayBuffer[] {
   const buffers = new Set<ArrayBuffer>();
-  for (const { parts } of meshes) {
+  for (const { parts, transport } of meshes) {
+    if (transport) for (const data of Object.values(transport)) buffers.add(data.buffer);
     for (const part of parts) for (const array of partArrays(part)) buffers.add(array.buffer as ArrayBuffer);
   }
   return [...buffers];

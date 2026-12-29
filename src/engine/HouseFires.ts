@@ -31,7 +31,7 @@ export class HouseFires {
   public light(mesh: HouseMesh): void {
     const { burning, smoking } = firesOf(mesh, { x: 0, y: 0, z: 0, yaw: 0 });
     const lit = mesh.fires.length > 0;
-    this.glow.set(burning);
+    this.glow.set(burning, undefined, [{parts: mesh.parts,x:0,y:0,z:0,yaw:0}]);
     this.smoke.set(lit ? [...smoking, ...mesh.chimneys.map(([x, y, z]) => ({ x, y, z, size: 0.8 }))] : []);
     this.setDusk();
     if (lit) this.stage.tasks.add(this.burn);
