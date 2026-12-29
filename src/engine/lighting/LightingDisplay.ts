@@ -5,6 +5,7 @@ export class LightingDisplay {
   private revision = 0;
   private contact?: ReturnType<typeof import('./ContactPass.js').contactPass>;
   private failure = '';
+  private strikes = 0;
   public loading = false;
   public changed = () => {};
 
@@ -19,6 +20,7 @@ export class LightingDisplay {
     this.contact?.dispose();
     this.contact = undefined;
     this.failure = '';
+    this.strikes = 0;
     selectLighting(profile);
     this.loading = this.state.contact;
     this.changed();
@@ -37,6 +39,15 @@ export class LightingDisplay {
         this.stage.invalidate();
       }
     }
+  }
+
+  public pressure(): void {
+    if (!this.contact || ++this.strikes < 2) return;
+    this.failure = 'Contact shading paused to keep frame rate stable';
+    this.contact.dispose();
+    this.contact = undefined;
+    this.changed();
+    this.stage.invalidate();
   }
 
   private fallback(error: unknown): void {

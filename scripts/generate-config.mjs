@@ -14,7 +14,7 @@ const count = z.int().positive();
 const policies = {
   'config/lighting.yaml': z.strictObject({
     profile: z.enum(['legacy','performance','balanced','high','ultra']),
-    publishMs: positive, transitionMs: positive, dragHz: positive, casterRangeM: positive, solveBatch: count, settleFrames: count, stableFrames: count,
+    publishMs: positive, transitionMs: positive, dragHz: positive, casterRangeM: positive, lampSpread: z.number().min(0).lt(1), lampFloor: z.number().min(0).max(1), solveBatch: count, settleFrames: count, stableFrames: count,
     scales: z.array(positive.max(1)).min(1), poolDepth: count.max(6), poolEdgeM: positive, poolToleranceM: positive, poolTriangles: count, voxelResolution: z.literal([64,96,128]), maxTrialMiB: positive
   }).refine(p => p.stableFrames <= p.settleFrames &&
     p.scales[0] === 1 && p.scales.every((v,i) => !i || v < p.scales[i-1])),

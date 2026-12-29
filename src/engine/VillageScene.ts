@@ -13,6 +13,7 @@ import { createGroundContact, createHouseCrowd, createHouseObject, type GroundCo
 import { distanceToFeet, placesAtFeet, wearFeet } from './feet';
 import type { LabStage } from './LabStage';
 import { FireGlow } from './FireGlow';
+import { lampLevel } from './lighting/windowSchedule';
 import { firesOf } from './HouseFires';
 import { Smoke, type SmokeSource } from './Smoke';
 import type { Visitable } from './OpenHouses';
@@ -59,6 +60,7 @@ export class VillageScene {
   private plan: VillagePlan | null = null;
   private shape = FLAT_LAND;
   private building: AbortController | null = null;
+  private windowDusk = -1;
   private readonly fires = new FireGlow();
   private readonly smoke = new Smoke();
   private town: TownCompany | null = null;
@@ -231,7 +233,11 @@ export class VillageScene {
 
   /** The sun moved, or the weather changed. */
   public setWeather(): void {
-    const { snow, wet } = this.stage.weather;
+    const { snow, wet, dusk } = this.stage.weather;
+    if (dusk !== this.windowDusk) {
+      this.windowDusk = dusk;
+      for (const crowd of this.crowds) crowd.refreshWindows();
+    }
     this.fires.setDusk(this.stage.weather.dusk);
     this.smoke.setDusk(this.stage.weather.dusk);
     this.town?.setWeather({ snow, wet, sun: this.stage.sunlight.from });
@@ -306,6 +312,7 @@ export class VillageScene {
 
   /** Sets fire to what burns, and to most hearths. */
   public refreshLights(seed: number): void {
+    for (const crowd of this.crowds) crowd.refreshWindows();
     const random = seededRandom(seed * 13 + 5);
     const burning = this.placed.flatMap(({ design: { name, height }, placement: { x, z }, y }) => {
       const flame = FLAMES.find(([pattern]) => pattern.test(name));
@@ -326,7 +333,13 @@ export class VillageScene {
   private raise(design: Design): void {
     const copies = this.placed.filter((placed) => placed.design === design);
     if (copies.length === 0) return;
-    const crowd = createHouseCrowd(design.house, copies.map(({ placement, y }) => ({ ...placement, y })), { contact: design.contact });
+    const crowd = createHouseCrowd(design.house, copies.map(({ placement, y }) => ({ ...placement, y })), {
+      contact: design.contact,
+      windowLevel: index => {
+        const { x,z } = copies[index]!.placement;
+        return lampLevel(design.house.recipe.seed, x,z,this.stage.weather.dusk);
+      }
+    });
     copies.forEach(({ object }, copy) => {
       let shown = true;
       Object.defineProperty(object, 'visible', { get: () => shown, set: (on: boolean) => crowd.show(copy, (shown = on)) });

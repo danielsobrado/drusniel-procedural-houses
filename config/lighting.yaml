@@ -3,6 +3,8 @@ publishMs: 1
 transitionMs: 150
 dragHz: 10
 casterRangeM: 24
+lampSpread: 0.6
+lampFloor: 0.65
 solveBatch: 256
 settleFrames: 24
 stableFrames: 8

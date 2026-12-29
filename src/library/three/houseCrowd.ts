@@ -1,4 +1,4 @@
-import { Frustum, Group, InstancedMesh, Matrix4, Object3D, Sphere, Vector3, type Camera, type Mesh } from 'three/webgpu';
+import { Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D, Sphere, Vector3, type Camera, type Mesh } from 'three/webgpu';
 import type { HouseLevel, HouseMesh } from '../HouseMesh';
 import type { GroundContact } from './groundContact';
 import { levelDistance, type HouseObject } from './houseObject';
@@ -14,6 +14,7 @@ export interface HouseCopy {
 }
 
 export interface HouseCrowdOptions {
+  readonly windowLevel?: (copy: number) => number;
   readonly contact?: GroundContact;
   /** Multiplies the distances at which plainer levels take over. */
   readonly lodScale?: number;
@@ -24,6 +25,7 @@ export interface HouseCrowd {
   readonly object: Object3D;
   /** Hides a copy, and its shadow, while something else stands in its place. */
   show(copy: number, visible: boolean): void;
+  refreshWindows(): void;
   /** Call it before drawing. It picks a level for each copy and leaves out what the camera does not see. */
   update(camera: Camera): void;
   /** The house stays; its owner disposes of it. */
@@ -39,7 +41,7 @@ interface Level {
   shown: string;
 }
 
-export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[], { contact, lodScale = 1 }: HouseCrowdOptions = {}): HouseCrowd {
+export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[], { contact, lodScale = 1, windowLevel }: HouseCrowdOptions = {}): HouseCrowd {
   const object = new Group();
   object.name = 'house-crowd';
   const place = new Object3D();
@@ -56,8 +58,16 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
   const visible = copies.map(() => true);
   const all: InstancedMesh[] = [];
 
-  function instanced({ geometry, material, name, receiveShadow }: Mesh): InstancedMesh {
-    const mesh = new InstancedMesh(geometry, material, copies.length);
+  const windows = new Map<InstancedMesh, InstancedBufferAttribute>();
+  let windowRevision = 0;
+  function instanced({ geometry, material, name, receiveShadow, userData }: Mesh): InstancedMesh {
+    const scheduled = windowLevel && userData.housePart?.slot === 'recess';
+    const mesh = new InstancedMesh(scheduled ? geometry.clone() : geometry, material, copies.length);
+    if (scheduled) {
+      const gain = new InstancedBufferAttribute(new Float32Array(copies.length),1);
+      mesh.geometry.setAttribute('houseLamp',gain);
+      windows.set(mesh,gain);
+    }
     mesh.name = name;
     mesh.receiveShadow = receiveShadow;
     // Copies out of sight are left out one by one.
@@ -91,11 +101,16 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
   }
 
   function set(level: Level, wanted: readonly number[]): void {
-    const key = wanted.join();
+    const key = wanted.join() + (windowLevel && level.meshes.some(mesh => windows.has(mesh)) ? '/' + windowRevision : '');
     if (key === level.shown) return;
     level.shown = key;
     for (const mesh of level.meshes) {
-      wanted.forEach((copy, index) => mesh.setMatrixAt(index, matrices[copy] as Matrix4));
+      const gain = windows.get(mesh);
+      wanted.forEach((copy, index) => {
+        mesh.setMatrixAt(index, matrices[copy] as Matrix4);
+        if (gain && windowLevel) gain.setX(index, windowLevel(copy));
+      });
+      if (gain) gain.needsUpdate = true;
       mesh.count = wanted.length;
       mesh.visible = wanted.length > 0;
       mesh.instanceMatrix.needsUpdate = true;
@@ -113,6 +128,7 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
   const [eye, view, frustum] = [new Vector3(), new Matrix4(), new Frustum()];
   return {
     object,
+    refreshWindows() { windowRevision++; },
     show(copy, on) {
       if (visible[copy] === on) return;
       visible[copy] = on;
@@ -138,6 +154,7 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
     },
     dispose() {
       object.removeFromParent();
+      for (const mesh of windows.keys()) mesh.geometry.dispose();
       for (const mesh of all) mesh.dispose();
     }
   };

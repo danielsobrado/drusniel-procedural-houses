@@ -37,3 +37,32 @@ test('a ground contact lies flat round the foot', () => {
   expect(max.x).toBeGreaterThan(meshes[0]!.bounds.max[0]);
   contact.dispose();
 });
+
+test('lamp attributes follow visible matrices after closing and reopening a copy',()=>{
+  const cottage=createHouseObject(createHouseRecipe('house-cottage'),generateHouseLevels(createHouseRecipe('house-cottage'),['near']));
+  let gain=1;
+  const crowd=createHouseCrowd(cottage,[{x:0,z:0,yaw:0},{x:3,z:0,yaw:Math.PI}],{windowLevel:i=>gain*(i+1)/2});
+  try {
+    const camera=new PerspectiveCamera(60,1.5,0.1,200);
+    camera.position.set(0,3,15);
+    crowd.update(camera);
+    const window=drawn(crowd.object,false).find(mesh=>mesh.geometry.hasAttribute('houseLamp'))!;
+    const levels=window.geometry.getAttribute('houseLamp');
+    expect([levels.getX(0),levels.getX(1)]).toEqual([0.5,1]);
+    crowd.show(0,false);
+    crowd.update(camera);
+    expect(window.count).toBe(1);
+    expect(levels.getX(0)).toBe(1);
+    expect(window.instanceMatrix.getX(0)).toBeCloseTo(-1);
+    gain=0.5;
+    crowd.refreshWindows();
+    crowd.update(camera);
+    expect(levels.getX(0)).toBe(0.5);
+    crowd.show(0,true);
+    crowd.update(camera);
+    expect([levels.getX(0),levels.getX(1)]).toEqual([0.25,0.5]);
+  } finally {
+    crowd.dispose();
+    cottage.dispose();
+  }
+});

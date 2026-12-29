@@ -4,6 +4,8 @@ Medieval houses, towers, gates, street props and free-standing walls, built in c
 library) and a realtime three.js WebGPU workshop for authoring with it (the Lab). It works with a
 mouse and on a phone.
 
+Open **Light → Lighting quality** to switch between Legacy, Performance, Balanced, High and Ultra. The Lab remembers your choice on this device. Start with Balanced for room bounce on WebGPU. WebGL 2 uses Performance for higher requests. See [lighting settings and visual checks](docs/House-Lighting-Visual-QA.md).
+
 **Live demo:** [danielsobrado.github.io/drusniel-procedural-houses](https://danielsobrado.github.io/drusniel-procedural-houses/)
 
 ![A cathedral with the sun in its windows, an inn, a tavern by candlelight, and a street at dusk](docs/images/v0-2-showcase.jpg)

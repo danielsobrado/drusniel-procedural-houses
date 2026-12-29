@@ -114,8 +114,8 @@ export class LabStage {
   }
 
   /** Throws when the browser can draw neither with WebGPU nor with WebGL 2. */
-  public static async open(host: HTMLElement): Promise<LabStage> {
-    const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: forcedGL, powerPreference: 'high-performance' });
+  public static async open(host: HTMLElement, recover = false): Promise<LabStage> {
+    const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: forcedGL || recover, powerPreference: 'high-performance' });
     await renderer.init();
     return new LabStage(host, renderer);
   }
@@ -130,7 +130,10 @@ export class LabStage {
   }
 
   /** Ask for new frames after anything visible changed. */
+  public lightingRevision = 0;
+
   public invalidate(): void {
+    this.lightingRevision++;
     this.wanted = SETTLE_FRAMES;
     this.shadowFrames = SHADOW_FRAMES;
   }
@@ -145,6 +148,7 @@ export class LabStage {
   }
 
   public setLook(look: SceneLook): void {
+    this.lightingRevision++;
     const time = LAB.times[look.time];
     const height = THREE.MathUtils.degToRad(look.sun);
     const turn = THREE.MathUtils.degToRad(look.turn);
@@ -373,7 +377,7 @@ export class LabStage {
       return;
     }
     this.wanted -= 1;
-    this.governor.sample(elapsed);
+    if (this.governor.sample(elapsed)) this.display.pressure();
     // The picture that stays on screen is always a sharp one.
     this.setScale(!moving && this.wanted < lighting.stableFrames ? 1 : this.governor.scale);
     const refresh = this.shadowFrames > 0;

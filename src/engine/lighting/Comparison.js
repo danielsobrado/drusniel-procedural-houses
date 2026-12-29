@@ -1,4 +1,4 @@
-import { Box3, DirectionalLight, Matrix4, Mesh, MeshStandardNodeMaterial, RenderPipeline, Scene, Vector3 } from 'three/webgpu';
+import { Box3, DirectionalLight, Matrix4, Mesh, MeshStandardNodeMaterial, RenderPipeline, RendererUtils, Scene, Vector3 } from 'three/webgpu';
 import { builtinAOContext, builtinGIContext, metalness, mrt, normalView, output, pass, roughness, screenUV, vec2, vec4 } from 'three/tsl';
 import { lighting } from './LightingPolicy';
 
@@ -64,6 +64,12 @@ function checkVolume(box, triangles, stage) {
 export async function compareLighting(stage, mode) {
   if (stage.drawnWith.backend !== 'WebGPU') throw Error('Lighting comparison requires WebGPU');
   const { scene, camera, renderer } = stage;
+  const saved = RendererUtils.saveRendererState(renderer);
+  const xr = renderer.xr.enabled;
+  const revision = stage.lightingRevision;
+  const check = () => {
+    if (stage.lightingRevision !== revision) throw new Error('The scene changed. Capture the current lighting again.');
+  };
   const resources = [];
   const pipeline = new RenderPipeline(renderer);
   const beauty = pass(scene, camera);
@@ -81,12 +87,14 @@ export async function compareLighting(stage, mode) {
       resources.push(grid);
       proxy.box.getCenter(grid.position);
       for (let start = 0; start < 192; start += 8) {
+        check();
         const before = performance.now();
         grid.bake(renderer, proxy.scene, { cubemapSize: 8, bounces: 0, pass: 0, start, count: 8 });
         await stage.finished();
         slices.push(performance.now() - before);
         await new Promise((resolve) => requestAnimationFrame(resolve));
       }
+      check();
       scene.add(grid);
     } else if (mode === 'ssr') {
       const { ssr } = await import('three/addons/tsl/display/SSRNode.js');
@@ -130,6 +138,7 @@ export async function compareLighting(stage, mode) {
         beauty.contextNode = builtinGIContext(effect.getAONode().sample(screenUV).r, effect.getGINode().sample(screenUV).rgb);
       } else throw Error('Unknown lighting comparison');
     }
+    check();
     renderer.info.reset();
     pipeline.render();
     const image = renderer.domElement.toDataURL('image/jpeg', 0.92);
@@ -144,6 +153,8 @@ export async function compareLighting(stage, mode) {
       triangles: renderer.info.render.triangles
     };
   } finally {
+    RendererUtils.restoreRendererState(renderer,saved);
+    renderer.xr.enabled=xr;
     grid?.removeFromParent();
     for (const resource of resources.reverse()) resource.dispose?.();
   }

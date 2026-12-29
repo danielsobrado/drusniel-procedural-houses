@@ -37,7 +37,7 @@ function runtimeDeclarationSpecifier(specifier) {
   if (!specifier.startsWith('.') || extname(specifier) !== '') {
     return specifier;
   }
-  return `${specifier}.js`;
+  return specifier === "." || specifier === ".." ? `${specifier}/index.js` : `${specifier}.js`;
 }
 
 const allDeclarations = await listDeclarations(declarationsRoot);

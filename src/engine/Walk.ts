@@ -36,12 +36,12 @@ export class Walk {
   private last = { x: 0, z: 0, foot: 0 };
 
   public constructor(stage: LabStage, builder: HouseBuilder, plan: WalkPlan, pad: HTMLElement, onPlain: () => void, onError: (error: unknown) => void) {
-    this.houses = new OpenHouses(stage, builder, plan.houses, plan.others, (opened) => {
+    this.houses = new OpenHouses(stage, builder, plan.houses, plan.others, (opened, upgraded) => {
       if (!opened) {
         if (plan.atDoor) onPlain();
         return;
       }
-      const door = plan.atDoor && this.walker.fresh ? beforeDoor(opened) : null;
+      const door = !upgraded && plan.atDoor && this.walker.fresh ? beforeDoor(opened) : null;
       if (door) this.walker.moveTo(door);
       this.light.visit(this.last.x, this.last.z, this.last.foot);
       this.light.aim();

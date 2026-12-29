@@ -1,13 +1,14 @@
 import { DataTexture, HalfFloatType, RGBAFormat } from 'three/webgpu';
 import type { HouseMesh } from '../../library/HouseMesh';
 import type { LabStage } from '../LabStage';
+import { lampLevel } from './windowSchedule';
 import { lighting } from './LightingPolicy';
 import type { Receiver } from './fireReceivers';
 import type { LightInput } from './solveRoom';
 
 import { uniform } from 'three/tsl';
 import { roomWidth as width, texelCount } from './roomTexels';
-export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number, neighbours: Receiver[] = []) {
+export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number, neighbours: Receiver[] = [], placement?: {seed:number; x:number; z:number}) {
   if (!mesh.transport) return;
   const size = texelCount(mesh.transport.starts.length - 1);
   const texture = () => new DataTexture(new Uint16Array(size * 4), width, size / width, RGBAFormat, HalfFloatType);
@@ -60,6 +61,7 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number, neighbou
       sun: [from.x * cos - from.z * sin, from.y, from.z * cos + from.x * sin],
       power: [color.r * power, color.g * power, color.b * power],
       daylight: [daylight.r, daylight.g, daylight.b],
+      lamp: placement ? lampLevel(placement.seed,placement.x,placement.z,stage.weather.dusk) : 1,
       dusk: stage.weather.dusk
     };
     const key = JSON.stringify(input);

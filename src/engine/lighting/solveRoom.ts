@@ -6,6 +6,7 @@ export interface LightInput {
   power: Point;
   daylight: Point;
   dusk: number;
+  lamp?: number;
   firePower?: readonly number[];
 }
 
@@ -40,7 +41,7 @@ export function* solveSlices(data: Transport, input: LightInput, index?: LightIn
       fire = Math.min(1, fire);
     }
     for (let k = 0; k < 3; k++) {
-      const direct = daylight[k]! * sky + warm[k]! * (2 + 0.8 * dusk) * fire;
+      const direct = daylight[k]! * sky + warm[k]! * (2 + 0.8 * dusk) * fire * (input.lamp ?? 1);
       outgoing[j + k] = diffuse[j + k]! * (direct + (power[k]! * facing) / Math.PI);
       result[j + k] = direct;
     }

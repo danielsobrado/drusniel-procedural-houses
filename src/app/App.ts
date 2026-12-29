@@ -40,6 +40,7 @@ import { withPartAction } from './partActions';
 import { readShareLink } from './ShareLink';
 import { isPainted, paintAll, paintFace, partOf, titleOf, type PaintScope } from './surfaces';
 import { SurfaceTool } from './SurfaceTool';
+import { finishRecovery, recoveredProject, restartGraphics } from './graphicsRecovery';
 import { UiPreferences } from './UiPreferences';
 import { WallEditor } from './WallEditor';
 import { landOf, terraceLook, wallsOnStage } from './walls';
@@ -248,13 +249,15 @@ export class App {
       return null;
     });
     if (project) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    const recovery = project ? undefined : recoveredProject();
+    if (recovery) project = recovery;
     if (!project) {
       const { project: last, damaged } = ProjectStore.stored();
       project = last;
       if (damaged) notice ||= 'What was kept of your last visit cannot be read. It was put aside, and this is a new start.';
     }
     const shell = new Shell(host);
-    const app = new App(project, await LabStage.open(shell.viewport), shell);
+    const app = new App(project, await LabStage.open(shell.viewport, !!recovery), shell);
     shell.onInsets((insets) => {
       // The bars hide while a grip is held. The house must not move under the finger for that.
       if (app.resizer.pulling) return;
@@ -266,6 +269,10 @@ export class App {
     // A village takes seconds, and says so on the stage.
     const building = app.attempt(() => app.refresh());
     if (project.mode !== 'village') await building;
+    if (recovery) {
+      finishRecovery();
+      shell.toast('Project restored with WebGL 2 for this session.');
+    }
     if (notice) shell.toast(notice, 'error');
     return app;
   }
@@ -346,7 +353,18 @@ export class App {
       if (!told) shell.toast('A picture for a material did not load. Reload the page to try again.', 'error');
       told = true;
     });
+    const lost = stage.renderer.onDeviceLost.bind(stage.renderer);
+    stage.renderer.onDeviceLost = info => {
+      lost(info);
+      void stage.renderer.setAnimationLoop(null);
+      shell.notice('Graphics device lost. Restarting keeps the current project and clears undo history.',
+        { label: 'Restart with WebGL 2', command: 'restart-graphics' });
+    };
     const commands: Record<string, () => void> = {
+      'restart-graphics': () => {
+        try { restartGraphics(this.store.project); }
+        catch { shell.notice('Save the project before reloading. Recovery storage is unavailable.', { label: 'Save project', command: 'save' }); }
+      },
       undo: () => store.undo(),
       redo: () => store.redo(),
       reroll: () => this.reroll(),
@@ -479,8 +497,8 @@ export class App {
     this.leaveWalk();
     this.shownHouse = '';
     const { mode, village } = this.store.project;
-    if (mode === 'village') this.village.refreshLights(village.seed);
-    else void this.attempt(() => this.refresh());
+    if (this.shownVillage) this.village.refreshLights(village.seed);
+    if (mode !== 'village') void this.attempt(() => this.refresh());
   }
 
   private follow(project: Project, before: Project): void {

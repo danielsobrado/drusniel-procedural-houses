@@ -1,4 +1,4 @@
-import { RenderPipeline } from 'three/webgpu';
+import { RenderPipeline, RendererUtils } from 'three/webgpu';
 import { builtinAOContext, mrt, normalView, pass, screenUV } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 
@@ -20,7 +20,19 @@ export function contactPass({ renderer, scene, camera }, scale) {
     effect.resolutionScale = scale;
     beauty.contextNode = builtinAOContext(effect.getTextureNode().sample(screenUV).r);
     pipeline.outputNode = beauty;
-    return { render: () => pipeline.render(), dispose };
+    const saved = {};
+    function render() {
+      RendererUtils.saveRendererState(renderer, saved);
+      const xr = renderer.xr.enabled;
+      try {
+        pipeline.render();
+      } catch (error) {
+        RendererUtils.restoreRendererState(renderer, saved);
+        renderer.xr.enabled = xr;
+        throw error;
+      }
+    }
+    return { render, dispose };
   } catch (error) {
     dispose();
     throw error;

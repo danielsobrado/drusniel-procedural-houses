@@ -1,6 +1,22 @@
 # House lighting visual QA and release checklist
 
-Use this with the [13 implementation steps](House-Lighting-Implementation.md) and [G6 reference scenes and thresholds](House-Lighting-Plan.md#g6--how-to-decide-what-ships). **Keep the defaults off until each candidate passes.** The current code provides a direct control, corrected visibility, a WebGPU one-bounce candidate and four experimental still-image comparisons. None has native performance approval.
+Use this with the [13 implementation steps](House-Lighting-Implementation.md) and [G6 reference scenes and thresholds](House-Lighting-Plan.md#g6--how-to-decide-what-ships). **Legacy is the startup default on a new device.** The current code provides a direct control, corrected visibility, a WebGPU one-bounce candidate and four experimental still-image comparisons. None has native performance approval.
+
+## Select lighting in the released Lab
+
+Open **Light → Lighting quality**. The selector is also available by searching for “bounce” or “lighting quality”. The setting changes the scene immediately. Rebuilding a room can take several seconds. Changing bake modes leaves the current walk. Enter again after the switch. A saved setting belongs to this browser and stays out of projects, shared recipes and undo history.
+
+| Selection | What changes |
+|---|---|
+| Legacy | Original room lighting and ground pools. Use as the rollback control. |
+| Performance | Tests light visibility through openings and fits flame pools to raised surfaces. Works on WebGL 2. |
+| Balanced | Adds WebGPU diffuse bounce, neighbour shadow tests, and worker updates. Recommended starting point for evaluation. |
+| High | Adds half-resolution contact shading. |
+| Ultra | Uses full-resolution contact shading. Start with a single house. |
+
+Check the status below the selector. A WebGL 2 browser can retain a Balanced, High or Ultra preference and still run Performance. If the contact pass fails or the governor repeatedly reports pressure at minimum resolution, the renderer drops to Balanced. Select a different tier and back to retry. Force a context loss on a disposable project. Use **Restart with WebGL 2** to restore a snapshot in this tab. This clears undo history. If storage fails, use Save project first.
+
+Expand **Lighting diagnostics** to check active room bindings, queued work, completed updates, staging memory and failures. On WebGPU choose a test image and press **Save test image**. Use Performance for probes and voxel GI. Use a single building for voxels. These tests export one JPEG and leave the live renderer unchanged. Reflections only is an isolated contribution. No temporal reflection pass is enabled.
 
 ## 1. Prepare the same scene twice
 
@@ -13,7 +29,7 @@ npm ci
 npm run town
 npm run generate:config
 npm run check:config
-npx vitest run tests/library/lightVisibility.test.ts tests/lab/fireReceivers.test.ts tests/lab/roomBinding.test.ts
+npx vitest run tests/library/lightVisibility.test.ts tests/library/crowd.test.ts tests/lab/fireReceivers.test.ts tests/lab/roomBinding.test.ts tests/lab/openLighting.test.ts tests/lab/lightingPolicy.test.ts tests/lab/lightingOracle.test.ts
 npm run lab -- lab_options '{}'
 npm run dev
 ```
@@ -28,7 +44,7 @@ Use the URL printed by Vite. Append one query per fresh tab. The overrides apply
 | `?lighting=balanced` | WebGPU, transport | Open a furnished room and verify the worker publishes |
 | `?backend=webgl2&lighting=balanced` | WebGL 2, visible | Deliberate fallback. Exclude from Balanced scores |
 
-High and Ultra currently share the Balanced base unless a comparison is selected. A closed village by itself cannot establish room transport quality. The default YAML profile name alone does not enable features. For rollback restore the false switches in [lighting.yaml](../config/lighting.yaml), regenerate, restart and remove query overrides. Verify an existing saved recipe still opens and exports.
+The development override locks the selector for that page and never changes the saved choice. Remove the query to regain control. Change the startup profile for new devices in [lighting.yaml](../config/lighting.yaml), regenerate and rebuild. A saved device preference has priority over that default. For rollback choose Legacy and verify a previously saved recipe still opens and exports.
 
 ## 2. Capture repeatable pairs
 
@@ -45,7 +61,7 @@ node tools/check-house-lighting.mjs --backend webgpu --profile performance --cas
 node tools/check-house-lighting.mjs --backend webgpu --profile balanced --case village --houses 40 --seed 7
 ```
 
-- **Box** exercises a finite segment through a partition and a known CPU transfer. Expect zero behind the panel and approximately [0.4, 0.1, 0.05] with an open link. It does not exercise the GPU or measure the real room leakage ratio.
+- **Box** exercises a finite segment through a partition and a known CPU transfer. Expect zero behind the panel and approximately [0.4, 0.1, 0.05] with an open link. The accuracy section also compares 32 receivers against an independent triangle scan with 8×8 quadrature and 1,024 then 2,048 cosine rays. It measures the synthetic fixture only. Verify real rooms separately on the GPU.
 - **Deck** captures a night still. Zoom into each flame manually and capture the underside before deciding. A distant overview can hide a leaking triangle.
 - **Inn** opens room 0 for the still. Replay chooses the first suitable doorway ordered by floor and width, checks the walker radius and floor along the route, then approaches, crosses, turns, returns and exits. If no straight route fits, record the design and seed as blocked and inspect the actual walk. Do not count an alternate room as the original fixture.
 - **Village** pans from the street. Repeat the moving walk and cold streaming checks manually. Check the actual placed count in the Lab. Requested house count alone cannot establish load.
@@ -71,6 +87,8 @@ npm run lab -- lab_sheet '{"rows":[[{"name":"inn-visible"},{"name":"inn-bounce"}
 ## 4. Compare optional effects separately
 
 ```bash
+node tools/check-house-lighting.mjs --backend webgpu --profile high --case inn
+node tools/check-house-lighting.mjs --backend webgpu --profile ultra --case inn
 node tools/check-house-lighting.mjs --backend webgpu --profile high --case inn --trial contact
 node tools/check-house-lighting.mjs --backend webgpu --profile high --case inn --trial ssr
 node tools/check-house-lighting.mjs --backend webgpu --profile ultra --case village --houses 40 --trial probes

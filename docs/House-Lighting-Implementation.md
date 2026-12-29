@@ -31,20 +31,23 @@ npm run lab -- lab_measure '{"mode":"village","village":{"houses":40,"seed":7},"
 
 ```yaml
 # config/lighting.yaml
-profile: performance
-correctPools: false
-correctVisibility: false
-localTransport: false
-contact: false
-reflections: false
-probeTrial: false
-voxelTrial: false
+profile: legacy
 publishMs: 1
 transitionMs: 150
 dragHz: 10
+casterRangeM: 24
+lampSpread: 0.6
+lampFloor: 0.65
+solveBatch: 256
 settleFrames: 24
 stableFrames: 8
 scales: [1, 0.75, 0.5]
+poolDepth: 6
+poolEdgeM: 0.05
+poolToleranceM: 0.025
+poolTriangles: 4096
+voxelResolution: 64
+maxTrialMiB: 256
 ```
 
 ```yaml
@@ -198,22 +201,28 @@ npm run pack:check
 
 ## Implementation evidence
 
-The first implementation is [9ad3b6e](https://github.com/danielsobrado/drusniel-procedural-houses/commit/9ad3b6e89a5c9807ce0f6dd90e523fc18a6958cf). The follow-up adds sample isolation, whole-room fallback, worker counters and doorway validation. All production feature switches remain off. The thresholds above are release gates.
+The first implementation is [9ad3b6e](https://github.com/danielsobrado/drusniel-procedural-houses/commit/9ad3b6e89a5c9807ce0f6dd90e523fc18a6958cf). The follow-up adds sample isolation, whole-room fallback, worker counters and doorway validation. Production settings are available in **Light → Lighting quality**. Choose Legacy to roll back. Device preferences take priority over the YAML startup profile. The thresholds above are release gates.
 
 | Step | Delivered | Remaining work before acceptance |
 |---|---|---|
 | 01 | Browser control with backend, bake and framing records. Matching legacy and visible software WebGL 2 cottage exterior, seed 7, 640×480. | Full multi-seed baseline for lead scenes on native devices. |
-| 02 | Validated YAML, development overrides, shared draw method and portrait restoration. | Complete the profile UI, tier recovery and device-loss checks. |
-| 03 | 10,000 analytic ray comparisons, finite endpoints, rotated deck and partition control. | Randomized triangle oracle, stacked rooms, shutter and arch fixtures. |
-| 04 | Local 3D index, five opening samples, finite lamp checks and batched receiver tests. | Exact receiver clipping and role filtering, effective spread, fitted aperture outlines, neighbours and mixed-edge subdivision. |
+| 02 | Validated YAML, saved Light panel settings, live backend and fallback reporting, development overrides, shared drawing, portrait restoration and WebGL recovery. | Verify real device loss, retry and memory recovery. |
+| 03 | 10,000 analytic segments and 10,000 randomized rays against direct triangle scans, finite endpoints, rotated deck and partition controls. | Stacked rooms, shutter and arch fixtures. |
+| 04 | Packed triangle traversal, early obstruction exits, five opening samples, effective spread, finite lamp checks, roof exclusion and adaptive edge subdivision. | Check narrow gaps and fitted arch outlines. Clipping uses bounded subdivision and can miss sub-cell features. |
 | 05 | Mode-aware build, worker and cache keys, transfer and size accounting. | Stress partial hits, eviction, cancellation and concurrent subscribers. |
 | 06 | Per-room connected-surface grouping, coarse retry, whole-room fallback, source weights and sparse barycentric links. | Validate aperture provenance, weather-dependent reflectance and repeatability after undo. |
-| 07 | One diffuse bounce, nearby village shells for sun occlusion, cancellable worker batches, coalescing, stale result rejection, double CPU buffers and a half-float texture. | Dynamic neighbour edits, budgeted GPU publication and blend. |
+| 07 | One diffuse bounce, nearby village shells for sun occlusion, cancellable worker batches, coalescing, stale result rejection, worker-side half-float packing and a 150 ms two-texture blend. | Measure actual GPU publication cost and changes to neighbouring geometry. |
 | 08 | Vertex lookup and validity fallback in both material paths. Open placements share static geometry. | Native shader validation, environment isolation, complete failure recovery and material comparisons. |
-| 09 | Relight on changed inputs, occupied-house pinning and proximity rechecks. | Arrival-based scheduling, per-copy closed-window continuity and compound interior subdivision. |
-| 10 | Deterministic traces, collision-checked straight doorway route, street pan, counters and a late-worker test. | Cold streaming route, full failure injection, linear readback and independent slow solver. |
-| 11 | Isolated half-resolution contact and reflection stills. | Validate identity and alpha, then decide on compositing and temporal history from native evidence. |
-| 12 | Static proxies, incremental probe grid and memory-gated voxel stills. | Validate source parity, coverage, cancellation, measured cost and leaks. |
-| 13 | Configuration and type checks, app and library builds, focused tests and [release procedure](House-Lighting-Visual-QA.md). | Full package, native hardware, art and rollback sign-off. |
+| 09 | Door ranking by distance and approach, occupied-house pinning, staged lighting upgrades, stale cancellation, and placement lighting kept in sync with crowd matrices. | Check transitions at individual windows. Independent compound interiors still share a design build. |
+| 10 | Deterministic traces, collision-checked straight doorway route, street pan, counters, late-worker tests and independent 32-point CPU reference. | Cold streaming route, full failure injection and GPU linear readback. |
+| 11 | Live High and Ultra contact shading, pressure fallback and isolated reflection stills. | Validate identity and alpha, then decide on compositing and temporal history from native evidence. |
+| 12 | Static proxies, incremental probe grid, changed-scene cancellation and memory-gated voxel stills. | Validate source parity, coverage, cancellation, measured cost and leaks. |
+| 13 | Configuration and type checks, app and library builds, focused tests and [release procedure](House-Lighting-Visual-QA.md). | Native hardware, art and rollback sign-off. |
 
-Eight focused tests passed across the three files listed in the QA guide. The cottage generation and transfer test took about 21 seconds in isolation and 35 seconds alongside an app build in the development environment. This includes generation and copying and is a warning about latency. Measure the cold build separately. The software WebGPU attempt failed during buffer allocation. No native WebGPU, physical phone, accuracy or performance pass is claimed.
+### Focused results
+
+- `npm run pack:check` passed with a separate consumer, including the Three.js village example and its worker bundle.
+- 19 tests passed in seven files. The cottage build and transfer took 7.0 seconds in the combined run. It previously took roughly 21 seconds in isolation. These single runs include copying and use different process loads. They do not establish p95.
+- On the synthetic two-room fixture the summed indirect error was 6.30%, the change after doubling reference rays was 0.41%, the sealed response was zero and the open response was 73.56% of the lit reference. These are CPU measurements for a controlled geometry.
+- A production browser smoke test selected Balanced on WebGL 2, observed the Performance fallback, reloaded and verified the saved choice. A separate DOM smoke test checked all five choices and search.
+- A software WebGPU attempt failed during buffer allocation. Native WebGPU, device-loss recovery, physical phone, art and performance gates are pending. No native pass is implied.
