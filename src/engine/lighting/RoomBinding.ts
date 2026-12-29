@@ -8,7 +8,13 @@ import type { LightInput } from './solveRoom';
 
 import { uniform } from 'three/tsl';
 import { roomWidth as width, texelCount } from './roomTexels';
-export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number, neighbours: Receiver[] = [], placement?: {seed:number; x:number; z:number}) {
+export function bindRoom(
+  stage: LabStage,
+  mesh: HouseMesh,
+  yaw: number,
+  neighbours: Receiver[] = [],
+  placement?: { seed: number; x: number; z: number }
+) {
   if (!mesh.transport) return;
   const size = texelCount(mesh.transport.starts.length - 1);
   const texture = () => new DataTexture(new Uint16Array(size * 4), width, size / width, RGBAFormat, HalfFloatType);
@@ -17,9 +23,13 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number, neighbou
   const amount = uniform(1);
   const bytes = size * 4 * Uint16Array.BYTES_PER_ELEMENT * 2;
   map.needsUpdate = previous.needsUpdate = true;
+  let queued: Uint16Array | undefined;
   function fade(seconds: number) {
     amount.value = stage.still ? 1 : Math.min(1, amount.value + (seconds * 1000) / lighting.transitionMs);
-    if (amount.value === 1) stage.tasks.delete(fade);
+    if (amount.value === 1) {
+      if (queued) update(queued);
+      if (amount.value === 1) stage.tasks.delete(fade);
+    }
     return true;
   }
   const stats = stage.lightStats;
@@ -36,7 +46,7 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number, neighbou
   stats.active++;
   stats.bytes += bytes;
   let wanted = 0,
-    running = false,
+    running = 0,
     disposed = false,
     last = '',
     timer = 0;
@@ -44,7 +54,7 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number, neighbou
   function submit() {
     timer = 0;
     if (!pending || running || disposed) return;
-    running = true;
+    running = wanted;
     try {
       worker.postMessage({ revision: wanted, input: pending });
     } catch (error) {
@@ -61,12 +71,13 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number, neighbou
       sun: [from.x * cos - from.z * sin, from.y, from.z * cos + from.x * sin],
       power: [color.r * power, color.g * power, color.b * power],
       daylight: [daylight.r, daylight.g, daylight.b],
-      lamp: placement ? lampLevel(placement.seed,placement.x,placement.z,stage.weather.dusk) : 1,
+      lamp: placement ? lampLevel(placement.seed, placement.x, placement.z, stage.weather.dusk) : 1,
       dusk: stage.weather.dusk
     };
     const key = JSON.stringify(input);
     if (key === last) return;
     last = key;
+    queued = undefined;
     if (running && !pending) {
       try {
         worker.postMessage({ cancel: true });
@@ -86,6 +97,7 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number, neighbou
     stats.active--;
     stats.bytes -= bytes;
     disposed = true;
+    queued = undefined;
     clearTimeout(timer);
     stage.tasks.delete(fade);
     worker.terminate();
@@ -105,27 +117,43 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number, neighbou
   }
   worker.onerror = (event) => fail(event.message);
   worker.onmessageerror = () => fail('Invalid worker response');
-  worker.onmessage = ({ data: { revision, result } }: MessageEvent<{ revision: number; result: Uint16Array }>) => {
-    running = false;
+  worker.onmessage = ({ data }: MessageEvent<{ revision: number; result?: Uint16Array }>) => {
     if (disposed) return;
+    if (!data || !Number.isSafeInteger(data.revision) || data.revision < 1 || data.revision > wanted) return fail('Invalid worker revision');
+    const { revision, result } = data;
+    if (revision !== running) {
+      if (revision > running && running) return fail('Unsubmitted worker revision');
+      stats.discarded++;
+      return;
+    }
+    running = 0;
     if (revision !== wanted) {
       stats.discarded++;
       if (!timer) timer = window.setTimeout(submit, 1000 / lighting.dragHz);
       return;
     }
-    const start = performance.now();
     if (!(result instanceof Uint16Array) || result.length !== size * 4 || result[3] !== 0) return fail('Invalid room texture');
+    if (amount.value < 1 && !stage.still) {
+      // Finish the current crossfade before reusing its source texture.
+      queued = result;
+      return;
+    }
+    update(result);
+  };
+  function update(result: Uint16Array) {
+    queued = undefined;
+    const start = performance.now();
     previous.image.data = map.image.data;
     map.image.data = result;
     previous.needsUpdate = map.needsUpdate = true;
     amount.value = stage.still ? 1 : 0;
-    if (!stage.still) stage.tasks.add(fade);
+    if (!stage.still && !stage.tasks.has(fade)) stage.tasks.add(fade);
     stats.published++;
     stats.peakPublishMs = Math.max(stats.peakPublishMs, performance.now() - start);
     stage.lightJobs.delete(request);
     stage.display?.changed();
     stage.look();
-  };
+  }
   try {
     worker.postMessage({
       neighbours,

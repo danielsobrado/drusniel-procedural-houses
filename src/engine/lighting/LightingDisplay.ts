@@ -41,6 +41,14 @@ export class LightingDisplay {
     }
   }
 
+  public dispose(): void {
+    this.revision++;
+    this.loading = false;
+    this.contact?.dispose();
+    this.contact = undefined;
+    this.changed = () => {};
+  }
+
   public pressure(): void {
     if (!this.contact || ++this.strikes < 2) return;
     this.failure = 'Contact shading paused to keep frame rate stable';

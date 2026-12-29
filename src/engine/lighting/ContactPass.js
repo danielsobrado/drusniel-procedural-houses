@@ -1,8 +1,10 @@
-import { RenderPipeline, RendererUtils } from 'three/webgpu';
+import { restorePassState, savePassState } from './passState.js';
+import { RenderPipeline } from 'three/webgpu';
 import { builtinAOContext, mrt, normalView, pass, screenUV } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 
-export function contactPass({ renderer, scene, camera }, scale) {
+export function contactPass(stage, scale) {
+  const { renderer, scene, camera } = stage;
   const pipeline = new RenderPipeline(renderer);
   const depth = pass(scene, camera);
   const beauty = pass(scene, camera);
@@ -22,13 +24,11 @@ export function contactPass({ renderer, scene, camera }, scale) {
     pipeline.outputNode = beauty;
     const saved = {};
     function render() {
-      RendererUtils.saveRendererState(renderer, saved);
-      const xr = renderer.xr.enabled;
+      savePassState(stage, saved);
       try {
         pipeline.render();
       } catch (error) {
-        RendererUtils.restoreRendererState(renderer, saved);
-        renderer.xr.enabled = xr;
+        restorePassState(stage, saved);
         throw error;
       }
     }

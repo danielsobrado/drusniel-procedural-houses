@@ -318,6 +318,7 @@ export class LabStage {
     this.controls.dispose();
     this.tasks.clear();
     this.beforeDrawing.clear();
+    this.display.dispose();
     this.sky.dispose();
     this.renderer.dispose();
   }

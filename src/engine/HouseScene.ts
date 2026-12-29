@@ -27,6 +27,7 @@ export class HouseScene {
   /** The house as it is built, and in its place the one with rooms where an arch lets one see in. */
   private readonly front = new THREE.Group();
   private house: HouseObject | null = null;
+  private furnishing?: Promise<void>;
   private binding?: ReturnType<typeof bindRoom>;
   private furnished: { readonly object: HouseObject; readonly source: ShaftSource } | null = null;
   /** Colours those rooms with the day; beams are for who walks in. */
@@ -146,33 +147,47 @@ export class HouseScene {
   }
 
   /** Builds the rooms of a house that stands open to the street, and shows them. Does nothing for any other. */
-  public async furnish(): Promise<void> {
-    const { house, building, stage } = this;
-    if (!house || !building || this.furnished || !hasOpenArch(house.recipe)) return;
-    const { signal } = building;
+  public furnish(): Promise<void> {
+    const { house, building } = this;
+    if (!house || !building || this.furnished || !hasOpenArch(house.recipe)) return Promise.resolve();
+    if (this.furnishing) return this.furnishing;
+    const task = this.prepareRooms(house, building.signal).finally(() => {
+      if (this.furnishing === task) this.furnishing = undefined;
+    });
+    this.furnishing = task;
+    return task;
+  }
+
+  private async prepareRooms(house: HouseObject, signal: AbortSignal): Promise<void> {
+    const { stage } = this;
+    const bake = stage.bake;
+    const current = () => !signal.aborted && this.house === house && stage.bake === bake;
+    let binding: ReturnType<typeof bindRoom>;
+    let object: HouseObject | undefined;
     try {
-      const [mesh] = await this.builder.build(house.recipe, { interior: true, signal, bake: stage.bake });
-      if (signal.aborted || !mesh?.interior?.rooms.length) return;
-      const binding = bindRoom(stage,mesh,0);
-      const object = createHouseObject(house.recipe, [mesh], { shafts: this.shafts, roomMap:binding?.map, roomBlend:binding?.blend });
-      const furnished = { object, source: { interior: mesh.interior, walk: createHouseWalkMap(mesh), x: 0, y: this.height, z: 0, yaw: 0 } };
-      await stage.prepare(object.object).catch(error => { binding?.dispose(); object.dispose(); throw error; });
-      // Rooms are seen when the last tile lies.
+      const [mesh] = await this.builder.build(house.recipe, { interior: true, signal, bake });
+      if (!current() || !mesh?.interior?.rooms.length) return;
+      const walk = createHouseWalkMap(mesh);
+      binding = bindRoom(stage, mesh, 0);
+      object = createHouseObject(house.recipe, [mesh], { shafts: this.shafts, roomMap: binding?.map, roomBlend: binding?.blend });
+      await stage.prepare(object.object);
+      if (!current()) return;
       if (this.moving) await new Promise<void>((resolve) => this.arrivals.push(resolve));
-      if (signal.aborted) {
-        binding?.dispose();
-        object.dispose();
-        return;
-      }
+      if (!current()) return;
+      this.applyWireframe(object);
+      this.front.add(object.object);
       this.binding = binding;
-      this.furnished = furnished;
+      this.furnished = { object, source: { interior: mesh.interior, walk, x: 0, y: this.height, z: 0, yaw: 0 } };
+      object = undefined;
+      binding = undefined;
       this.relight();
       house.object.visible = false;
-      this.front.add(object.object);
-      this.applyWireframe(object);
       stage.invalidate();
     } catch (error) {
-      if (!signal.aborted) throw error;
+      if (current()) throw error;
+    } finally {
+      binding?.dispose();
+      object?.dispose();
     }
   }
 
@@ -273,7 +288,9 @@ export class HouseScene {
 
   private replace(next: HouseObject): void {
     this.house?.dispose();
+    this.furnishing = undefined;
     this.binding?.dispose();
+    this.binding = undefined;
     this.furnished?.object.dispose();
     this.furnished = null;
     this.foot?.contact.dispose();

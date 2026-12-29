@@ -20,8 +20,8 @@ test('only the newest live placement publishes and closing cancels pending work'
   vi.stubGlobal('window', globalThis);
   try {
     const stage = {
-      lightStats: {published:0, discarded:0, failures:0, active:0, bytes:0, peakPublishMs:0},
-      tasks: new Set<(seconds:number)=>boolean>(),
+      lightStats: { published: 0, discarded: 0, failures: 0, active: 0, bytes: 0, peakPublishMs: 0 },
+      tasks: new Set<(seconds: number) => boolean>(),
       lightJobs: new Set(),
       relight: new Set<() => void>(),
       look: vi.fn(),
@@ -41,15 +41,27 @@ test('only the newest live placement publishes and closing cancels pending work'
     expect(binding.map.image.data![7]).toBe(15360);
     expect(stage.lightJobs.size).toBe(0);
     expect(binding.blend.amount.value).toBe(0);
-    stage.tasks.forEach(tick => tick(1));
-    expect(binding.blend.amount.value).toBe(1);
-    expect(stage.tasks.size).toBe(0);
     stage.sunlight.power = 3;
     stage.relight.forEach((refresh) => refresh());
-    binding.dispose();
+    vi.runAllTimers();
+    send(2);
     send(3);
-    expect(stage.look).toHaveBeenCalledTimes(1);
-    expect(stage.lightStats).toMatchObject({published:1, discarded:1, failures:0, active:0, bytes:0});
+    expect(stage.lightStats.published).toBe(1);
+    expect(stage.lightJobs.size).toBe(1);
+    stage.tasks.forEach((tick) => tick(1));
+    expect(stage.lightStats.published).toBe(2);
+    expect(stage.lightJobs.size).toBe(0);
+    expect(binding.blend.amount.value).toBe(0);
+    stage.tasks.forEach((tick) => tick(1));
+    expect(binding.blend.amount.value).toBe(1);
+    expect(stage.tasks.size).toBe(0);
+    stage.sunlight.power = 4;
+    stage.relight.forEach((refresh) => refresh());
+    vi.runAllTimers();
+    binding.dispose();
+    send(4);
+    expect(stage.look).toHaveBeenCalledTimes(2);
+    expect(stage.lightStats).toMatchObject({ published: 2, discarded: 2, failures: 0, active: 0, bytes: 0 });
     expect(terminate).toHaveBeenCalledOnce();
     expect(stage.relight.size + stage.lightJobs.size).toBe(0);
   } finally {

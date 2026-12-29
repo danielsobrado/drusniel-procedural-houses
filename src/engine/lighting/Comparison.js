@@ -1,4 +1,5 @@
-import { Box3, DirectionalLight, Matrix4, Mesh, MeshStandardNodeMaterial, RenderPipeline, RendererUtils, Scene, Vector3 } from 'three/webgpu';
+import { restorePassState, savePassState } from './passState.js';
+import { Box3, DirectionalLight, Matrix4, Mesh, MeshStandardNodeMaterial, RenderPipeline, Scene, Vector3 } from 'three/webgpu';
 import { builtinAOContext, builtinGIContext, metalness, mrt, normalView, output, pass, roughness, screenUV, vec2, vec4 } from 'three/tsl';
 import { lighting } from './LightingPolicy';
 
@@ -64,8 +65,7 @@ function checkVolume(box, triangles, stage) {
 export async function compareLighting(stage, mode) {
   if (stage.drawnWith.backend !== 'WebGPU') throw Error('Lighting comparison requires WebGPU');
   const { scene, camera, renderer } = stage;
-  const saved = RendererUtils.saveRendererState(renderer);
-  const xr = renderer.xr.enabled;
+  const saved = savePassState(stage);
   const revision = stage.lightingRevision;
   const check = () => {
     if (stage.lightingRevision !== revision) throw new Error('The scene changed. Capture the current lighting again.');
@@ -143,6 +143,7 @@ export async function compareLighting(stage, mode) {
     pipeline.render();
     const image = renderer.domElement.toDataURL('image/jpeg', 0.92);
     await stage.finished();
+    check();
     return {
       mode,
       slices,
@@ -153,9 +154,11 @@ export async function compareLighting(stage, mode) {
       triangles: renderer.info.render.triangles
     };
   } finally {
-    RendererUtils.restoreRendererState(renderer,saved);
-    renderer.xr.enabled=xr;
-    grid?.removeFromParent();
-    for (const resource of resources.reverse()) resource.dispose?.();
+    try {
+      restorePassState(stage, saved);
+    } finally {
+      grid?.removeFromParent();
+      for (const resource of resources.reverse()) resource.dispose?.();
+    }
   }
 }

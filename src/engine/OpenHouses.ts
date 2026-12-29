@@ -207,6 +207,7 @@ export class OpenHouses {
     if (this.stage.bake && this.stage.bake !== 'legacy') {
       const pending = () => controller.abort();
       this.stage.lightJobs.add(pending);
+      this.stage.display.changed();
       void this.upgrade(placement, design, controller.signal)
         .catch((error: unknown) => {
           if (!controller.signal.aborted) {
@@ -225,6 +226,16 @@ export class OpenHouses {
 
   /** Keep the first floor and doorway usable while the more expensive bake runs. */
   private async upgrade(place: Placement, design: Design, signal: AbortSignal): Promise<void> {
+    // Shader preparation borrows geometry even if the walker leaves before it resolves.
+    design.users++;
+    try {
+      await this.prepareUpgrade(place, design, signal);
+    } finally {
+      this.releaseDesign(place.entry.house.design, design);
+    }
+  }
+
+  private async prepareUpgrade(place: Placement, design: Design, signal: AbortSignal): Promise<void> {
     const { house, obstacle, source } = place.entry;
     const current = () => !signal.aborted && this.open.get(house) === place && (this.pinned === house || this.distance(house) <= CLOSES_AT);
     const bake = this.stage.bake;
@@ -290,12 +301,16 @@ export class OpenHouses {
     house.object.visible = true;
     this.open.delete(house);
     const design = this.designs.get(house.design);
-    if (design && (design.users -= 1) === 0) {
+    if (design) this.releaseDesign(house.design, design);
+    this.refresh();
+  }
+
+  private releaseDesign(key: string, design: Design): void {
+    if (--design.users === 0) {
       design.object.dispose();
       design.upgraded?.dispose();
-      this.designs.delete(house.design);
+      this.designs.delete(key);
     }
-    this.refresh();
   }
 
   private refresh(): void {
