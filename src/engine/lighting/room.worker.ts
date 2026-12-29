@@ -1,15 +1,44 @@
 import type { Transport } from '../../library/interior/transportSamples';
 import { lightIndex, type LightIndex, type Surface } from '../../library/interior/lightIndex';
-import { solveRoom, type LightInput } from './solveRoom';
+import { solveSlices, type LightInput } from './solveRoom';
+import { receivers, type Receiver } from './fireReceivers';
+import { lighting } from './LightingPolicy';
+
+type Request = { parts: Surface[]; transport: Transport; neighbours: Receiver[]; room?: Uint8Array }
+  | { revision: number; input: LightInput } | { cancel: true };
 
 let index: LightIndex;
 let transport: Transport;
-self.onmessage = ({ data }: MessageEvent<{ parts: Surface[]; transport: Transport } | { revision: number; input: LightInput }>) => {
+let casters: ReturnType<typeof receivers> | undefined;
+let cancelled = false;
+
+self.onmessage = ({ data }: MessageEvent<Request>) => {
   if ('parts' in data) {
-    index = lightIndex(data.parts);
+    const flames = data.room && Array.from({length:data.room.length/2}, (_,i) => data.room![i*2+1] === 255);
+    index = lightIndex(data.parts, flames);
+    casters = data.neighbours.length ? receivers(data.neighbours) : undefined;
     transport = data.transport;
     return;
   }
-  const result = solveRoom(transport, data.input, index);
-  self.postMessage({ revision: data.revision, result }, { transfer: [result.buffer] });
+  if ('cancel' in data) {
+    cancelled = true;
+    return;
+  }
+  cancelled = false;
+  const revision = data.revision;
+  const solve = solveSlices(transport,data.input,index,casters,casters ? lighting.casterRangeM : 0,lighting.solveBatch);
+  function run() {
+    if (cancelled) {
+      self.postMessage({revision});
+      return;
+    }
+    const step = solve.next();
+    if (!step.done) {
+      setTimeout(run,0);
+      return;
+    }
+    const result = step.value;
+    self.postMessage({revision,result},{ transfer: [result.buffer] });
+  }
+  run();
 };

@@ -255,7 +255,7 @@ export class VillageScene {
       design.walk ??= createHouseWalkMap(design.house.meshes[1] ?? (design.house.meshes[0] as HouseObject['meshes'][number]));
       const { min, max } = design.footprint;
       return {
-        recipe: design.house.recipe, design: design.name, object,
+        recipe: design.house.recipe, design: design.name, object, shell: design.house.meshes[1] ?? design.house.meshes[0],
         shut: { walk: design.walk, x: placement.x, y, z: placement.z, yaw: placement.yaw, reach: Math.hypot(Math.max(-min[0], max[0]), Math.max(-min[1], max[1])) }
       };
     });

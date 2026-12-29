@@ -9,6 +9,8 @@ voxelTrial: false
 publishMs: 1
 transitionMs: 150
 dragHz: 10
+casterRangeM: 24
+solveBatch: 256
 settleFrames: 24
 stableFrames: 8
 scales: [1, 0.75, 0.5]

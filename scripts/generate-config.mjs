@@ -16,7 +16,7 @@ const policies = {
   'config/lighting.yaml': z.strictObject({
     profile: z.enum(['performance','balanced','high','ultra']),
     correctPools: flag, correctVisibility: flag, localTransport: flag, contact: flag, reflections: flag, probeTrial: flag, voxelTrial: flag,
-    publishMs: positive, transitionMs: positive, dragHz: positive, settleFrames: count, stableFrames: count,
+    publishMs: positive, transitionMs: positive, dragHz: positive, casterRangeM: positive, solveBatch: count, settleFrames: count, stableFrames: count,
     scales: z.array(positive.max(1)).min(1), poolDepth: count.max(6), poolTriangles: count, voxelResolution: z.literal([64,96,128]), maxTrialMiB: positive
   }).refine(p => !(p.probeTrial && p.voxelTrial) && (!p.localTransport || p.correctVisibility) && p.stableFrames <= p.settleFrames &&
     p.scales[0] === 1 && p.scales.every((v,i) => !i || v < p.scales[i-1])),

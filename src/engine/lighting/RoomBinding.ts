@@ -2,10 +2,11 @@ import { DataTexture, DataUtils, HalfFloatType, RGBAFormat } from 'three/webgpu'
 import type { HouseMesh } from '../../library/HouseMesh';
 import type { LabStage } from '../LabStage';
 import { lighting } from './LightingPolicy';
+import type { Receiver } from './fireReceivers';
 import type { LightInput } from './solveRoom';
 
 const width = 128;
-export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number) {
+export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number, neighbours: Receiver[] = []) {
   if (!mesh.transport) return;
   const size = width * Math.ceil(mesh.transport.starts.length / width);
   const empty = () => new Uint16Array(size * 4);
@@ -55,6 +56,10 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number) {
     const key = JSON.stringify(input);
     if (key === last) return;
     last = key;
+    if (running && !pending) {
+      try { worker.postMessage({ cancel: true }); }
+      catch (error) { fail(String(error)); return; }
+    }
     pending = input;
     stage.lightJobs.add(request);
     wanted++;
@@ -86,7 +91,7 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number) {
     if (disposed) return;
     if (revision !== wanted) {
       stats.discarded++;
-      submit();
+      if (!timer) timer = window.setTimeout(submit, 1000 / lighting.dragHz);
       return;
     }
     const start = performance.now();
@@ -106,7 +111,8 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number) {
     stage.look();
   };
   try {
-    worker.postMessage({ transport: mesh.transport, parts: mesh.parts.map(({ slot, positions, indices }) => ({ slot, positions, indices })) });
+    worker.postMessage({ neighbours, transport: mesh.transport,
+      room: mesh.parts.find(part => part.slot === 'room')?.room, parts: mesh.parts.map(({ slot, positions, indices }) => ({ slot, positions, indices })) });
   } catch (error) {
     fail(String(error));
     map.dispose();

@@ -1,3 +1,4 @@
+import { nearbyCasters } from './lighting/nearbyCasters';
 import { bindRoom } from './lighting/RoomBinding';
 import * as THREE from 'three/webgpu';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
@@ -14,6 +15,7 @@ const MOST_OPEN = 3;
 
 /** One house of a scene that can be walked into. */
 export interface Visitable {
+  readonly shell?: HouseMesh;
   readonly recipe: HouseRecipe;
   /** Houses with the same name are copies of one design. */
   readonly design: string;
@@ -133,7 +135,8 @@ export class OpenHouses {
     }
     design.users += 1;
     const { shut } = house;
-    const binding = bindRoom(this.stage,design.object.meshes[0]!,shut.yaw);
+    const first = design.object.meshes[0]!;
+    const binding = first.transport && bindRoom(this.stage, first, shut.yaw, nearbyCasters(house, this.houses));
     const own = binding && createHouseObject(house.recipe,design.object.meshes,{roomMap:binding.map,geometrySource:design.object});
     const shown = own?.object ?? design.object.object.clone();
     const release = () => { binding?.dispose(); own?.dispose(); };

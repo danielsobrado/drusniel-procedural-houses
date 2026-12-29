@@ -33,6 +33,7 @@ test('only the newest live placement publishes and closing cancels pending work'
     stage.relight.forEach((refresh) => refresh());
     send(1);
     expect(stage.look).not.toHaveBeenCalled();
+    vi.runAllTimers();
     send(2);
     expect(stage.look).toHaveBeenCalledTimes(1);
     expect(binding.map.image.data![7]).toBe(15360);
