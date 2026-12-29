@@ -31,7 +31,7 @@ Check that the chosen room shows the activity area. Record any adjusted camera o
 
 ### Lighting across the three milestones
 
-Read [the house lighting plan](House-Lighting-Plan.md) alongside packages 01, 07 and 08. Implement G0–G2 on the cider house and synthetic controls, then G3 across the regional and village routes. Run G6 for every profile proposed for release. G4 and G5 are optional experiments with separate cost and visual gates. Keep their switches off by default. Record the effective rendering path in every capture and leave missing native evidence pending.
+Read [the house lighting plan](House-Lighting-Plan.md) alongside packages 01, 07 and 08. Follow the [step-by-step implementation guide](House-Lighting-Implementation.md) and update its evidence table as each step lands. Implement G0–G2 on the cider house and synthetic controls, then G3 across the regional and village routes. Run G6 for every profile proposed for release. G4 and G5 are optional experiments with separate cost and visual gates. Keep their switches off by default. Record the effective rendering path in every capture and leave missing native evidence pending.
 
 ## Implementation rules
 

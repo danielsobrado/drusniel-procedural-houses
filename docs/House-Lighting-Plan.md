@@ -6,6 +6,8 @@ At the Zuraldi inn, stand in the lane and look in. A strip of sun crosses the fl
 
 Those five observations decide which techniques earn a place in the Lab. Preserve direct sun, existing shafts and the cheap renderer. Make the main improvement a small, view-independent lighting solution for furnished houses. Compare it against GPU methods on the same shots. The expensive experiments can fail without holding up the rest of the Lab.
 
+**Start implementation with the [13-step guide](House-Lighting-Implementation.md).** It maps each phase to the files, build modes, fixtures and commands needed to verify it. Use this plan for the lighting equations and acceptance thresholds.
+
 ## Work queue
 
 | Order | Deliverable | Proof before enabling | State |
