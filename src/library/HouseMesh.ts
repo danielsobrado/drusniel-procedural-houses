@@ -101,16 +101,18 @@ export function partArrays(part: Omit<HousePart, 'occlusion'> & Partial<Pick<Hou
   return [part.samples, part.positions, part.normals, part.uvs, part.colors, part.occlusion, part.room, part.surface, part.indices, part.stones?.of, part.stones?.centres, part.stones?.heights].filter((array) => array !== null && array !== undefined);
 }
 
+type MeshBuffers = Pick<HouseMesh, 'parts'> & Partial<Pick<HouseMesh, 'transport' | 'eaves'>>;
+
 /** What a mesh takes in memory: its buffers. */
-export function meshBytes(mesh: Pick<HouseMesh, 'parts' | 'transport'>): number {
-  const buffers = new Set([...mesh.parts.flatMap(partArrays), ...Object.values(mesh.transport ?? {})].map(array => array.buffer));
-  return [...buffers].reduce((bytes, buffer) => bytes + buffer.byteLength, 0);
+export function meshBytes(mesh: MeshBuffers): number {
+  return houseTransferables([mesh]).reduce((bytes, buffer) => bytes + buffer.byteLength, 0);
 }
 
 /** The buffers of a mesh, to hand over to another thread without copying them. */
-export function houseTransferables(meshes: readonly HouseMesh[]): ArrayBuffer[] {
+export function houseTransferables(meshes: readonly MeshBuffers[]): ArrayBuffer[] {
   const buffers = new Set<ArrayBuffer>();
-  for (const { parts, transport } of meshes) {
+  for (const { parts, transport, eaves } of meshes) {
+    if (eaves) buffers.add(eaves.buffer as ArrayBuffer);
     if (transport) for (const data of Object.values(transport)) buffers.add(data.buffer);
     for (const part of parts) for (const array of partArrays(part)) buffers.add(array.buffer as ArrayBuffer);
   }

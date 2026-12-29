@@ -93,30 +93,44 @@ export function createHouseBuilder(options: HouseBuilderOptions = {}): HouseBuil
   let nextId = 1;
   let disposed = false;
 
-  function finish(lane: Lane, settle: (waiter: Waiter) => void): void {
+  function settle(job: Job, notify: (waiter: Waiter) => void): void {
+    open.delete(job.key);
+    for (const waiter of job.waiters) notify(waiter);
+    job.waiters.clear();
+  }
+
+  function retire(lane: Lane, error: unknown): void {
+    const index = lanes.indexOf(lane);
+    if (index < 0) return;
+    lanes.splice(index, 1);
     const { job } = lane;
     lane.job = undefined;
-    if (job) {
-      open.delete(job.key);
-      for (const waiter of job.waiters) settle(waiter);
-    }
-    pump();
+    lane.worker.terminate();
+    if (job) settle(job, (waiter) => waiter.reject(error));
   }
 
   function openLane(create: () => Worker): Lane {
     const lane: Lane = { worker: create(), job: undefined };
     lane.worker.onmessage = ({ data }: MessageEvent<HouseReply>) => {
-      if (data.id !== lane.job?.request.id) return;
-      if ('meshes' in data) for (const mesh of data.meshes) hand.put(keyAtHand(lane.job.request.recipe, mesh.level, lane.job.request.components, lane.job.request.interior, lane.job.request.pieces, lane.job.request.bake), mesh);
-      finish(lane, (waiter) => ('error' in data ? waiter.reject(new Error(data.error)) : waiter.resolve(data.meshes)));
+      const { job } = lane;
+      if (disposed || !job || data.id !== job.request.id) return;
+      const { recipe, components, interior, pieces, bake } = job.request;
+      if ('meshes' in data) {
+        for (const mesh of data.meshes) hand.put(keyAtHand(recipe, mesh.level, components, interior, pieces, bake), mesh);
+      }
+      lane.job = undefined;
+      settle(job, (waiter) => ('error' in data ? waiter.reject(new Error(data.error)) : waiter.resolve(data.meshes)));
+      pump();
     };
-    // A worker that broke is not trusted with the next house.
+    const failed = (message: string) => {
+      retire(lane, new Error(message));
+      pump();
+    };
     lane.worker.onerror = (event) => {
       event.preventDefault();
-      lane.worker.terminate();
-      lanes.splice(lanes.indexOf(lane), 1);
-      finish(lane, (waiter) => waiter.reject(new Error(event.message || 'The house worker failed to start.')));
+      failed(event.message || 'The house worker failed to start.');
     };
+    lane.worker.onmessageerror = () => failed('The house worker response could not be read.');
     lanes.push(lane);
     return lane;
   }
@@ -124,10 +138,17 @@ export function createHouseBuilder(options: HouseBuilderOptions = {}): HouseBuil
   function pump(): void {
     if (disposed || !createWorker) return;
     while (queue.length > 0) {
-      const lane = lanes.find(({ job }) => job === undefined) ?? (lanes.length < Math.max(1, workers) ? openLane(createWorker) : undefined);
-      if (!lane) return;
-      lane.job = queue.shift() as Job;
-      lane.worker.postMessage(lane.job.request);
+      let lane = lanes.find(({ job }) => job === undefined);
+      if (!lane && lanes.length >= Math.max(1, workers)) return;
+      const job = queue.shift()!;
+      try {
+        lane ??= openLane(createWorker);
+        lane.job = job;
+        lane.worker.postMessage(job.request);
+      } catch (error) {
+        if (lane) retire(lane, error);
+        else settle(job, (waiter) => waiter.reject(error));
+      }
     }
   }
 
@@ -174,6 +195,7 @@ export function createHouseBuilder(options: HouseBuilderOptions = {}): HouseBuil
         ? made : levels.map((level, index) => kept[index] ?? (made.find((mesh) => mesh.level === level) as HouseMesh)));
       if (!createWorker) {
         await Promise.resolve();
+        if (disposed) throw new Error('This house builder is closed.');
         signal?.throwIfAborted();
         const built = generateHouseLevels(recipe, missing, components, interior, bake);
         const made = pieces ? built.map(withPieces) : built;

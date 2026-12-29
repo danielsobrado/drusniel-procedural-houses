@@ -42,6 +42,8 @@ test('transport survives transfer and distinct cache keys', { timeout: 60000 }, 
   expect(houseKey('x', 'far', false, true, 'visible')).toBe(houseKey('x', 'far', false, true, 'transport'));
   const mesh = generateHouse(createHouseRecipe('house-cottage', { seed: 7 }), { interior: true, bake: 'transport' });
   const bytes = meshBytes(mesh);
+  expect(mesh.stats.bytes).toBe(bytes);
+  expect(houseTransferables([mesh])).toContain(mesh.eaves.buffer);
   const copy = structuredClone(mesh, { transfer: houseTransferables([mesh]) });
   expect(meshBytes(copy)).toBe(bytes);
   const { starts, weights, senders } = copy.transport!;
@@ -113,4 +115,17 @@ test('indexed segments agree with a direct triangle scan for arbitrary direction
     const actual=index.firstHit(a.toArray(),b.toArray())?.distance ?? Infinity;
     if((actual!==nearest && Math.abs(actual-nearest)>1e-7) || index.blocked(a.toArray(),b.toArray())!==Number.isFinite(nearest)) throw Error('Ray '+i);
   }
+});
+
+test('mixed-direction edge crossings see the same blocker from either side', () => {
+  const index = lightIndex([{
+    slot: 'stone',
+    positions: new Float32Array([0,0,-1, 0,0,1, 0,1,0, -1,-1,1, -1,1,1, 1,1,1]),
+    indices: new Uint16Array([0,1,2,3,4,5])
+  }]);
+  const a = [-0.125, 0.125, 0] as const;
+  const b = [0.125, -0.125, 0] as const;
+  expect(index.blocked(a,b)).toBe(true);
+  expect(index.blocked(b,a)).toBe(true);
+  expect(index.firstHit(a,b)?.offset).toBe(0);
 });

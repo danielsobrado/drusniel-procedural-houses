@@ -74,8 +74,8 @@ export function lightIndex(parts: readonly Surface[], flames: readonly boolean[]
     let ty = dy ? ((y + Number(dy > 0)) * cell - from[1]) / dy : Infinity;
     let tx = dx ? ((x + Number(dx > 0)) * cell - from[0]) / dx : Infinity;
     let tz = dz ? ((z + Number(dz > 0)) * cell - from[2]) / dz : Infinity;
-    const check = (i: number, k: number) => {
-      const ids = columns.get(key(i, y, k));
+    const check = (i: number, h: number, k: number) => {
+      const ids = columns.get(key(i, h, k));
       if (!ids) return;
       for (const id of ids) {
         if (visited[id] === visit) continue;
@@ -103,27 +103,29 @@ export function lightIndex(parts: readonly Surface[], flames: readonly boolean[]
       }
     };
     for (;;) {
-      check(x, z);
+      check(x, y, z);
       if (any && face >= 0) break;
       const next = Math.min(tx, ty, tz);
       if (!(next <= distance)) break;
-      if (next === ty) {
-        y += Math.sign(dy);
-        ty += cell / Math.abs(dy);
-        check(x, z);
+      const crossX = next === tx, crossY = next === ty, crossZ = next === tz;
+      const nx = x + (crossX ? Math.sign(dx) : 0);
+      const ny = y + (crossY ? Math.sign(dy) : 0);
+      const nz = z + (crossZ ? Math.sign(dz) : 0);
+      // A face touching an edge or corner can be indexed in any incident cell.
+      if (crossX && (crossY || crossZ)) check(nx, y, z);
+      if (crossY && (crossX || crossZ)) check(x, ny, z);
+      if (crossZ && (crossX || crossY)) check(x, y, nz);
+      if (crossX && crossY && crossZ) {
+        check(nx, ny, z);
+        check(nx, y, nz);
+        check(x, ny, nz);
       }
-      if (tx === tz) {
-        check(x + Math.sign(dx), z);
-        check(x, z + Math.sign(dz));
-      }
-      if (next === tx) {
-        x += Math.sign(dx);
-        tx += cell / Math.abs(dx);
-      }
-      if (next === tz) {
-        z += Math.sign(dz);
-        tz += cell / Math.abs(dz);
-      }
+      if (crossX) tx += cell / Math.abs(dx);
+      if (crossY) ty += cell / Math.abs(dy);
+      if (crossZ) tz += cell / Math.abs(dz);
+      x = nx;
+      y = ny;
+      z = nz;
     }
     if (face < 0) return null;
     const owner = owners[face]!,

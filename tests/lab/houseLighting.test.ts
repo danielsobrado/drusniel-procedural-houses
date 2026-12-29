@@ -53,3 +53,29 @@ test('open arches share furnishing, free failed preparation and allow retry', as
   await scene.show(recipe, 'near', 'second');
   expect(binding.dispose).toHaveBeenCalledTimes(2);
 });
+
+test('a profile switch during compilation cannot replace the newer room', async () => {
+  vi.clearAllMocks();
+  let finish!: () => void;
+  const compiling = new Promise<void>((resolve) => { finish = resolve; });
+  const stage = {
+    scene: new Scene(), still: true, bake: 'transport', invalidate: vi.fn(),
+    prepare: vi.fn().mockReturnValueOnce(compiling).mockResolvedValue(undefined)
+  };
+  const recipe = { edits: { cuts: [{ kind: 'arch' }] } } as unknown as HouseRecipe;
+  const build = vi.fn().mockResolvedValue([{ interior: { rooms: [{}] } }]);
+  const scene = new HouseScene(stage as unknown as LabStage, { build } as unknown as HouseBuilder);
+  await scene.show(recipe, 'near', 'first');
+  const old = scene.furnish();
+  await vi.waitFor(() => expect(stage.prepare).toHaveBeenCalledOnce());
+  stage.bake = 'visible';
+  await scene.show(recipe, 'near', 'second');
+  await scene.furnish();
+  expect(build.mock.calls.at(-1)?.[1].bake).toBe('visible');
+  expect(scene.object?.object.visible).toBe(false);
+  const drawCount = stage.invalidate.mock.calls.length;
+  finish();
+  await old;
+  expect(stage.invalidate).toHaveBeenCalledTimes(drawCount);
+  expect(binding.dispose).toHaveBeenCalledOnce();
+});

@@ -130,7 +130,7 @@ function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interi
     stats: {
       triangles: parts.reduce((sum, { indices }) => sum + indices.length / 3, 0),
       vertices: parts.reduce((sum, { positions }) => sum + positions.length / 3, 0),
-      bytes: meshBytes({ parts, transport: furnished?.transport }),
+      bytes: meshBytes({ parts, eaves, transport: furnished?.transport }),
       stones: house.stones,
       buildMs: Object.values(steps).reduce((sum, ms) => sum + ms, 0),
       steps
