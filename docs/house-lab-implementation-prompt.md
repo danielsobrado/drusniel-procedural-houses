@@ -29,6 +29,10 @@ Check that the chosen room shows the activity area. Record any adjusted camera o
 
 **Milestone 3 — Roll out and verify.** Complete 07 and 08 across all ten regional kits. Include common homes, shops, landmarks and the less visible parts of buildings. Review the rear, underside, stairs and service spaces. Check the cathedral for a functional nave and the smithy for a usable forge. Compare whole streets in grayscale and in color. Reject repeated layouts disguised by palette changes. Validate 16- and 40-house villages, doorway transitions, native performance, memory recovery and the packaged library.
 
+### Lighting across the three milestones
+
+Read [the house lighting plan](House-Lighting-Plan.md) alongside packages 01, 07 and 08. Implement G0–G2 on the cider house and synthetic controls, then G3 across the regional and village routes. Run G6 for every profile proposed for release. G4 and G5 are optional experiments with separate cost and visual gates. Keep their switches off by default. Record the effective rendering path in every capture and leave missing native evidence pending.
+
 ## Implementation rules
 
 - Treat the three lead scenes as test fixtures. Put design decisions in validated YAML profiles and shared procedural rules. Avoid branches keyed to a showcase seed, camera, lighting setup or preset ID. Keep the two generator paths compatible. Build on existing roof junctions, shape chemistry, craft helpers, weather, room lighting, workers and caches.

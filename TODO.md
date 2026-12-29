@@ -24,7 +24,7 @@ What was left open on 2026-12-28, after the places of goblins, orcs and dragons.
       the building one walks up to.
 - [ ] The high hut with the winding stair has no room inside. The mud hut has one.
 - [ ] Huts on piles cannot be pulled wider, because their decks would not follow.
-- [ ] A pool of light lies on the ground or water under a deck, never on the deck itself, and shines through slabs of burnt ground.
+- [ ] [G1 in the lighting plan](docs/House-Lighting-Plan.md) covers this bug. A pool of light lies on the ground or water under a deck, never on the deck itself, and shines through slabs of burnt ground.
 - [ ] Waterwheels do not turn, and animals stand still.
 - [ ] The land round a place is the plain of the Lab: the bog ends at its bank, and the stream of the fort at a heap of stones. Let a place bring its own land.
 - [ ] The dragon's den is one bare vault. It could use a ledge, a bend and light on the hoard.
@@ -32,6 +32,7 @@ What was left open on 2026-12-28, after the places of goblins, orcs and dragons.
 
 ## Looks
 
+- [ ] Follow the [house lighting plan](docs/House-Lighting-Plan.md) for room bounce, window continuity and performance checks on both rendering backends.
 - [ ] Walls of ice look like pale stone from afar.
 - [ ] Every region has the same four plans for its ruins, and no rubble round them.
 - [ ] Villages keep their paving in the desert and on ice.

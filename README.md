@@ -125,7 +125,7 @@ changed: see [using the library](docs/library.md) and [a complete example](examp
 
 ## Working on it
 
-See the [quality and performance roadmap](docs/Drusniel-House-Lab-Roadmap.md) and the [implementation prompt](docs/house-lab-implementation-prompt.md) for the next stages of the Lab.
+See the [quality and performance roadmap](docs/Drusniel-House-Lab-Roadmap.md), the [house lighting plan](docs/House-Lighting-Plan.md) and the [implementation prompt](docs/house-lab-implementation-prompt.md) for the next stages of the Lab.
 
 ```bash
 npm run verify

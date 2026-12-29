@@ -8,6 +8,8 @@
 
 **Start with three complete, walkable scenes.** Use the same high standard at the end of a lane, on the doorstep, inside the door and close to a work surface. Develop exterior and interior together. Start this work as soon as the baseline cameras are fixed, before the general editor rollout.
 
+**Lighting update · 29 December 2026.** The [house lighting plan](House-Lighting-Plan.md) expands packages 01, 07 and 08. Start with the raised-deck and sealed-room checks, then test light reflected from real surfaces in the cider house. The plan includes the implementation order, cost model, fallback paths and release checks. The work is pending.
+
 ## Three scenes to set the quality bar
 
 ### Scene A · Rain stops at the Zuraldi cider house
@@ -406,7 +408,7 @@ Extend `config/shapes/cities/*.yml` and `config/craftsmanship.yaml`. Keep numeri
 - Extend `buildInterior.ts` from four furniture lists to room roles assigned by use, floor, entry, window, hearth and room connectivity. A cathedral gets a nave with a clear axis, pews, lectern, side candles and sanctuary. A bakery gets oven, flour bin, bench and cooling rack. A tavern gets service counter, casks, seating groups and private upstairs space where available. A smithy gets a forge, anvil and work clearances. Reconcile existing built-in benches and forges from `ShapeInterior.js` before adding more. Give small rooms one clear use.
 - In `furnishRoom.ts` retain the existing door, stair and route clearances. Place the activity anchor first. Reject candidates outside the floor, across a door swing, over stairs or lacking headroom. Score the rest from 0 to 1 with 0.35 functional adjacency, 0.25 access, 0.20 suitable light, 0.15 wall fit and 0.05 variation. Use stable IDs to break ties. If nothing fits, drop optional objects before changing access.
 - Make the room tell one small story. Generate groups of objects with a shared purpose, such as a half-laid meal, a boot repair or bread cooling. Keep empty work space and leave some shelves partly bare. Use support polygons and a local frame for every table, shelf, hook and wall bracket. Fit each object footprint inside its support with an edge margin. Compute resting height on the actual finished surface. Reject unsupported overhangs, floating handles and penetrations. Add a soft contact patch at the foot of a cup or under a stack using the parent surface, with no free-floating decal planes.
-- **Lighting continuity.** Feed room use, window ownership, shutter state and occupied hours to both `windowGlass.js` and the room light bake. Group windows by room so a single inn never lights every pane uniformly. Use the accepted exterior light state when the open model replaces the shut one. Let a wall block light from another room. Reuse the existing `roomLight.ts` sky and fire information, with a small ambient tint from the largest nearby surfaces. Start with one local emitter accent for the nearest hearth. Bake secondary energy. Keep the edge of a flame bright while nearby stone stays readable. Dust appears only inside a beam. Use the same exposure transition in both directions and test a fast turn at the door.
+- **Lighting continuity.** Follow [G0–G3 and G6](House-Lighting-Plan.md) for visible windows, fire, shadows, room colour and transitions. Share one lighting state between the street and the room. Preserve the current bake as a fallback and test how much light crosses a sealed wall. Review the cider house, Frostgard inn and Grukmar decks from both sides of the entrance.
 
 ### Streets and atmosphere
 
@@ -416,6 +418,10 @@ Extend `config/shapes/cities/*.yml` and `config/craftsmanship.yaml`. Keep numeri
 - `VillageScene.ts` currently selects up to seven ordinary house designs before the centerpiece and props. Keep shared base geometry, assign per-copy finish, shutter tint, light state and small accessory choices from stable placement IDs. Reorder any instance attributes with matrices during culling. Transfer those choices to the open model. Build structural variants as separate reusable designs, never a unique full material set per dwelling. Penalize consecutive copies of the same silhouette where another fits.
 
 ## 9. Performance, release and quality controls · 08
+
+### Lighting budget
+
+Use the [lighting plan](House-Lighting-Plan.md) to measure the active house and the 16- and 40-house Lab routes at fixed scale. Report the cost of each pass. Keep screen-space reflections, probe grids and voxel lighting opt-in until each beats the cheaper path in the same view. Keep the direct renderer available for rollback.
 
 ### Preserve quality while moving
 
