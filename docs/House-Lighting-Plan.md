@@ -1,6 +1,8 @@
 # Light through a doorway
 
-Implementation plan for global illumination in the [House Lab roadmap](Drusniel-House-Lab-Roadmap.md), packages 01, 07 and 08. Reviewed against [fac443c](https://github.com/danielsobrado/drusniel-procedural-houses/tree/fac443cf9a5ff845beae74c199896b6c86a7c50e) on 29 December 2026. **Proposed work. No rendering change or hardware result is implied.** All new thresholds below are starting acceptance targets.
+Lighting candidates are opt-in. See [implementation evidence](House-Lighting-Implementation.md#implementation-evidence) and [visual QA](House-Lighting-Visual-QA.md).
+
+Implementation plan for global illumination in the [House Lab roadmap](Drusniel-House-Lab-Roadmap.md), packages 01, 07 and 08. Reviewed against [fac443c](https://github.com/danielsobrado/drusniel-procedural-houses/tree/fac443cf9a5ff845beae74c199896b6c86a7c50e) on 29 December 2026. **Design targets. Hardware acceptance remains pending.** All new thresholds below are starting acceptance targets.
 
 At the Zuraldi inn, stand in the lane and look in. A strip of sun crosses the floor. The underside of the cask catches a little of the floor's colour. Turn until the window leaves the screen. The cask should keep that colour. Move the window and the patch should move. Close the opening and the patch should disappear. At night a lamp on a raised platform should light the boards and leave the water beneath them dark.
 

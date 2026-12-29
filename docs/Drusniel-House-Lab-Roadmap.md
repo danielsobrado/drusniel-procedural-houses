@@ -1,5 +1,7 @@
 # Drusniel House Lab · Quality and performance roadmap
 
+Lighting candidates are opt-in. See [implementation evidence](House-Lighting-Implementation.md#implementation-evidence) and [visual QA](House-Lighting-Visual-QA.md).
+
 **Review date** 26 December 2026  |  **Source** [main at d16af79](https://github.com/danielsobrado/drusniel-procedural-houses/tree/d16af79a8e8c860603f6489ac6676f515219953b)  |  **Package** 0.2.0-beta.1
 
 **Pictures** of each version, with their weak points, are in [docs/review](review/README.md).

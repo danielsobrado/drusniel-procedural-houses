@@ -36,6 +36,9 @@ try {
     await writeFile(out + '/view.jpg', result.image);
     Object.assign(report, { shot, view: result.report, errors: result.errors });
     const { backend, bake } = result.report.record;
+    const stats = result.report.record.lightStats;
+    if (stats.failures || result.report.record.pendingLights) throw Error('Room lighting failed or remains pending');
+    if (args.case === 'inn' && bake === 'transport' && (!stats.active || !stats.published || !result.report.record.samples || result.report.record.droppedRooms.length)) throw Error('No active room transport result');
     if (result.errors.length) throw Error(result.errors.join('\n'));
     if (backend !== (args.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2')) throw Error('Requested backend unavailable');
     if (!args.trial && ['balanced', 'high', 'ultra'].includes(args.profile) && bake !== 'transport') throw Error('Profile downgraded');

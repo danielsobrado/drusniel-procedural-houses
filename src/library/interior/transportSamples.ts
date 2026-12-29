@@ -1,10 +1,12 @@
 import { Triangle, Vector3 } from 'three';
+import { samples } from './surfaceSamples';
 import type { OpenPart } from '../meshPieces';
 import { lightIndex, type Point } from './lightIndex';
 import type { LitRoom } from './roomLight';
 import cfg from './roomTransport.generated.json';
 
 export interface Transport {
+  droppedRooms?: Uint32Array;
   sky?: Float32Array;
   fireStarts?: Uint32Array;
   fireIds?: Uint32Array;
@@ -18,54 +20,6 @@ export interface Transport {
   weights: Float32Array;
 }
 
-function samples(parts: readonly OpenPart[], lights: readonly Uint8Array[], cell: number) {
-  const positions: number[] = [],
-    normals: number[] = [],
-    diffuse: number[] = [],
-    illumination: number[] = [];
-  const dot = Math.cos((cfg.maxNormalDegrees * Math.PI) / 180);
-  const roomIds: number[] = [];
-  let overflow = false;
-  const ids = parts.map(({ positions: xyz, normals: n, colors, surface, slot, samples: owners }, part) => {
-    const cells = new Map<string, number[]>();
-    const light = lights[part]!;
-    const out = new Uint16Array(xyz.length / 3);
-    if (slot === 'glow' || slot === 'recess' || slot === 'water' || slot === 'foliage') return out;
-    const normal = new Vector3();
-    for (let i = 0; i < out.length; i++) {
-      if (light[i * 2] === 255 || light[i * 2 + 1] === 255) continue;
-      const j = i * 3;
-      normal.fromArray(n, j).normalize();
-      const key = [owners?.[i], Math.floor(xyz[j]! / cell), Math.floor(xyz[j + 1]! / cell), Math.floor(xyz[j + 2]! / cell), surface?.[4 * i + 2]].join(
-        '/'
-      );
-      const list = cells.get(key) ?? [];
-      const found = list.find((k) => normal.x * normals[k * 3]! + normal.y * normals[k * 3 + 1]! + normal.z * normals[k * 3 + 2]! >= dot);
-      if (found !== undefined) {
-        out[i] = found + 1;
-        continue;
-      }
-      if (positions.length >= 3 * cfg.maxSamples) {
-        overflow = true;
-        continue;
-      }
-      list.push(positions.length / 3);
-      cells.set(key, list);
-      out[i] = positions.length / 3 + 1;
-      roomIds.push((owners?.[i] ?? 0) - 1);
-      illumination.push(light[i * 2]!, light[i * 2 + 1]!);
-      normals.push(normal.x, normal.y, normal.z);
-      const metal = (surface?.[i * 4 + 1] ?? (slot === 'metal' ? 255 : 0)) / 255;
-      for (let k = 0; k < 3; k++) {
-        positions.push(xyz[j + k]! + normal.getComponent(k) * cfg.epsilonM * 2);
-        diffuse.push(Math.min(0.9, Math.max(0, colors?.[j + k] ?? 0.45) * (1 - metal)));
-      }
-    }
-    return out;
-  });
-  return { positions, normals, diffuse, illumination, ids, overflow, roomIds };
-}
-
 function inverseBase2(value: number) {
   let out = 0,
     weight = 0.5;
@@ -74,8 +28,8 @@ function inverseBase2(value: number) {
 }
 
 export function transportSamples(parts: readonly OpenPart[], lights: readonly Uint8Array[], rooms: readonly LitRoom[]) {
-  let data = samples(parts, lights, cfg.cellM);
-  if (data.overflow) data = samples(parts, lights, cfg.retryCellM);
+  let data = samples(parts, lights, rooms, cfg.cellM);
+  if (data.overflow) data = samples(parts, lights, rooms, cfg.retryCellM);
   const { positions, normals, diffuse, illumination, ids } = data;
   const index = lightIndex(
     parts,
@@ -180,6 +134,7 @@ export function transportSamples(parts: readonly OpenPart[], lights: readonly Ui
     starts.push(senders.length);
   }
   const transport: Transport = {
+    droppedRooms: new Uint32Array(data.dropped),
     sky,
     fireStarts: new Uint32Array(fireStarts),
     fireIds: new Uint32Array(fireIds),

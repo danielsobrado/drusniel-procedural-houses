@@ -12,14 +12,18 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number) {
   let back = empty();
   const map = new DataTexture(empty(), width, size / width, RGBAFormat, HalfFloatType);
   map.needsUpdate = true;
+  const stats = stage.lightStats;
   let worker: Worker;
   try {
     worker = new Worker(new URL('./room.worker.ts', import.meta.url), { type: 'module' });
   } catch (error) {
+    stats.failures++;
     map.dispose();
     console.warn('Room worker unavailable, using the baked result', error);
     return;
   }
+  stats.active++;
+  stats.bytes += back.byteLength * 2;
   let wanted = 0,
     running = false,
     disposed = false,
@@ -57,6 +61,9 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number) {
     if (!timer && !running) timer = window.setTimeout(submit, wanted === 1 ? 0 : 1000 / lighting.dragHz);
   }
   function stop() {
+    if (disposed) return;
+    stats.active--;
+    stats.bytes -= back.byteLength * 2;
     disposed = true;
     clearTimeout(timer);
     worker.terminate();
@@ -65,6 +72,7 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number) {
   }
   function fail(message: string) {
     if (disposed) return;
+    stats.failures++;
     console.warn('Room lighting reverted to the baked result', message);
     stop();
     map.image.data!.fill(0);
@@ -77,10 +85,12 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number) {
     running = false;
     if (disposed) return;
     if (revision !== wanted) {
+      stats.discarded++;
       submit();
       return;
     }
-    if (result.length !== mesh.transport!.positions.length || !result.every(Number.isFinite)) return fail('Invalid room texture');
+    const start = performance.now();
+    if (!(result instanceof Float32Array) || result.length !== mesh.transport!.positions.length || !result.every(Number.isFinite)) return fail('Invalid room texture');
     for (let j = 0; j < result.length; j += 3) {
       const dst = (j / 3 + 1) * 4;
       for (let c = 0; c < 3; c++) back[dst + c] = DataUtils.toHalfFloat(Math.max(0, Math.min(65504, result[j + c]!)));
@@ -90,6 +100,8 @@ export function bindRoom(stage: LabStage, mesh: HouseMesh, yaw: number) {
     map.image.data = back;
     back = old as Uint16Array<ArrayBuffer>;
     map.needsUpdate = true;
+    stats.published++;
+    stats.peakPublishMs = Math.max(stats.peakPublishMs, performance.now() - start);
     stage.lightJobs.delete(request);
     stage.look();
   };

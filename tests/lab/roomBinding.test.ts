@@ -19,6 +19,7 @@ test('only the newest live placement publishes and closing cancels pending work'
   vi.stubGlobal('window', globalThis);
   try {
     const stage = {
+      lightStats: {published:0, discarded:0, failures:0, active:0, bytes:0, peakPublishMs:0},
       lightJobs: new Set(),
       relight: new Set<() => void>(),
       look: vi.fn(),
@@ -41,6 +42,7 @@ test('only the newest live placement publishes and closing cancels pending work'
     binding.dispose();
     send(3);
     expect(stage.look).toHaveBeenCalledTimes(1);
+    expect(stage.lightStats).toMatchObject({published:1, discarded:1, failures:0, active:0, bytes:0});
     expect(terminate).toHaveBeenCalledOnce();
     expect(stage.relight.size + stage.lightJobs.size).toBe(0);
   } finally {

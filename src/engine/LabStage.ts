@@ -35,6 +35,7 @@ export type FrameTask = (seconds: number) => boolean;
 
 /** The renderer, the land and the light. What stands on it is somebody else's concern. */
 export class LabStage {
+  public readonly lightStats = { published: 0, discarded: 0, failures: 0, active: 0, bytes: 0, peakPublishMs: 0 };
   public readonly relight = new Set<() => void>();
   public readonly lightJobs = new Set<() => void>();
   public get bake() { return bakeFor(this.drawnWith.backend === 'WebGPU'); }

@@ -1,5 +1,5 @@
 import type { App } from '../app/App';
-import { intoFrame, outOfFrame } from '../engine/walkGround';
+import { doorRoute } from './doorRoute';
 import { lightIndex } from '../library/interior/lightIndex';
 import { solveRoom } from '../engine/lighting/solveRoom';
 
@@ -30,23 +30,16 @@ export function boxControl() {
 export async function replayLighting(app: App, frames: number) {
   const { stage, walk } = app.tools;
   const entry = walk?.open[0];
-  const room = entry?.source.interior.rooms.find((r) => r.openings.some((o) => o.kind !== 'window'));
-  const door = room?.openings.find((o) => o.kind !== 'window');
-  if (walk && !door) throw Error('No doorway for this route');
+  if (walk && !entry) throw Error('No open house for the walk');
+  const route = entry && doorRoute(entry,app.walkPlan().land);
   const camera = stage.camera.clone();
   const trace = [];
   let last = performance.now();
   for (let frame = -120; frame < frames; frame++) {
     const t = (Math.max(0, frame) * 600) / frames;
-    if (entry && room && door && walk) {
-      const [nx, nz] = door.normal;
-      const distance = t < 150 ? 5 - (t * 4) / 150 : t < 240 ? 1 - ((t - 150) * 2) / 90 : t < 450 ? -1 : -1 + ((t - 450) * 6) / 150;
-      const yaw = Math.atan2(nx, nz) + entry.source.yaw + Math.PI * Math.min(1, Math.max(0, (t - 240) / 120), Math.max(0, (450 - t) / 90));
-      const [x, z] = outOfFrame(entry.obstacle, door.centre[0] + nx * distance, door.centre[2] + nz * distance);
-      const [localX, localZ] = intoFrame(entry.obstacle, x, z);
-      if (distance < -0.9 && (localX < room.bounds[0] || localX > room.bounds[2] || localZ < room.bounds[1] || localZ > room.bounds[3]))
-        throw Error('Route misses the selected room');
-      walk.body.stand({ x, z, yaw }, room.floor + (entry.source.y ?? 0));
+    if (route && walk) {
+      const pose = route[Math.floor(t)]!;
+      walk.body.stand(pose,pose.foot);
     } else {
       stage.rig.set({
         position: camera.position.toArray(),

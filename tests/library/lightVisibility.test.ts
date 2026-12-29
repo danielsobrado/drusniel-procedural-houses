@@ -74,3 +74,19 @@ test('each emitter can be extinguished independently without resampling', () => 
   const red = (firePower: number[]) => solveRoom(data, { sun: [0, 1, 0], power: [0, 0, 0], daylight: [0, 0, 0], dusk: 0, firePower })[0];
   expect([red([0, 0]), red([1, 0]), red([0, 1]), red([1, 1])]).toEqual([0, 0.25, 0.5, 0.75]);
 });
+
+test('disconnected surfaces in one cell keep distinct IDs and overflow falls back by room',async()=>{
+  const { samples } = await import('../../src/library/interior/surfaceSamples');
+  const part = {
+    slot:'wood', positions:new Float32Array([0,0,0, 0.1,0,0, 0,0,0.1, 0,0.03,0, 0.1,0.03,0, 0,0.03,0.1]),
+    normals:new Float32Array(Array(6).fill([0,1,0]).flat()), samples:new Uint16Array(6).fill(1),
+    indices:new Uint16Array([0,1,2,3,4,5])
+  } as const;
+  const run = (limit:number) => samples([part as unknown as import('../../src/library/meshPieces').OpenPart], [new Uint8Array(12)],
+    [{plan:{openings:[]}} as unknown as import('../../src/library/interior/roomLight').LitRoom],0.25,limit);
+  expect([...run(2).ids[0]!]).toEqual([1,1,1,2,2,2]);
+  const capped=run(1);
+  expect(capped.dropped).toEqual([0]);
+  expect(capped.positions).toHaveLength(0);
+  expect([...capped.ids[0]!]).toEqual([0,0,0,0,0,0]);
+});

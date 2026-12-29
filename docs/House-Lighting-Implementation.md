@@ -1,6 +1,6 @@
 # Implement lighting in the House Lab
 
-Use this checklist alongside the [lighting design, equations and acceptance gates](House-Lighting-Plan.md). It is based on [674d58f](https://github.com/danielsobrado/drusniel-procedural-houses/tree/674d58f5ce0361c0bbbb387964e825f40be7037e). All boxes are open. Paths in backticks below are relative to the repository root. New modules, switches and test commands are proposed until the corresponding step lands.
+Use this checklist alongside the [lighting design, equations and acceptance gates](House-Lighting-Plan.md). It is based on [674d58f](https://github.com/danielsobrado/drusniel-procedural-houses/tree/674d58f5ce0361c0bbbb387964e825f40be7037e). See the [visual QA guide](House-Lighting-Visual-QA.md) for the live commands and the evidence table below for current coverage. An open checkbox means at least one requirement or proof is outstanding. Paths are relative to the repository root.
 
 **First deliverable.** A torch above a deck lights the boards. A second lamp behind a partition cannot change the first room. Prove both with the direct renderer before adding GPU passes. Then make the floor return coloured light to the walls and underside of furniture.
 
@@ -196,12 +196,24 @@ npm run pack:check
 - [ ] Inspect both GLB variants in a separate viewer. Test the packed [consumer example](../examples/three-village/main.ts) with and without textures. Check package entries and worker chunks for accidental renderer or postprocessing dependencies.
 - [ ] Disable features through YAML, regenerate, rebuild and reload an old recipe. Compare geometry, lighting, walking, export and worker behaviour against the control. Restore only features backed by evidence. Update the lighting plan and general roadmap together.
 
-| Work | Implementation commit | Tests and capture evidence | Release status |
-|---|---|---|---|
-| 01–02 · Control and renderer | — | — | Pending |
-| 03–04 · Visibility and receivers | — | — | Pending |
-| 05–08 · Bake, solve and materials | — | — | Pending |
-| 09–10 · Village and replay | — | — | Pending |
-| 11 · Screen effects | — | — | Optional, off |
-| 12 · Probes and voxels | — | — | Optional, off |
-| 13 · Package and native acceptance | — | — | Pending |
+## Implementation evidence
+
+The first implementation is [9ad3b6e](https://github.com/danielsobrado/drusniel-procedural-houses/commit/9ad3b6e89a5c9807ce0f6dd90e523fc18a6958cf). The follow-up adds sample isolation, whole-room fallback, worker counters and doorway validation. All production feature switches remain off. The thresholds above are release gates.
+
+| Step | Delivered | Remaining work before acceptance |
+|---|---|---|
+| 01 | Browser control with backend, bake and framing records. Matching legacy and visible software WebGL 2 cottage exterior, seed 7, 640×480. | Full multi-seed baseline for lead scenes on native devices. |
+| 02 | Validated YAML, development overrides, shared draw method and portrait restoration. | Complete the profile UI, tier recovery and device-loss checks. |
+| 03 | 10,000 analytic ray comparisons, finite endpoints, rotated deck and partition control. | Randomized triangle oracle, stacked rooms, shutter and arch fixtures. |
+| 04 | Local 3D index, five opening samples, finite lamp checks and batched receiver tests. | Exact receiver clipping and role filtering, effective spread, fitted aperture outlines, neighbours and mixed-edge subdivision. |
+| 05 | Mode-aware build, worker and cache keys, transfer and size accounting. | Stress partial hits, eviction, cancellation and concurrent subscribers. |
+| 06 | Per-room connected-surface grouping, coarse retry, whole-room fallback, source weights and sparse barycentric links. | Validate aperture provenance, weather-dependent reflectance and repeatability after undo. |
+| 07 | One diffuse bounce, placement-local worker, coalescing, stale result rejection, double CPU buffers and a half-float texture. | Neighbouring casters, sliced cancellation, budgeted GPU publication and blend. |
+| 08 | Vertex lookup and validity fallback in both material paths. Open placements share static geometry. | Native shader validation, environment isolation, complete failure recovery and material comparisons. |
+| 09 | Relight on changed inputs, occupied-house pinning and proximity rechecks. | Arrival-based scheduling, per-copy closed-window continuity and compound interior subdivision. |
+| 10 | Deterministic traces, collision-checked straight doorway route, street pan, counters and a late-worker test. | Cold streaming route, full failure injection, linear readback and independent slow solver. |
+| 11 | Isolated half-resolution contact and reflection stills. | Validate identity and alpha, then decide on compositing and temporal history from native evidence. |
+| 12 | Static proxies, incremental probe grid and memory-gated voxel stills. | Validate source parity, coverage, cancellation, measured cost and leaks. |
+| 13 | Configuration and type checks, app and library builds, focused tests and [release procedure](House-Lighting-Visual-QA.md). | Full package, native hardware, art and rollback sign-off. |
+
+Seven focused tests passed across the three files listed in the QA guide. The cottage generation and transfer test took about 21 seconds in the development environment. This includes generation and copying and is a warning about latency. Measure the cold build separately. The software WebGPU attempt failed during buffer allocation. No native WebGPU, physical phone, accuracy or performance pass is claimed.
