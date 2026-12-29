@@ -2,6 +2,7 @@ import type { Transport } from '../../library/interior/transportSamples';
 import { lightIndex, type LightIndex, type Surface } from '../../library/interior/lightIndex';
 import { solveSlices, type LightInput } from './solveRoom';
 import { receivers, type Receiver } from './fireReceivers';
+import { roomTexels } from './roomTexels';
 import { lighting } from './LightingPolicy';
 
 type Request = { parts: Surface[]; transport: Transport; neighbours: Receiver[]; room?: Uint8Array }
@@ -37,7 +38,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
       setTimeout(run,0);
       return;
     }
-    const result = step.value;
+    const result = roomTexels(step.value);
     self.postMessage({revision,result},{ transfer: [result.buffer] });
   }
   run();

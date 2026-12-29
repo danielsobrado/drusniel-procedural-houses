@@ -83,13 +83,13 @@ export function transportSamples(parts: readonly OpenPart[], lights: readonly Ui
             direction.normalize();
             const facing = n.dot(direction),
               leaving = nx * direction.x + nz * direction.z;
-            if (facing <= 0 || leaving <= 0 || index.firstHit(origin, target)) continue;
+            if (facing <= 0 || leaving <= 0 || index.blocked(origin, target)) continue;
             amount += ((facing * leaving * area) / (Math.PI * d2 + area)) * (kind === 'window' ? cfg.glassTransmission : 1);
           }
       }
       sky[row] = Math.min(1, amount);
       room.lights.forEach(({ at, strength }, id) => {
-        if (strength <= 0 || index.firstHit(origin, at)) return;
+        if (strength <= 0 || index.blocked(origin, at)) return;
         direction.fromArray(at).sub(point.fromArray(origin));
         const d2 = direction.lengthSq();
         const facing = Math.max(0.12, (n.dot(direction) * 0.75) / Math.sqrt(d2 + 0.0001) + 0.25);

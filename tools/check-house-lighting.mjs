@@ -27,7 +27,8 @@ const shot = { backend: args.backend, lighting: args.profile, trial: args.trial,
 try {
   if (args.case === 'box') {
     report.control = await lab.box(shot);
-    report.scope = 'CPU partition and transfer control only';
+    report.scope = 'CPU partition, transfer and 32-point indirect reference';
+    if (!report.control.accuracy.passed) throw Error('Room reference exceeded lighting tolerances');
   } else {
     if (args.case === 'deck') Object.assign(shot, { design: args.design ?? 'grukmar-goblin-place-bog-village', time: 'night' });
     if (args.case === 'inn') Object.assign(shot, { design: args.design ?? 'zuraldi-inn-tavern', inside: { room: 0 }, time: 'morning' });
@@ -41,6 +42,7 @@ try {
     if (args.case === 'inn' && bake === 'transport' && (!stats.active || !stats.published || !result.report.record.samples || result.report.record.droppedRooms.length)) throw Error('No active room transport result');
     if (result.errors.length) throw Error(result.errors.join('\n'));
     if (backend !== (args.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2')) throw Error('Requested backend unavailable');
+    if (!args.trial && result.report.record.lighting.effective !== args.profile) throw Error('Requested lighting profile unavailable');
     if (!args.trial && ['balanced', 'high', 'ultra'].includes(args.profile) && bake !== 'transport') throw Error('Profile downgraded');
     if (!args.trial && args.case !== 'deck') {
       const { trace, errors } = await lab.replay(shot, args.frames);

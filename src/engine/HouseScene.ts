@@ -154,7 +154,7 @@ export class HouseScene {
       const [mesh] = await this.builder.build(house.recipe, { interior: true, signal, bake: stage.bake });
       if (signal.aborted || !mesh?.interior?.rooms.length) return;
       const binding = bindRoom(stage,mesh,0);
-      const object = createHouseObject(house.recipe, [mesh], { shafts: this.shafts, roomMap:binding?.map });
+      const object = createHouseObject(house.recipe, [mesh], { shafts: this.shafts, roomMap:binding?.map, roomBlend:binding?.blend });
       const furnished = { object, source: { interior: mesh.interior, walk: createHouseWalkMap(mesh), x: 0, y: this.height, z: 0, yaw: 0 } };
       await stage.prepare(object.object).catch(error => { binding?.dispose(); object.dispose(); throw error; });
       // Rooms are seen when the last tile lies.

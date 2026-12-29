@@ -7,6 +7,7 @@ import { icon } from './icons';
 import { scrubField, ScrubFields, syncScrubField } from './ScrubFields';
 
 export interface InspectorHost {
+  lighting?: HTMLElement;
   project(): Project;
   /** Every group that applies now. */
   groups(): ControlGroup[];
@@ -147,12 +148,17 @@ export class Inspector {
   private refresh(): void {
     this.groups = this.visibleGroups();
     this.controls = new Map(this.groups.flatMap(({ controls }) => controls.map((control) => [control.id, control] as const)));
-    const layout = JSON.stringify(this.groups.map(({ id, note, controls }) => [id, note, controls.map((control) => [control.id, control.label, 'options' in control ? control.options.map((option) => option.id) : 0])]));
+    const showLighting = this.host.lighting && (this.query ? 'lighting quality bounce shadows reflections probes ambient occlusion voxel gi'.includes(this.query) : this.tab === 'light');
+    const layout = String(showLighting) + JSON.stringify(this.groups.map(({ id, note, controls }) => [id, note, controls.map((control) => [control.id, control.label, 'options' in control ? control.options.map((option) => option.id) : 0])]));
     if (layout !== this.layout) {
       this.layout = layout;
       this.body.innerHTML = this.groups.length > 0
         ? this.groups.map((group) => this.groupMarkup(group)).join('')
         : `<p class="empty-state">${this.query === '' ? 'Nothing to set here for this design.' : `No setting is called “${escapeHtml(this.query)}”.<br>Try “moss”, “roof” or “sun”.`}</p>`;
+      if (showLighting && this.host.lighting) {
+        if (!this.groups.length) this.body.replaceChildren();
+        this.body.prepend(this.host.lighting);
+      }
     }
     this.sync();
   }

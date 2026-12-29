@@ -301,11 +301,11 @@ export class VillageScene {
     this.shape = shapeLand({ plan: this.plan, houses: standing.map(pad), props: small.map(pad), hills: look.hills, seed: look.seed });
     for (const { design, placement } of [...standing, ...small]) this.placed.push({ design, placement, y: this.shape.at(placement.x, placement.z), object: { visible: true } });
     for (const design of this.designs.values()) this.raise(design);
-    this.light(look.seed);
+    this.refreshLights(look.seed);
   }
 
   /** Sets fire to what burns, and to most hearths. */
-  private light(seed: number): void {
+  public refreshLights(seed: number): void {
     const random = seededRandom(seed * 13 + 5);
     const burning = this.placed.flatMap(({ design: { name, height }, placement: { x, z }, y }) => {
       const flame = FLAMES.find(([pattern]) => pattern.test(name));
@@ -313,6 +313,7 @@ export class VillageScene {
     });
     const own = this.placed.map(({ design, placement: { x, z, yaw }, y }) => firesOf(design.house.meshes[0] as HouseMesh, { x, y, z, yaw }));
     this.fires.set([...burning, ...own.flatMap((fires) => fires.burning)], this.shape, this.placed.map(({design,placement,y}) => ({...placement,y,parts: design.house.meshes[0]!.parts})));
+    this.fires.setDusk(this.stage.weather.dusk);
     const hearths = this.placed.flatMap(({ design, placement: { x, z, yaw }, y: ground }): SmokeSource[] => {
       const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
       return (design.house.meshes[0]?.chimneys ?? []).filter(() => random() < LIT)

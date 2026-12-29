@@ -33,17 +33,22 @@ export function receivers(placements: readonly Receiver[]) {
       return index.firstHit(local(a), local(b));
     };
   });
-  return (a: Point, b: Point) => {
+  return (a: Point, b: Point, floor = false) => {
+    let usable = true;
     let distance = Infinity;
     for (const test of tests) {
       const hit = test(a, b);
-      if (hit && hit.distance < distance) distance = hit.distance;
+      if (hit && hit.distance < distance) {
+        distance = hit.distance;
+        usable = hit.slot !== 'roof' && hit.slot !== 'metal';
+      }
     }
-    return distance;
+    return floor && !usable ? NaN : distance;
   };
 }
 
 export function surfaceBelow(test: ReturnType<typeof receivers>, x: number, z: number, top: number, ground: number) {
-  const d = test([x, top, z], [x, ground, z]);
+  const d = test([x, top, z], [x, ground, z], true);
+  if (Number.isNaN(d)) return NaN;
   return Number.isFinite(d) ? top - d : ground;
 }

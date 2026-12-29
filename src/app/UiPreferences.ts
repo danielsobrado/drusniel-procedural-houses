@@ -1,3 +1,4 @@
+import { isProfile, initialProfile, controlled, type Profile } from '../engine/lighting/LightingPolicy';
 import type { SoundSettings } from '../audio/Sounds';
 import { SOUNDS } from '../audio/soundConfig';
 import { LAB } from '../config/labConfig';
@@ -13,6 +14,7 @@ export class UiPreferences {
   public readonly favourites: Set<string>;
   public recent: readonly string[];
   public sound: SoundSettings;
+  public lighting: Profile;
   private readonly answers: Record<string, boolean>;
 
   public constructor() {
@@ -23,6 +25,7 @@ export class UiPreferences {
     } catch {
       // Unreadable preferences are the same as none.
     }
+    this.lighting = isProfile(raw.lighting) ? raw.lighting : initialProfile;
     this.folded = new Set(strings(raw.folded));
     this.locked = new Set(strings(raw.locked));
     this.favourites = new Set(strings(raw.favourites));
@@ -36,6 +39,12 @@ export class UiPreferences {
   public remember(design: string): void {
     if (this.recent[0] === design) return;
     this.recent = [design, ...this.recent.filter((id) => id !== design)].slice(0, RECENT);
+    this.keep();
+  }
+
+  public setLighting(profile: Profile): void {
+    if (controlled) return;
+    this.lighting = profile;
     this.keep();
   }
 
@@ -63,7 +72,7 @@ export class UiPreferences {
 
   private keep(): void {
     try {
-      window.localStorage.setItem(KEY, JSON.stringify({ folded: [...this.folded], locked: [...this.locked], favourites: [...this.favourites], recent: this.recent, sound: this.sound, answers: this.answers }));
+      window.localStorage.setItem(KEY, JSON.stringify({ folded: [...this.folded], locked: [...this.locked], favourites: [...this.favourites], recent: this.recent, sound: this.sound, lighting: this.lighting, answers: this.answers }));
     } catch {
       // The choice then lasts until reload.
     }

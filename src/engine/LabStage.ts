@@ -1,4 +1,5 @@
-import { bakeFor, forcedGL, lighting } from './lighting/LightingPolicy';
+import { LightingDisplay } from './lighting/LightingDisplay';
+import { forcedGL, lighting } from './lighting/LightingPolicy';
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { SceneLook } from '../app/Project';
@@ -38,7 +39,8 @@ export class LabStage {
   public readonly lightStats = { published: 0, discarded: 0, failures: 0, active: 0, bytes: 0, peakPublishMs: 0 };
   public readonly relight = new Set<() => void>();
   public readonly lightJobs = new Set<() => void>();
-  public get bake() { return bakeFor(this.drawnWith.backend === 'WebGPU'); }
+  public readonly display = new LightingDisplay(this);
+  public get bake() { return this.display.state.bake; }
   public readonly scene = new THREE.Scene();
   public readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.12, 900);
   public readonly controls: OrbitControls;
@@ -231,7 +233,7 @@ export class LabStage {
     for (const prepare of this.beforeDrawing) prepare(this.camera);
     this.sun.shadow.needsUpdate = shadows;
     this.renderer.info.reset();
-    this.renderer.render(this.scene, this.camera);
+    this.display.draw();
   }
 
   /**
@@ -393,7 +395,7 @@ export class LabStage {
   }
 
   public get settled(): boolean {
-    return this.wanted <= 0 && this.waiting === 0 && this.lightJobs.size === 0;
+    return this.wanted <= 0 && this.waiting === 0 && this.lightJobs.size === 0 && !this.display.loading;
   }
 
   /** What a picture depends on besides the scene, to write down beside it. */

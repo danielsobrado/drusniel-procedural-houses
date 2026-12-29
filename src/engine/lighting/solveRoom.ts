@@ -30,7 +30,7 @@ export function* solveSlices(data: Transport, input: LightInput, index?: LightIn
     let facing = Math.max(0, normals[j]! * sun[0] + normals[j + 1]! * sun[1] + normals[j + 2]! * sun[2]);
     if (facing && reach) {
       const end: Point = [p[0]+sun[0]*reach,p[1]+sun[1]*reach,p[2]+sun[2]*reach];
-      if (index?.firstHit(p,end) || (neighbours && Number.isFinite(neighbours(p,end)))) facing = 0;
+      if (index?.blocked(p,end) || (neighbours && Number.isFinite(neighbours(p,end)))) facing = 0;
     }
     const sky = data.sky?.[i] ?? illumination[2 * i]! / 255;
     let fire = illumination[2 * i + 1]! / 255;

@@ -1,12 +1,5 @@
 {
-  "profile": "performance",
-  "correctPools": false,
-  "correctVisibility": false,
-  "localTransport": false,
-  "contact": false,
-  "reflections": false,
-  "probeTrial": false,
-  "voxelTrial": false,
+  "profile": "legacy",
   "publishMs": 1,
   "transitionMs": 150,
   "dragHz": 10,
@@ -19,7 +12,9 @@
     0.75,
     0.5
   ],
-  "poolDepth": 4,
+  "poolDepth": 6,
+  "poolEdgeM": 0.05,
+  "poolToleranceM": 0.025,
   "poolTriangles": 4096,
   "voxelResolution": 64,
   "maxTrialMiB": 256

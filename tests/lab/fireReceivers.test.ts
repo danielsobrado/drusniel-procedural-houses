@@ -45,3 +45,10 @@ test('a rotated neighbour blocks a sun bounce and slices match a full solve', as
   expect(run(false)[3]).toBeGreaterThan(0);
   expect(run(true)[3]).toBe(0);
 });
+
+test('a roof blocks a lamp but never receives a floor pool', () => {
+  const parts = [{slot:'roof' as const,positions:new Float32Array([-2,1,-2,2,1,-2,0,1,2]),indices:new Uint16Array([0,1,2])}];
+  const hit=receivers([{parts,x:0,y:0,z:0,yaw:0}]);
+  expect(hit([0,2,0],[0,0,0])).toBe(1);
+  expect(surfaceBelow(hit,0,0,2,0)).toBeNaN();
+});

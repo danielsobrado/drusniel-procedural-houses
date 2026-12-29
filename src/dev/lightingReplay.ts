@@ -1,3 +1,4 @@
+import { boxAccuracy } from './lightingOracle';
 import type { App } from '../app/App';
 import { doorRoute } from './doorRoute';
 import { lightIndex } from '../library/interior/lightIndex';
@@ -24,7 +25,7 @@ export function boxControl() {
   const sealed = solve(blocked ? 0 : 0.25),
     open = solve(0.25);
   if (sealed.some((value) => value !== 0) || Math.abs(open[0]! - 0.4) > 1e-5) throw Error('Partition control failed');
-  return { sealed: [...sealed], open: [...open] };
+  return { sealed: [...sealed], open: [...open], accuracy: boxAccuracy() };
 }
 
 export async function replayLighting(app: App, frames: number) {

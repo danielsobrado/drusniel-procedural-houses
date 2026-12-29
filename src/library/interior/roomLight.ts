@@ -67,7 +67,15 @@ class RoomLightBaker {
     this.floors = [...new Set(rooms.map(({ plan }) => plan.floor))].filter((floor) => floor > lowest + UPRIGHT).map((floor) => floor - 0.04);
     this.passages = Passage.of(rooms.map(({ plan }) => plan));
     this.spread = rooms.map(({ plan }) => {
-      const open = plan.openings.reduce((sum, { width, height }) => sum + width * height, 0);
+      const open = plan.openings.reduce((sum, { width, height, centre, normal, depth }) => {
+        if (!index) return sum + width*height;
+        const clear = aperturePoints.filter(([s,t]) => {
+          const x = centre[0]-normal[1]*width*s, y=centre[1]+height*t, z=centre[2]+normal[0]*width*s;
+          const reach = depth/2 + OFF;
+          return !index.blocked([x-normal[0]*reach,y,z-normal[1]*reach],[x+normal[0]*reach,y,z+normal[1]*reach]);
+        }).length;
+        return sum + width*height*clear/aperturePoints.length;
+      },0);
       return DARKEST + (BOUNCE * open) / (open + plan.area * 0.35 + 1e-3);
     });
   }
@@ -243,7 +251,7 @@ function lightAt({ plan, lights, top = plan.ceiling }: LitRoom, spread: number, 
       if(!facing || !leaving) continue;
       let clear=0;
       for(const [s,t] of aperturePoints) {
-        if(!index.firstHit(origin,[centre[0]-normal[1]*width*s+normal[0]*depth/2,centre[1]+height*t,centre[2]+normal[0]*width*s+normal[1]*depth/2])) clear++;
+        if(!index.blocked(origin,[centre[0]-normal[1]*width*s+normal[0]*depth/2,centre[1]+height*t,centre[2]+normal[0]*width*s+normal[1]*depth/2])) clear++;
       }
       visibility=clear/aperturePoints.length;
     }
@@ -255,7 +263,7 @@ function lightAt({ plan, lights, top = plan.ceiling }: LitRoom, spread: number, 
     const [dx, dy, dz] = [at[0] - x, at[1] - y, at[2] - z];
     const square = dx * dx + dy * dy + dz * dz;
     const facing = Math.max(0.12, ((dx * nx + dy * ny + dz * nz) / Math.sqrt(square + 1e-4)) * 0.75 + 0.25);
-    if (index?.firstHit(origin, at)) continue;
+    if (index?.blocked(origin, at)) continue;
     fire += (strength * FIRE * facing) / (0.5 + square * 1.25);
   }
   if (ny < -0.5) fire *= 0.55;

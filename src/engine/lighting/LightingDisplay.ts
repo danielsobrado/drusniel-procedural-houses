@@ -1,0 +1,61 @@
+import type { LabStage } from '../LabStage';
+import { lighting, resolveLighting, selectLighting, type Profile } from './LightingPolicy';
+
+export class LightingDisplay {
+  private revision = 0;
+  private contact?: ReturnType<typeof import('./ContactPass.js').contactPass>;
+  private failure = '';
+  public loading = false;
+  public changed = () => {};
+
+  public constructor(private readonly stage: LabStage) {}
+
+  public get state() {
+    return resolveLighting(lighting.profile, this.stage.drawnWith.backend === 'WebGPU', lighting.trial, this.failure);
+  }
+
+  public async apply(profile: Profile): Promise<void> {
+    const revision = ++this.revision;
+    this.contact?.dispose();
+    this.contact = undefined;
+    this.failure = '';
+    selectLighting(profile);
+    this.loading = this.state.contact;
+    this.changed();
+    this.stage.invalidate();
+    if (!this.loading) return;
+    try {
+      const { contactPass } = await import('./ContactPass.js');
+      if (revision !== this.revision) return;
+      this.contact = contactPass(this.stage, profile === 'ultra' ? lighting.scales[0] : lighting.scales.at(-1));
+    } catch (error) {
+      if (revision === this.revision) this.fallback(error);
+    } finally {
+      if (revision === this.revision) {
+        this.loading = false;
+        this.changed();
+        this.stage.invalidate();
+      }
+    }
+  }
+
+  private fallback(error: unknown): void {
+    this.failure = 'Contact shading unavailable';
+    console.warn(this.failure, error);
+    this.contact?.dispose();
+    this.contact = undefined;
+    this.changed();
+  }
+
+  public draw(): void {
+    if (this.contact) {
+      try {
+        this.contact.render();
+        return;
+      } catch (error) {
+        this.fallback(error);
+      }
+    }
+    this.stage.renderer.render(this.stage.scene, this.stage.camera);
+  }
+}

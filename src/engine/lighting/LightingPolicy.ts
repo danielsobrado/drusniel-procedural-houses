@@ -1,22 +1,37 @@
 import defaults from '../../config/lighting.generated.json';
 import type { Bake } from '../../library/houseMessages';
 
-const params = import.meta.env.DEV ? new URLSearchParams(locationSearch()) : new URLSearchParams();
-function locationSearch() {
-  return typeof location === 'undefined' ? '' : location.search;
+export const profiles = ['legacy', 'performance', 'balanced', 'high', 'ultra'] as const;
+export type Profile = (typeof profiles)[number];
+export function isProfile(value: unknown): value is Profile {
+  return profiles.some((profile) => profile === value);
 }
-const profile = params.get('lighting') ?? defaults.profile;
+
+const params = new URLSearchParams(import.meta.env.DEV && typeof location !== 'undefined' ? location.search : '');
+const override = params.get('lighting');
 const trial = params.get('trial');
 export const forcedGL = params.get('backend') === 'webgl2';
+export const controlled = isProfile(override);
+export const initialProfile: Profile = isProfile(override) ? override : isProfile(defaults.profile) ? defaults.profile : 'legacy';
 export const lighting = {
   ...defaults,
-  profile,
-  correctPools: params.has('lighting') ? profile !== 'legacy' : defaults.correctPools,
-  correctVisibility: params.has('lighting') ? profile !== 'legacy' : defaults.correctVisibility,
-  localTransport: params.has('lighting') ? ['balanced', 'high', 'ultra'].includes(profile) : defaults.localTransport,
-  trial: trial ?? (defaults.contact ? 'contact' : defaults.reflections ? 'ssr' : defaults.probeTrial ? 'probes' : defaults.voxelTrial ? 'voxel' : '')
+  profile: initialProfile,
+  get correctPools(): boolean {
+    return this.profile !== 'legacy';
+  },
+  trial: trial ?? ''
 };
-export function bakeFor(webgpu: boolean): Bake {
-  if (lighting.localTransport && webgpu && !['voxel', 'probes'].includes(lighting.trial)) return 'transport';
-  return lighting.correctVisibility ? 'visible' : 'legacy';
+
+export function resolveLighting(profile: Profile, webgpu: boolean, comparison = '', failure = '') {
+  const transport = profile === 'balanced' || profile === 'high' || profile === 'ultra';
+  const proxy = comparison === 'voxel' || comparison === 'probes';
+  const reason = transport && !webgpu ? 'Room bounce requires WebGPU' : proxy ? 'World lighting comparison' : failure;
+  const effective = transport && (!webgpu || proxy) ? 'performance' : failure && transport ? 'balanced' : profile;
+  const bake: Bake = effective === 'legacy' ? 'legacy' : effective === 'performance' ? 'visible' : 'transport';
+  const contact = !comparison && (effective === 'high' || effective === 'ultra');
+  return { requested: profile, effective, reason, bake, contact };
+}
+
+export function selectLighting(profile: Profile) {
+  lighting.profile = profile;
 }

@@ -15,6 +15,8 @@ import { SoundMenu } from '../ui/SoundMenu';
 import { watchLoading } from '../engine/loading';
 import { CompareBar, type Side } from '../ui/CompareBar';
 import { ExportDialog } from '../ui/ExportDialog';
+import { controlled, initialProfile, type Profile } from '../engine/lighting/LightingPolicy';
+import { lightingSettings } from '../ui/LightingSettings';
 import { Inspector } from '../ui/Inspector';
 import { LibraryPanel } from '../ui/LibraryPanel';
 import { DyeRing } from '../ui/DyeRing';
@@ -162,7 +164,17 @@ export class App {
       await this.walls.ready();
       return this.walls.objects;
     });
+    void stage.display.apply(controlled ? initialProfile : this.preferences.lighting);
     this.inspector = new Inspector(shell.inspector, {
+      lighting: lightingSettings(stage, profile => this.setLighting(profile), mode => this.attempt(async () => {
+        if (this.jobs || this.furnishing || stage.lightJobs.size) throw Error('Wait for room lighting to finish before capturing.');
+        if (mode === 'voxel' && this.store.project.mode === 'village') throw Error('Choose a single house for voxel lighting.');
+        if (['probes','voxel'].includes(mode) && stage.bake === 'transport') throw Error('Choose Performance for this comparison to avoid adding two bounces.');
+        const { compareLighting } = await import('../engine/lighting/Comparison.js');
+        const result = await stage.alone(() => compareLighting(stage, mode));
+        const image = await fetch(result.image);
+        downloadBlob(await image.blob(), this.files.name() + '-' + mode + '.jpg');
+      })),
       project: () => this.store.project,
       groups: () => this.groups(),
       change: (next, commit) => this.store.update(next, commit),
@@ -457,6 +469,18 @@ export class App {
       this.setResizing(true);
       if (part && this.resizing) this.choosePart(part);
     }
+  }
+
+  private setLighting(profile: Profile): void {
+    const previous = this.stage.bake;
+    this.preferences.setLighting(profile);
+    void this.stage.display.apply(profile);
+    if (previous === this.stage.bake) return;
+    this.leaveWalk();
+    this.shownHouse = '';
+    const { mode, village } = this.store.project;
+    if (mode === 'village') this.village.refreshLights(village.seed);
+    else void this.attempt(() => this.refresh());
   }
 
   private follow(project: Project, before: Project): void {

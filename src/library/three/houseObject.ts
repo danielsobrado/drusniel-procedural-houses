@@ -15,6 +15,7 @@ import { HOUSE_WEATHER, type HouseWeather } from './houseWeather';
 export interface HouseObjectOptions {
   readonly weather?: HouseWeather;
   readonly geometrySource?: HouseObject;
+  readonly roomBlend?: { previous: import('three/webgpu').DataTexture; amount: {value: number} };
   readonly roomMap?: import('three/webgpu').DataTexture;
   /** The sunbeams that a house with rooms is drawn with. */
   readonly shafts?: SunShafts;
@@ -83,7 +84,7 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
   const { weather = HOUSE_WEATHER, shafts = HOUSE_SUN_SHAFTS, lodScale = 1 } = options;
   const wanted = meshes.flatMap(({ parts }) => parts.map(({ slot, preset }) => ({ slot, preset })));
   const materials = createHouseMaterialSet(recipe, wanted, {
-    weather, bakedAo: true, shafts: meshes.some(({ parts }) => parts.some(({ room }) => room)) ? { ...shaftUniforms(shafts), roomMap: options.roomMap } : null
+    weather, bakedAo: true, shafts: meshes.some(({ parts }) => parts.some(({ room }) => room)) ? { ...shaftUniforms(shafts), roomMap: options.roomMap, roomBlend: options.roomBlend } : null
   }) as unknown as MaterialSet;
   placeEaveStone(first, materials.eave);
   if(options.geometrySource && (options.geometrySource.meshes!==meshes || options.moving || options.geometrySource.motion)) throw Error('Geometry sharing requires the same static design');

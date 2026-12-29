@@ -38,35 +38,63 @@ function poolGeometry(fires: readonly Fire[], land: Land, placements: readonly R
     const ground = land.at(x,z);
     const base = lighting.correctPools ? surfaceBelow(hit,x,z,y,ground) : ground;
     if (y-base >= HIGH) return;
-    const rings = lighting.correctPools ? Math.min(RINGS * lighting.poolDepth, Math.floor(lighting.poolTriangles / (2*RAYS))) : RINGS;
     const first = owners.length;
-    for (let ring = 0; ring <= rings; ring += 1) {
-      for (let ray = 0; ray < RAYS; ray += 1) {
-        const [u, v] = [Math.sin((ray / RAYS) * Math.PI * 2) * (ring / rings), Math.cos((ray / RAYS) * Math.PI * 2) * (ring / rings)];
-        const [px, pz] = [x + u * POOL * size, z + v * POOL * size];
-        const py = lighting.correctPools ? surfaceBelow(hit,px,pz,y,land.at(px,pz)) : land.at(px,pz);
-        positions.push(px, py + 0.03, pz);
-        visible.push(!lighting.correctPools || (py < y && !Number.isFinite(hit([x,y,z],[px,py+0.03,pz]))));
-        uvs.push(0.5 + u / 2, 0.5 + v / 2);
-        owners.push(fire);
-        tints.push(...(tint?.map((v) => v * COLD) ?? EMBER));
-        if (ring === 0) continue;
-        const [here, next] = [first + ring * RAYS + ray, first + ring * RAYS + ((ray + 1) % RAYS)];
-        if (!lighting.correctPools) indices.push(here - RAYS, here, next, here - RAYS, next, next - RAYS);
+    const budget = indices.length + 3 * lighting.poolTriangles;
+    const vertex = (u: number, v: number) => {
+      const px = x + u * POOL * size, pz = z + v * POOL * size;
+      const landY = land.at(px,pz);
+      const py = lighting.correctPools ? surfaceBelow(hit,px,pz,y,landY) : landY;
+      positions.push(px, (Number.isFinite(py) ? py : landY) + 0.03, pz);
+      visible.push(!lighting.correctPools || (py < y && !Number.isFinite(hit([x,y,z],[px,py+0.03,pz]))));
+      uvs.push(0.5 + u / 2, 0.5 + v / 2);
+      owners.push(fire);
+      tints.push(...(tint?.map((value) => value * COLD) ?? EMBER));
+      return owners.length-1;
+    };
+    for (let ring = 0; ring <= RINGS; ring++) {
+      for (let ray = 0; ray < RAYS; ray++) {
+        const angle = ray / RAYS * Math.PI * 2;
+        vertex(Math.sin(angle)*ring/RINGS,Math.cos(angle)*ring/RINGS);
       }
     }
-    if (!lighting.correctPools) return;
-    const emit = (a:number,b:number,c:number) => {
-      if (!visible[a] || !visible[b] || !visible[c]) return;
+    const mids = new Map<number,number>();
+    const middle = (a:number,b:number) => {
+      const key = Math.min(a,b)*0x1000000+Math.max(a,b);
+      const found = mids.get(key);
+      if (found !== undefined) return found;
+      const id = vertex(uvs[a*2]! + uvs[b*2]! - 1,uvs[a*2+1]! + uvs[b*2+1]! - 1);
+      mids.set(key,id);
+      return id;
+    };
+    const span = (a:number,b:number) => Math.hypot(positions[a*3]!-positions[b*3]!,positions[a*3+2]!-positions[b*3+2]!);
+    const emit = (a:number,b:number,c:number,depth=0):void => {
+      if (!lighting.correctPools) { indices.push(a,b,c); return; }
+      if (indices.length >= budget || (!visible[a] && !visible[b] && !visible[c])) return;
       const at = (k:number) => (positions[a*3+k]!+positions[b*3+k]!+positions[c*3+k]!)/3;
       const u = at(0), h = at(1), v = at(2);
-      if (Math.abs(h-0.03-surfaceBelow(hit,u,v,y,land.at(u,v))) > 0.04) return;
-      if (!Number.isFinite(hit([x,y,z],[u,h,v]))) indices.push(a,b,c);
+      const ab=span(a,b),bc=span(b,c),ca=span(c,a);
+      const longest = Math.max(ab,bc,ca);
+      const aligned = (i:number,j:number) => {
+        const mid=middle(i,j);
+        return visible[mid] && Math.abs(positions[mid*3+1]!-(positions[i*3+1]!+positions[j*3+1]!)/2)<=lighting.poolToleranceM;
+      };
+      if (visible[a] && visible[b] && visible[c] && aligned(a,b) && aligned(b,c) && aligned(c,a) &&
+          Math.abs(h-0.03-surfaceBelow(hit,u,v,y,land.at(u,v))) <= lighting.poolToleranceM &&
+          !Number.isFinite(hit([x,y,z],[u,h,v]))) {
+        indices.push(a,b,c);
+        return;
+      }
+      if (depth >= lighting.poolDepth || longest <= lighting.poolEdgeM) return;
+      const [i,j,k] = longest===ab ? [a,b,c] as const : longest===bc ? [b,c,a] as const : [c,a,b] as const;
+      const mid=middle(i,j);
+      emit(i,mid,k,depth+1);
+      emit(mid,j,k,depth+1);
     };
-    for(let i=first+RAYS;i<owners.length;i++) {
+    const last = owners.length;
+    for(let i=first+RAYS;i<last;i++) {
       const next = (i-first+1)%RAYS === 0 ? i-RAYS+1 : i+1;
       emit(i-RAYS,i,next);
-      emit(i-RAYS,next,next-RAYS);
+      if (i>=first+2*RAYS || !lighting.correctPools) emit(i-RAYS,next,next-RAYS);
     }
   });
   const geometry = new THREE.BufferGeometry();

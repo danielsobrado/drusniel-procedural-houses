@@ -1,4 +1,5 @@
 import { test, expect, vi } from 'vitest';
+import { roomTexels } from '../../src/engine/lighting/roomTexels';
 import { bindRoom } from '../../src/engine/lighting/RoomBinding';
 import type { LabStage } from '../../src/engine/LabStage';
 import type { HouseMesh } from '../../src/library/HouseMesh';
@@ -12,7 +13,7 @@ test('only the newest live placement publishes and closing cancels pending work'
     terminate = terminate;
     onmessage?: (message: unknown) => void;
     constructor() {
-      send = (revision) => this.onmessage?.({ data: { revision, result: new Float32Array([1, 0, 0]) } });
+      send = (revision) => this.onmessage?.({ data: { revision, result: roomTexels(new Float32Array([1, 0, 0])) } });
     }
   }
   vi.stubGlobal('Worker', FakeWorker);
@@ -20,6 +21,7 @@ test('only the newest live placement publishes and closing cancels pending work'
   try {
     const stage = {
       lightStats: {published:0, discarded:0, failures:0, active:0, bytes:0, peakPublishMs:0},
+      tasks: new Set<(seconds:number)=>boolean>(),
       lightJobs: new Set(),
       relight: new Set<() => void>(),
       look: vi.fn(),
@@ -38,6 +40,10 @@ test('only the newest live placement publishes and closing cancels pending work'
     expect(stage.look).toHaveBeenCalledTimes(1);
     expect(binding.map.image.data![7]).toBe(15360);
     expect(stage.lightJobs.size).toBe(0);
+    expect(binding.blend.amount.value).toBe(0);
+    stage.tasks.forEach(tick => tick(1));
+    expect(binding.blend.amount.value).toBe(1);
+    expect(stage.tasks.size).toBe(0);
     stage.sunlight.power = 3;
     stage.relight.forEach((refresh) => refresh());
     binding.dispose();

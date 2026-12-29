@@ -49,6 +49,7 @@ export interface ShotRecord {
   readonly scene: SceneLook;
   readonly camera: { readonly position: Triple; readonly target: Triple; readonly fieldOfView: number };
   readonly backend: string;
+  readonly lighting: import('../engine/lighting/LightingDisplay').LightingDisplay['state'];
   readonly bake: string;
   readonly lightStats: import('../engine/LabStage').LabStage['lightStats'];
   readonly pendingLights: number;
@@ -173,7 +174,7 @@ async function recordOf(app: App, project: Project): Promise<ShotRecord> {
     ...stage.drawnWith,
     droppedRooms: Array.from(mesh?.transport?.droppedRooms ?? []),
     samples: mesh?.transport ? mesh.transport.starts.length-1 : 0,
-    bake: stage.bake, pendingLights: stage.lightJobs.size, lightStats: {...stage.lightStats},
+    lighting: stage.display.state, bake: stage.bake, pendingLights: stage.lightJobs.size, lightStats: {...stage.lightStats},
     pixelRatio: window.devicePixelRatio,
     browser: navigator.userAgent.replace(/^.*(Chrome|Edg)/u, '$1'),
     buildSteps: Object.fromEntries(Object.entries(mesh?.stats.steps ?? {}).map(([step, ms]) => [step, Math.round(ms)]))

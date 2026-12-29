@@ -19,6 +19,7 @@ export function lightIndex(parts: readonly Surface[], flames: readonly boolean[]
     c = new Vector3(),
     hit = new Vector3();
   const ray = new Ray();
+  const triangles = new Float32Array(parts.reduce((size, part) => size + (opaque.has(part.slot) ? part.indices.length * 3 : 0), 0));
   const read = ({ positions, indices }: Surface, j: number) => {
     a.fromArray(positions, indices[j]! * 3);
     b.fromArray(positions, indices[j + 1]! * 3);
@@ -31,6 +32,9 @@ export function lightIndex(parts: readonly Surface[], flames: readonly boolean[]
       read(part, j);
       bounds.expandByPoint(a).expandByPoint(b).expandByPoint(c);
       const id = owners.length;
+      a.toArray(triangles, id * 9);
+      b.toArray(triangles, id * 9 + 3);
+      c.toArray(triangles, id * 9 + 6);
       owners.push(owner);
       faces.push(j);
       for (let x = Math.floor(Math.min(a.x, b.x, c.x) / cell); x <= Math.floor(Math.max(a.x, b.x, c.x) / cell); x++) {
@@ -47,7 +51,7 @@ export function lightIndex(parts: readonly Surface[], flames: readonly boolean[]
   });
   const visited = new Uint32Array(owners.length);
   let visit = 0;
-  function firstHit(from: Point, to: Point) {
+  function firstHit(from: Point, to: Point, any = false) {
     ray.origin.fromArray(from);
     ray.direction.fromArray(to).sub(ray.origin);
     const length = ray.direction.length();
@@ -76,17 +80,31 @@ export function lightIndex(parts: readonly Surface[], flames: readonly boolean[]
       for (const id of ids) {
         if (visited[id] === visit) continue;
         visited[id] = visit;
-        read(parts[owners[id]!]!, faces[id]!);
-        if (!ray.intersectTriangle(a, b, c, false, hit)) continue;
-        const d = hit.distanceTo(ray.origin);
+        // Double-sided Möller–Trumbore, using a contiguous triangle stream.
+        const j = id * 9;
+        const ax = triangles[j]!, ay = triangles[j+1]!, az = triangles[j+2]!;
+        const ux = triangles[j+3]!-ax, uy = triangles[j+4]!-ay, uz = triangles[j+5]!-az;
+        const vx = triangles[j+6]!-ax, vy = triangles[j+7]!-ay, vz = triangles[j+8]!-az;
+        const px = dy*vz-dz*vy, py = dz*vx-dx*vz, pz = dx*vy-dy*vx;
+        const det = ux*px+uy*py+uz*pz;
+        if (det === 0) continue;
+        const sx = from[0]-ax, sy = from[1]-ay, sz = from[2]-az;
+        const u = (sx*px+sy*py+sz*pz)/det;
+        if (u < 0 || u > 1) continue;
+        const qx = sy*uz-sz*uy, qy = sz*ux-sx*uz, qz = sx*uy-sy*ux;
+        const v = (dx*qx+dy*qy+dz*qz)/det;
+        if (v < 0 || u+v > 1) continue;
+        const d = (vx*qx+vy*qy+vz*qz)/det;
         if (d > epsilon && (d < distance || (d === distance && id < face))) {
           distance = d;
           face = id;
+          if (any) return;
         }
       }
     };
     for (;;) {
       check(x, z);
+      if (any && face >= 0) break;
       const next = Math.min(tx, ty, tz);
       if (!(next <= distance)) break;
       if (next === ty) {
@@ -112,6 +130,6 @@ export function lightIndex(parts: readonly Surface[], flames: readonly boolean[]
       offset = faces[face]!;
     return { owner, offset, distance, slot: parts[owner]!.slot, point: ray.at(distance, hit).toArray() as Point };
   }
-  return { firstHit, bounds };
+  return { firstHit, bounds, blocked: (from: Point, to: Point) => firstHit(from, to, true) !== null };
 }
 export type LightIndex = ReturnType<typeof lightIndex>;

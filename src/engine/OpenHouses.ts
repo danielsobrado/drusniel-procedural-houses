@@ -137,7 +137,7 @@ export class OpenHouses {
     const { shut } = house;
     const first = design.object.meshes[0]!;
     const binding = first.transport && bindRoom(this.stage, first, shut.yaw, nearbyCasters(house, this.houses));
-    const own = binding && createHouseObject(house.recipe,design.object.meshes,{roomMap:binding.map,geometrySource:design.object});
+    const own = binding && createHouseObject(house.recipe,design.object.meshes,{roomMap:binding.map, roomBlend:binding.blend,geometrySource:design.object});
     const shown = own?.object ?? design.object.object.clone();
     const release = () => { binding?.dispose(); own?.dispose(); };
     shown.position.set(shut.x, shut.y ?? 0, shut.z);

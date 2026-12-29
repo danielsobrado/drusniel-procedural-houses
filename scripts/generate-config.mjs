@@ -11,14 +11,12 @@ const root = new URL('../', import.meta.url);
 /** Files that are only read as they are written. */
 const positive = z.number().positive();
 const count = z.int().positive();
-const flag = z.boolean();
 const policies = {
   'config/lighting.yaml': z.strictObject({
-    profile: z.enum(['performance','balanced','high','ultra']),
-    correctPools: flag, correctVisibility: flag, localTransport: flag, contact: flag, reflections: flag, probeTrial: flag, voxelTrial: flag,
+    profile: z.enum(['legacy','performance','balanced','high','ultra']),
     publishMs: positive, transitionMs: positive, dragHz: positive, casterRangeM: positive, solveBatch: count, settleFrames: count, stableFrames: count,
-    scales: z.array(positive.max(1)).min(1), poolDepth: count.max(6), poolTriangles: count, voxelResolution: z.literal([64,96,128]), maxTrialMiB: positive
-  }).refine(p => !(p.probeTrial && p.voxelTrial) && (!p.localTransport || p.correctVisibility) && p.stableFrames <= p.settleFrames &&
+    scales: z.array(positive.max(1)).min(1), poolDepth: count.max(6), poolEdgeM: positive, poolToleranceM: positive, poolTriangles: count, voxelResolution: z.literal([64,96,128]), maxTrialMiB: positive
+  }).refine(p => p.stableFrames <= p.settleFrames &&
     p.scales[0] === 1 && p.scales.every((v,i) => !i || v < p.scales[i-1])),
   'config/room-transport.yaml': z.strictObject({
     schema: count, epsilonM: positive, cellM: positive, retryCellM: positive, maxSamples: count.max(8192),

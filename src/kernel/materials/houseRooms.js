@@ -121,7 +121,9 @@ function diffuseRoom(shafts, surface, legacy) {
   const id = attribute('houseSample', 'float');
   const size = shafts.roomMap.image;
   const coord = vec2(mod(id, size.width), floor(id.div(size.width))).add(0.5).div(vec2(size.width, size.height));
-  const light = varying(texture(shafts.roomMap, coord).level(0));
+  const current = texture(shafts.roomMap, coord).level(0);
+  const blend = shafts.roomBlend;
+  const light = varying(blend ? mix(texture(blend.previous, coord).level(0), current, blend.amount) : current);
   return legacy.mul(light.a.oneMinus()).add(surface.rgb.mul(light.rgb));
 }
 

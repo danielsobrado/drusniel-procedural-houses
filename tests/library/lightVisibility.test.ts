@@ -90,3 +90,27 @@ test('disconnected surfaces in one cell keep distinct IDs and overflow falls bac
   expect(capped.positions).toHaveLength(0);
   expect([...capped.ids[0]!]).toEqual([0,0,0,0,0,0]);
 });
+
+test('indexed segments agree with a direct triangle scan for arbitrary directions',async()=>{
+  const { Ray, Vector3 } = await import('three');
+  let seed = 93;
+  const random = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/2**32)*4-2;
+  const positions = Float32Array.from({ length: 24*9 }, random);
+  const indices = Uint16Array.from({ length: positions.length/3 },(_,i)=>i);
+  const index = lightIndex([{positions,indices,slot:'stone'}]);
+  const vertices = Array.from(indices, i => new Vector3().fromArray(positions,i*3));
+  const point = () => new Vector3(random(),random(),random());
+  const hit = new Vector3();
+  for(let i=0;i<10000;i++) {
+    const a=point(), b=point(), length=a.distanceTo(b);
+    const ray = new Ray(a,b.clone().sub(a).normalize());
+    let nearest=Infinity;
+    for(let j=0;j<vertices.length;j+=3) {
+      if(!ray.intersectTriangle(vertices[j]!,vertices[j+1]!,vertices[j+2]!,false,hit)) continue;
+      const d=hit.distanceTo(a);
+      if(d>0.005 && d<length-0.005) nearest=Math.min(nearest,d);
+    }
+    const actual=index.firstHit(a.toArray(),b.toArray())?.distance ?? Infinity;
+    if((actual!==nearest && Math.abs(actual-nearest)>1e-7) || index.blocked(a.toArray(),b.toArray())!==Number.isFinite(nearest)) throw Error('Ray '+i);
+  }
+});
