@@ -29,17 +29,8 @@ function slopeDrop(a, b, deck, size) {
 function eavesTrim(kit, face, surface, deck) {
   const span = face.span(1);
   const segments = Math.max(2, Math.ceil(span / 1.6));
-  for (let index = 0; index < segments; index += 1) {
-    const a = face.point(index / segments, 1);
-    const b = face.point((index + 1) / segments, 1);
-    const sag = (kit.random() - 0.5) * 0.025;
-    kit.add('wood', beamBetween(
-      lowered(a, deck + FASCIA_HEIGHT / 2 - 0.02 + sag),
-      lowered(b, deck + FASCIA_HEIGHT / 2 - 0.02 - sag),
-      FASCIA_THICKNESS,
-      { depth: FASCIA_HEIGHT, side: face.outward },
-    ));
-  }
+  const edge = Array.from({ length: segments + 1 }, (_, index) => lowered(face.point(index / segments, 1), deck + FASCIA_HEIGHT / 2 - 0.02 + (kit.random() - 0.5) * 0.016));
+  kit.add('wood', beamBetween(edge[0], edge.at(-1), FASCIA_THICKNESS, { depth: FASCIA_HEIGHT, side: face.outward, via: edge.slice(1, -1) }));
   const inner = Math.max(0, surface.wallRatio - 0.03);
   const count = Math.max(2, Math.round(span / RAFTER_SPACING));
   for (let index = 1; index < count; index += 1) {
@@ -56,15 +47,15 @@ function eavesTrim(kit, face, surface, deck) {
 function vergeTrim(kit, face, deck) {
   const steps = 6;
   for (const s of [0, 1]) {
-    for (let step = 0; step < steps; step += 1) {
-      const a = face.point(s, step / steps);
-      const b = face.point(s, (step + 1) / steps);
-      const drop = slopeDrop(a, b, deck, FASCIA_HEIGHT) - 0.03;
-      kit.add('wood', beamBetween(lowered(a, drop), lowered(b, drop), FASCIA_THICKNESS, {
-        depth: FASCIA_HEIGHT,
-        side: face.alongOutward.map((value) => value * (s === 0 ? -1 : 1)),
-      }));
-    }
+    const edge = Array.from({ length: steps + 1 }, (_, step) => face.point(s, step / steps));
+    // One board, bent as the roof is: it hangs as low as its steepest stretch asks.
+    const drop = Math.max(...edge.slice(1).map((point, step) => slopeDrop(edge[step], point, deck, FASCIA_HEIGHT))) - 0.03;
+    const line = edge.map((point) => lowered(point, drop));
+    kit.add('wood', beamBetween(line[0], line.at(-1), FASCIA_THICKNESS, {
+      depth: FASCIA_HEIGHT,
+      side: face.alongOutward.map((value) => value * (s === 0 ? -1 : 1)),
+      via: line.slice(1, -1),
+    }));
   }
 }
 

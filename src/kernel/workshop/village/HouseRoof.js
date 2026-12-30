@@ -16,7 +16,9 @@ const DECK_THICKNESS = 0.12;
 export const TILES_PER_ROOF = 900;
 const TILE_WIDTH = 0.3;
 const TILE_COURSE = 0.3;
-const TILE_THICKNESS = 0.045;
+const TILE_THICKNESS = 0.052;
+/** Metres between two tiles, and how unevenly a tiler lays them: the joint and the lower edge as shares of a tile, and the tilt. */
+const TILE_GAP = 0.011, TILE_JOINT = 0.09, TILE_DROP = 0.13, TILE_SKEW = 0.045;
 
 /**
  * Triangulate a (columns+1) × (rows+1) point grid, wound so its normals face
@@ -162,21 +164,24 @@ function addTiles(kit, faces, slantLength) {
       const r = (row + 0.5) / rows;
       const span = face.span(r);
       const count = Math.max(1, Math.round(span / width));
-      // Quarter-step alternation: rows break joint by half a tile while every
-      // row keeps the same extent, as the tower shingles do.
-      const stagger = row % 2 === 0 ? -0.25 : 0.25;
+      // Every other course begins with half a tile, so joints break and both verges stay straight.
+      const joints = [0];
+      for (let joint = row % 2 === 0 ? 1 : 0.5; joint < count - 0.25; joint += 1) joints.push((joint + (kit.random() - 0.5) * TILE_JOINT) / count);
+      joints.push(1);
       // All tiles in a course come from one mould. Copy only its buffers before laying and tinting.
       const blank = beveledBox({
-        width: span / count * 1.04, height: TILE_THICKNESS, depth: slantLength / rows * 1.45,
-        detail: 1, bevelRatio: 0.14,
+        width: 1, height: TILE_THICKNESS, depth: slantLength / rows * 1.55,
+        detail: 1, bevelRatio: 0.24,
       });
-      for (let column = 0; column < count; column += 1) {
-        const s = Math.min(1, Math.max(0, (column + 0.5 + (count > 1 ? stagger : 0)) / count));
+      for (let column = 0; column + 1 < joints.length; column += 1) {
+        const s = (joints[column] + joints[column + 1]) / 2;
+        const wide = Math.max(0.05, (joints[column + 1] - joints[column]) * span - TILE_GAP);
         const { position, basis, normal } = faceBasis(face, s, r, span);
         const tile = new THREE.BufferGeometry().copy(blank);
+        tile.scale(wide, 1, 1).translate(0, 0, (kit.random() - 0.5) * TILE_DROP * slantLength / rows);
         const wobble = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(
           -0.05 - kit.random() * 0.04,
-          (kit.random() - 0.5) * 0.05,
+          (kit.random() - 0.5) * TILE_SKEW,
           (kit.random() - 0.5) * 0.03,
         ));
         tile.applyMatrix4(basis.multiply(wobble));
@@ -211,9 +216,9 @@ function addBattens(kit, faces, slantLength) {
 }
 
 function ridgeCaps(kit, surface) {
-  const segments = 6;
   const { ridgeHalf, hipRun, eaves } = surface;
   const ridgeEnd = hipRun > 1e-3 ? ridgeHalf : surface.halfLength;
+  const segments = Math.max(3, Math.min(32, Math.round(2 * ridgeEnd / 0.42)));
   const points = [];
   for (let index = 0; index <= segments; index += 1) {
     const a = -ridgeEnd + 2 * ridgeEnd * index / segments;
@@ -296,21 +301,17 @@ function gableTimbers(kit, surface, end) {
   beam([halfDepth - collarHalf, collarY, 0.02], [halfDepth + collarHalf, collarY, 0.02]);
   // Raking members follow the verge under the deck. A member's vertical
   // extent grows as 1/cos(pitch), so on a steep bell-cast gable a fixed drop
-  // let it break through the tiles; each segment drops by its own slope.
+  // let it break through the tiles; it drops by the slope of each stretch.
   const samples = 8;
+  const line = Array.from({ length: samples + 1 }, (_, index) => {
+    const at = (step) => surface.height(surface.wallRatio * step / samples, end * surface.halfSpan);
+    const from = Math.min(index, samples - 1);
+    const slope = Math.atan2(Math.abs(at(from + 1) - at(from)), surface.wallRatio * surface.eaves / samples);
+    return [surface.wallRatio * surface.eaves * index / samples, at(index) - 0.13 - size / 2 / Math.cos(slope)];
+  });
   for (const sign of [-1, 1]) {
-    for (let index = 0; index < samples; index += 1) {
-      const r0 = surface.wallRatio * index / samples;
-      const r1 = surface.wallRatio * (index + 1) / samples;
-      const y0 = surface.height(r0, end * surface.halfSpan);
-      const y1 = surface.height(r1, end * surface.halfSpan);
-      const slope = Math.atan2(Math.abs(y1 - y0), (r1 - r0) * surface.eaves);
-      const drop = 0.13 + size / 2 / Math.cos(slope);
-      beam(
-        [halfDepth + sign * r0 * surface.eaves, y0 - drop, 0.03],
-        [halfDepth + sign * r1 * surface.eaves, y1 - drop, 0.03],
-      );
-    }
+    const points = line.map(([across, y]) => [halfDepth + sign * across, y, 0.03]);
+    kit.add('wood', facadeBeam(facade, points[0], points.at(-1), size, { proud: 0.09, via: points.slice(1, -1) }));
   }
 }
 

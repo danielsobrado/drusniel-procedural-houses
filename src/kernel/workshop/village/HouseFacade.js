@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { beveledBox, beveledQuadPrism, quarterTurnUv, transformGeometry } from '../ProceduralWorkshopGeometry.js';
+import { applyWorkshopProjectedUv, beveledBox, beveledQuadPrism, normalizeGeometry, quarterTurnUv, transformGeometry } from '../ProceduralWorkshopGeometry.js';
 import { mixSeed } from '../ProceduralRandom.js';
 
 /**
@@ -104,13 +104,56 @@ function laneSigned(hash, shift) {
   return ((((hash >>> shift) & 255) / 255) - 0.5) * 2;
 }
 
+/** A timber longer than this is hewn along its length, and no edge of it is a straight line. */
+const LONG = 1.1;
+/** Metres between two places where the adze was set, how far it strays there, and how unevenly wide it leaves the timber. */
+const HEW = Object.freeze({ step: 0.75, stray: 0.011, width: 0.045 });
+
+/**
+ * One long timber in its own frame: x in its face, y along it, z out of the wall. `stations` run up it as
+ * `[x, y, z, half its width]`; it goes through all of them in one piece, with its arrises and both ends taken off.
+ */
+function hewnShaft(stations, halfDepth, bevelRatio) {
+  const positions = [];
+  const rings = [];
+  const ring = ([x, y, z, half], inset) => {
+    const cut = Math.min(half, halfDepth) * bevelRatio * 1.7, w = half - inset, d = halfDepth - inset;
+    return [[w - cut, d], [cut - w, d], [-w, d - cut], [-w, cut - d], [cut - w, -d], [w - cut, -d], [w, cut - d], [w, d - cut]].map(([u, v]) => [x + u, y, z + v]);
+  };
+  const last = stations.length - 1;
+  stations.forEach((station, index) => {
+    const [x, y, z, half] = station, inset = Math.min(half, halfDepth) * bevelRatio;
+    if (index === 0) rings.push(ring(station, inset), ring([x, y + inset, z, half], 0));
+    else if (index === last) rings.push(ring([x, y - inset, z, half], 0), ring(station, inset));
+    else rings.push(ring(station, 0));
+  });
+  const triangle = (a, b, c) => positions.push(...a, ...b, ...c);
+  for (let level = 0; level + 1 < rings.length; level += 1) {
+    const [low, high] = [rings[level], rings[level + 1]];
+    for (let side = 0; side < 8; side += 1) {
+      const next = (side + 1) % 8;
+      triangle(low[side], high[side], high[next]);
+      triangle(low[side], high[next], low[next]);
+    }
+  }
+  const [foot, head] = [rings[0], rings.at(-1)];
+  for (let side = 1; side < 7; side += 1) {
+    triangle(foot[0], foot[side], foot[side + 1]);
+    triangle(head[0], head[side + 1], head[side]);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return applyWorkshopProjectedUv(normalizeGeometry(geometry));
+}
+
 /**
  * A squared hand-hewn timber (or stone lintel) between two world points.
  *
  * The long axis runs `a` → `b`. `side` is the direction the beam's width faces;
  * it defaults to horizontal-perpendicular, which keeps posts, rails and braces
  * flat against the facade they are framing. `place` is where its hewing is drawn from, for
- * a beam that must keep it when its wall moves.
+ * a beam that must keep it when its wall moves. `via` are world points between the two that it bends through, in one piece.
  */
 export function beamBetween(a, b, size, {
   depth = size,
@@ -120,6 +163,7 @@ export function beamBetween(a, b, size, {
   taper = 0,
   hewn = true,
   place = [a, b],
+  via = [],
 } = {}) {
   const start = new THREE.Vector3(...a);
   const end = new THREE.Vector3(...b);
@@ -156,14 +200,33 @@ export function beamBetween(a, b, size, {
     const swayTop = -swayBottom * 0.7;
     const endCutBottom = laneSigned(hash, 4) * Math.min(0.014, halfH * 0.04);
     const endCutTop = laneSigned(hash, 12) * Math.min(0.014, halfH * 0.04);
-    beam = beveledQuadPrism({
+    const width = size * (1 + laneSigned(hash, 20) * 0.045);
+    if (via.length > 0 || length > LONG) {
+      const cuts = Math.min(6, Math.ceil(length / HEW.step));
+      const bends = via.length > 0
+        ? via.map((point) => {
+          const p = new THREE.Vector3(...point).sub(center);
+          return [p.dot(faceAxis), p.dot(axis), p.dot(widthAxis)];
+        })
+        : Array.from({ length: cuts - 1 }, (_, index) => [0, length * ((index + 1) / cuts - 0.5), 0]);
+      const line = [[swayBottom, -halfH, 0], ...bends, [swayTop, halfH, 0]];
+      const stations = line.map(([x, y, z], index) => {
+        const t = y / length + 0.5, spread = bottomSpread + (topSpread - bottomSpread) * t;
+        const before = line[Math.max(0, index - 1)], after = line[Math.min(line.length - 1, index + 1)];
+        // Cut square to the chord, a bent one would grow thin where it is steep.
+        const steep = via.length > 0 ? Math.hypot(after[0] - before[0], after[1] - before[1]) / Math.max(1e-6, after[1] - before[1]) : 1;
+        const own = mixSeed(hash, index + 1), end = index === 0 || index === line.length - 1;
+        return [x + (end ? 0 : laneSigned(own, 0) * HEW.stray), y, z, spread * Math.min(1.5, steep) * (1 + laneSigned(own, 8) * HEW.width)];
+      });
+      beam = hewnShaft(stations, width / 2, bevelRatio);
+    } else beam = beveledQuadPrism({
       corners: [
         [-bottomSpread + swayBottom, -halfH - endCutBottom],
         [bottomSpread + swayBottom, -halfH + endCutBottom],
         [topSpread + swayTop, halfH + endCutTop],
         [-topSpread + swayTop, halfH - endCutTop],
       ],
-      depth: size * (1 + laneSigned(hash, 20) * 0.045),
+      depth: width,
       detail,
       bevelRatio,
     });
@@ -193,13 +256,13 @@ export function beamBetween(a, b, size, {
  * `size` is the face width a viewer sees in the wall plane; `proud` is how far
  * the member stands out of it, measured along the facade normal.
  */
-export function facadeBeam(facade, [u0, y0, d0], [u1, y1, d1], size, { proud = size * 0.72, ...options } = {}) {
+export function facadeBeam(facade, [u0, y0, d0], [u1, y1, d1], size, { proud = size * 0.72, via = [], ...options } = {}) {
   const [nx, nz] = facade.normal;
   return beamBetween(
     facadePoint(facade, u0, y0, d0),
     facadePoint(facade, u1, y1, d1),
     proud,
-    { ...options, depth: size, side: [nx, 0, nz], place: [[u0 + nx * 40, y0, d0 + nz * 40], [u1, y1, d1]] },
+    { ...options, via: via.map(([u, y, d]) => facadePoint(facade, u, y, d)), depth: size, side: [nx, 0, nz], place: [[u0 + nx * 40, y0, d0 + nz * 40], [u1, y1, d1]] },
   );
 }
 
