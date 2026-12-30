@@ -3,7 +3,7 @@ import { Box3, Frustum, Matrix4, Vector3, type Camera } from 'three/webgpu';
 /** Numbers that place a tuft: x, z, height of the ground and size. */
 export const TUFT = 4;
 /** Metres from the eye at which a plainer tuft takes over, and at which only the ground's own colour is left. */
-export const GRASS_REACHES = [20, 48, 105] as const;
+export const GRASS_REACHES = [18, 44, 96] as const;
 /** Metres over which one kind gives way to the next, tuft by tuft. */
 export const GRASS_BLEND = 4.5;
 

@@ -8,8 +8,10 @@ import {
   cos,
   dot,
   float,
+  floor,
   max,
   mix,
+  mod,
   normalize,
   positionGeometry,
   pow,
@@ -19,6 +21,7 @@ import {
   transformNormalToView,
   uniform,
   uv,
+  vec2,
   vec3,
   vec4
 } from 'three/tsl';
@@ -75,7 +78,55 @@ let cachedSprigTexture: THREE.CanvasTexture | null = null;
 let cachedBlossomTexture: THREE.CanvasTexture | null = null;
 let cachedShadowTexture: THREE.CanvasTexture | null = null;
 
-/** Draws a soft, velvety ovate leaf with gentle internal gradient so adjacent cards blend cohesively. */
+/** Helper to fill and detail a single leaf blade with crisp edge definition and midrib. */
+function shadeAndDetailLeaf(
+  ctx: CanvasRenderingContext2D,
+  length: number,
+  width: number,
+  shade: number,
+  veins = false
+): void {
+  const grad = ctx.createLinearGradient(0, 0, 0, -length);
+  const baseVal = Math.max(142, Math.min(206, Math.round(168 + shade * 28)));
+  const midVal = Math.max(178, Math.min(234, Math.round(206 + shade * 24)));
+  const tipVal = Math.max(206, Math.min(252, Math.round(234 + shade * 18)));
+  grad.addColorStop(0, `rgb(${Math.round(baseVal * 0.88)}, ${baseVal}, ${Math.round(baseVal * 0.90)})`);
+  grad.addColorStop(0.52, `rgb(${Math.round(midVal * 0.94)}, ${midVal}, ${Math.round(midVal * 0.92)})`);
+  grad.addColorStop(1, `rgb(${tipVal}, ${tipVal}, ${Math.round(tipVal * 0.93)})`);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Crisp subtle edge contour so overlapping individual leaves separate cleanly
+  ctx.strokeStyle = `rgba(26, 48, 32, ${shade < 0 ? 0.24 : 0.16})`;
+  ctx.lineWidth = Math.max(1.0, width * 0.036);
+  ctx.stroke();
+
+  // Delicate central midrib highlight
+  ctx.beginPath();
+  ctx.moveTo(0, -length * 0.1);
+  ctx.lineTo(0, -length * 0.84);
+  ctx.strokeStyle = `rgba(248, 252, 232, ${Math.max(0.12, 0.2 + shade * 0.08)})`;
+  ctx.lineWidth = Math.max(1.0, width * 0.044);
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  if (veins) {
+    ctx.strokeStyle = `rgba(240, 248, 224, ${Math.max(0.06, 0.1 + shade * 0.04)})`;
+    ctx.lineWidth = Math.max(0.7, width * 0.024);
+    for (let i = 1; i <= 3; i += 1) {
+      const y = -length * (0.22 + i * 0.18);
+      const span = width * (0.36 - i * 0.05);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(span, y - length * 0.09);
+      ctx.moveTo(0, y);
+      ctx.lineTo(-span, y - length * 0.09);
+      ctx.stroke();
+    }
+  }
+}
+
+/** Draws a crisp pointed hawthorn / laurel leaf blade. */
 function drawPointedLeaf(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -89,71 +140,203 @@ function drawPointedLeaf(
   ctx.translate(cx, cy);
   ctx.rotate(angle);
 
-  // Soft ovate leaf blade silhouette (Tiny Glade Ref 2 style)
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.bezierCurveTo(width * 0.64, -length * 0.25, width * 0.56, -length * 0.74, 0, -length);
-  ctx.bezierCurveTo(-width * 0.56, -length * 0.74, -width * 0.64, -length * 0.25, 0, 0);
+  ctx.bezierCurveTo(width * 0.56, -length * 0.24, width * 0.48, -length * 0.72, 0, -length);
+  ctx.bezierCurveTo(-width * 0.48, -length * 0.72, -width * 0.56, -length * 0.24, 0, 0);
   ctx.closePath();
 
-  // Gentle cohesive base-to-tip gradient without harsh dark-vs-light contrast inside the sprig
-  const grad = ctx.createLinearGradient(0, 0, 0, -length);
-  const baseVal = Math.max(162, Math.min(220, Math.round(186 + shade * 24)));
-  const midVal = Math.max(192, Math.min(238, Math.round(216 + shade * 18)));
-  const tipVal = Math.max(216, Math.min(252, Math.round(238 + shade * 12)));
-  grad.addColorStop(0, `rgb(${Math.round(baseVal * 0.92)}, ${baseVal}, ${Math.round(baseVal * 0.93)})`);
-  grad.addColorStop(0.55, `rgb(${Math.round(midVal * 0.96)}, ${midVal}, ${Math.round(midVal * 0.94)})`);
-  grad.addColorStop(1, `rgb(${tipVal}, ${tipVal}, ${Math.round(tipVal * 0.95)})`);
-  ctx.fillStyle = grad;
-  ctx.fill();
-
-  // Whisper-soft edge contour so overlapping leaves read subtly up close without harsh cutout outlines
-  ctx.strokeStyle = `rgba(38, 66, 46, ${shade < 0 ? 0.11 : 0.07})`;
-  ctx.lineWidth = Math.max(0.9, width * 0.03);
-  ctx.stroke();
-
-  // Delicate central midrib highlight
-  ctx.beginPath();
-  ctx.moveTo(0, -length * 0.12);
-  ctx.lineTo(0, -length * 0.82);
-  ctx.strokeStyle = `rgba(255, 255, 240, ${Math.max(0.08, 0.14 + shade * 0.06)})`;
-  ctx.lineWidth = Math.max(1.0, width * 0.042);
-  ctx.lineCap = 'round';
-  ctx.stroke();
-
+  shadeAndDetailLeaf(ctx, length, width, shade, false);
   ctx.restore();
 }
 
-/** Procedural 256x256 leafy sprig cutout texture (12 overlapping smooth ovate leaves for a velvety cloud silhouette). */
+/** Draws a serrated bramble / wild-rose leaflet with toothed margins and sharp apex. */
+function drawSerratedLeaf(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  angle: number,
+  length: number,
+  width: number,
+  shade: number
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+
+  const teeth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  for (let i = 1; i <= teeth; i += 1) {
+    const t0 = (i - 0.5) / (teeth + 0.6);
+    const t1 = i / (teeth + 0.6);
+    const env0 = Math.sin(t0 * Math.PI);
+    const env1 = Math.sin(t1 * Math.PI);
+    ctx.lineTo(width * 0.54 * env0, -length * t0);
+    ctx.lineTo(width * 0.42 * env1, -length * (t1 - 0.03));
+  }
+  ctx.lineTo(0, -length);
+  for (let i = teeth; i >= 1; i -= 1) {
+    const t0 = (i - 0.5) / (teeth + 0.6);
+    const t1 = i / (teeth + 0.6);
+    const env0 = Math.sin(t0 * Math.PI);
+    const env1 = Math.sin(t1 * Math.PI);
+    ctx.lineTo(-width * 0.42 * env1, -length * (t1 - 0.03));
+    ctx.lineTo(-width * 0.54 * env0, -length * t0);
+  }
+  ctx.closePath();
+
+  shadeAndDetailLeaf(ctx, length, width, shade, true);
+  ctx.restore();
+}
+
+/** Draws a broad woodland hazel leaf with full shoulders, acuminate tip, and soft lateral veins. */
+function drawBroadHazelLeaf(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  angle: number,
+  length: number,
+  width: number,
+  shade: number
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(width * 0.72, -length * 0.14, width * 0.78, -length * 0.64, width * 0.22, -length * 0.84);
+  ctx.quadraticCurveTo(width * 0.08, -length * 0.92, 0, -length);
+  ctx.quadraticCurveTo(-width * 0.08, -length * 0.92, -width * 0.22, -length * 0.84);
+  ctx.bezierCurveTo(-width * 0.78, -length * 0.64, -width * 0.72, -length * 0.14, 0, 0);
+  ctx.closePath();
+
+  shadeAndDetailLeaf(ctx, length, width, shade, true);
+  ctx.restore();
+}
+
+/** Draws a 3-lobed woodland climbing-ivy leaf with crisp pointed tips. */
+function drawIvyLeaf(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  angle: number,
+  length: number,
+  width: number,
+  shade: number
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  // Right lateral lobe
+  ctx.quadraticCurveTo(width * 0.42, -length * 0.08, width * 0.64, -length * 0.36);
+  ctx.quadraticCurveTo(width * 0.40, -length * 0.48, width * 0.28, -length * 0.56);
+  // Central pointed lobe
+  ctx.quadraticCurveTo(width * 0.24, -length * 0.78, 0, -length);
+  ctx.quadraticCurveTo(-width * 0.24, -length * 0.78, -width * 0.28, -length * 0.56);
+  // Left lateral lobe
+  ctx.quadraticCurveTo(-width * 0.40, -length * 0.48, -width * 0.64, -length * 0.36);
+  ctx.quadraticCurveTo(-width * 0.42, -length * 0.08, 0, 0);
+  ctx.closePath();
+
+  shadeAndDetailLeaf(ctx, length, width, shade, false);
+  ctx.restore();
+}
+
+/**
+ * Procedural 512x512 2x2 botanical leaf-sprig atlas (4 distinct 256x256 silhouettes):
+ * - (0,0) Pointed hawthorn / laurel sprig
+ * - (1,0) Serrated bramble / wild-rose sprig
+ * - (0,1) Broad woodland hazel sprig
+ * - (1,1) Airy climbing-ivy sprig
+ */
 function getSprigTexture(): THREE.CanvasTexture {
   if (cachedSprigTexture) return cachedSprigTexture;
-  const size = 256;
+  const size = 512;
+  const cell = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.clearRect(0, 0, size, size);
-    const cx = size * 0.5;
-    const cy = size * 0.52;
 
-    // Soft back/lower ring (4 leaves)
-    drawPointedLeaf(ctx, cx - 12, cy + 24, -2.35, 76, 40, -0.45);
-    drawPointedLeaf(ctx, cx + 12, cy + 24, 2.32, 76, 40, -0.42);
-    drawPointedLeaf(ctx, cx - 16, cy + 8, -1.72, 84, 42, -0.25);
-    drawPointedLeaf(ctx, cx + 16, cy + 8, 1.68, 84, 42, -0.22);
+    // Quadrant (0, 0): Pointed hawthorn / laurel sprig (crisp individual pointed leaves in a cohesive fan)
+    {
+      const cx = cell * 0.5;
+      const cy = cell * 0.54;
+      drawPointedLeaf(ctx, cx - 10, cy + 20, -2.38, 68, 30, -0.52);
+      drawPointedLeaf(ctx, cx + 10, cy + 20, 2.34, 68, 30, -0.48);
+      drawPointedLeaf(ctx, cx - 16, cy + 6, -1.78, 78, 32, -0.32);
+      drawPointedLeaf(ctx, cx + 16, cy + 6, 1.74, 78, 32, -0.28);
+      drawPointedLeaf(ctx, cx - 4, cy + 24, -2.96, 60, 28, -0.42);
+      drawPointedLeaf(ctx, cx + 6, cy + 24, 2.92, 60, 28, -0.38);
 
-    // Mid-layer fanning leaves (4 leaves)
-    drawPointedLeaf(ctx, cx - 14, cy - 6, -1.16, 88, 44, -0.02);
-    drawPointedLeaf(ctx, cx + 14, cy - 6, 1.12, 88, 44, 0.04);
-    drawPointedLeaf(ctx, cx - 4, cy + 28, -3.02, 68, 38, -0.32);
-    drawPointedLeaf(ctx, cx + 6, cy + 28, 2.96, 68, 38, -0.28);
+      drawPointedLeaf(ctx, cx - 14, cy - 8, -1.24, 84, 34, -0.06);
+      drawPointedLeaf(ctx, cx + 14, cy - 8, 1.18, 84, 34, 0.02);
+      drawPointedLeaf(ctx, cx - 10, cy - 16, -0.68, 88, 35, 0.22);
+      drawPointedLeaf(ctx, cx + 10, cy - 16, 0.64, 88, 35, 0.26);
+      drawPointedLeaf(ctx, cx - 1, cy - 22, -0.14, 90, 36, 0.44);
+      drawPointedLeaf(ctx, cx + 4, cy - 18, 0.24, 82, 33, 0.36);
+      drawPointedLeaf(ctx, cx - 2, cy + 4, 0.06, 64, 30, 0.16);
+    }
 
-    // Upper/front soft dome leaves (4 leaves)
-    drawPointedLeaf(ctx, cx - 8, cy - 16, -0.56, 92, 46, 0.24);
-    drawPointedLeaf(ctx, cx + 8, cy - 16, 0.54, 92, 46, 0.28);
-    drawPointedLeaf(ctx, cx, cy - 24, -0.02, 94, 46, 0.42);
-    drawPointedLeaf(ctx, cx - 1, cy + 8, 0.14, 70, 40, 0.18);
+    // Quadrant (1, 0): Serrated bramble / wild-rose sprig (crisp toothed compound leaflets)
+    {
+      const cx = cell + cell * 0.5;
+      const cy = cell * 0.54;
+      drawSerratedLeaf(ctx, cx - 12, cy + 22, -2.42, 64, 34, -0.50);
+      drawSerratedLeaf(ctx, cx + 12, cy + 22, 2.40, 64, 34, -0.46);
+      drawSerratedLeaf(ctx, cx - 18, cy + 4, -1.68, 76, 38, -0.26);
+      drawSerratedLeaf(ctx, cx + 18, cy + 4, 1.66, 76, 38, -0.22);
+      drawSerratedLeaf(ctx, cx, cy + 26, 3.06, 56, 30, -0.38);
+
+      drawSerratedLeaf(ctx, cx - 14, cy - 10, -1.08, 82, 40, 0.02);
+      drawSerratedLeaf(ctx, cx + 14, cy - 10, 1.04, 82, 40, 0.08);
+      drawSerratedLeaf(ctx, cx - 8, cy - 18, -0.48, 86, 42, 0.28);
+      drawSerratedLeaf(ctx, cx + 8, cy - 18, 0.46, 86, 42, 0.32);
+      drawSerratedLeaf(ctx, cx, cy - 22, -0.02, 88, 42, 0.48);
+      drawSerratedLeaf(ctx, cx - 3, cy + 6, 0.18, 62, 34, 0.18);
+    }
+
+    // Quadrant (0, 1): Broad woodland hazel sprig (rich layered broad leaves)
+    {
+      const cx = cell * 0.5;
+      const cy = cell + cell * 0.54;
+      drawBroadHazelLeaf(ctx, cx - 12, cy + 20, -2.28, 66, 42, -0.48);
+      drawBroadHazelLeaf(ctx, cx + 12, cy + 20, 2.24, 66, 42, -0.44);
+      drawBroadHazelLeaf(ctx, cx - 16, cy + 2, -1.56, 76, 46, -0.22);
+      drawBroadHazelLeaf(ctx, cx + 16, cy + 2, 1.54, 76, 46, -0.18);
+      drawBroadHazelLeaf(ctx, cx, cy + 22, 3.02, 58, 38, -0.36);
+
+      drawBroadHazelLeaf(ctx, cx - 10, cy - 12, -0.88, 82, 48, 0.08);
+      drawBroadHazelLeaf(ctx, cx + 10, cy - 12, 0.84, 82, 48, 0.14);
+      drawBroadHazelLeaf(ctx, cx - 5, cy - 20, -0.28, 84, 50, 0.32);
+      drawBroadHazelLeaf(ctx, cx + 6, cy - 18, 0.34, 80, 48, 0.38);
+      drawBroadHazelLeaf(ctx, cx, cy + 4, -0.06, 66, 42, 0.22);
+    }
+
+    // Quadrant (1, 1): Airy climbing-ivy sprig (3-lobed woodland ivy & slender trailing shoots)
+    {
+      const cx = cell + cell * 0.5;
+      const cy = cell + cell * 0.54;
+      drawPointedLeaf(ctx, cx - 14, cy + 22, -2.48, 62, 26, -0.50);
+      drawPointedLeaf(ctx, cx + 14, cy + 20, 2.42, 62, 26, -0.46);
+      drawIvyLeaf(ctx, cx - 16, cy + 6, -1.72, 74, 46, -0.28);
+      drawIvyLeaf(ctx, cx + 16, cy + 4, 1.66, 74, 46, -0.24);
+      drawPointedLeaf(ctx, cx + 2, cy + 24, 3.04, 54, 24, -0.36);
+
+      drawIvyLeaf(ctx, cx - 12, cy - 10, -1.04, 80, 48, 0.02);
+      drawIvyLeaf(ctx, cx + 12, cy - 10, 0.98, 80, 48, 0.08);
+      drawPointedLeaf(ctx, cx - 10, cy - 18, -0.54, 82, 28, 0.24);
+      drawPointedLeaf(ctx, cx + 10, cy - 18, 0.52, 82, 28, 0.28);
+      drawIvyLeaf(ctx, cx, cy - 18, -0.04, 84, 50, 0.44);
+      drawIvyLeaf(ctx, cx - 2, cy + 8, 0.16, 60, 38, 0.18);
+    }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -469,7 +652,7 @@ function collectPerimeterHedgeLobes(
 ): Lobe[] {
   const lobes: Lobe[] = [];
   const centers: Place[] = [];
-  const targetClusters = Math.round(160 * greenery);
+  const targetClusters = Math.round(130 * greenery);
 
   const addHedgeCluster = (x: number, z: number, tallUnderstory: boolean): boolean => {
     if (away(x, z) < 1.35 || toStreet(x, z) < 2.6) return false;
@@ -511,8 +694,8 @@ function collectPerimeterHedgeLobes(
         tint: Math.min(1, Math.max(0, baseTint + (random() - 0.5) * 0.26)),
         shadeBias: Math.min(0.8, Math.max(0.58, clusterShade + (random() - 0.5) * 0.08)),
         phase: (basePhase + random() * 0.2) % 1,
-        cards: tallUnderstory ? Math.round(44 + radius * 18) : Math.round(48 + radius * 26),
-        cardScale: tallUnderstory ? [0.42, 0.68] : [0.27, 0.42],
+        cards: tallUnderstory ? Math.round(24 + radius * 4.5) : Math.round(28 + radius * 8),
+        cardScale: tallUnderstory ? [0.48, 0.76] : [0.3, 0.46],
         blooms: false
       });
     }
@@ -567,11 +750,11 @@ export class Bushes {
 
   private readonly sunDirection = uniform(new THREE.Vector3(0.45, 0.72, 0.52).normalize());
   private readonly snow = uniform(0);
+  private readonly dusk = uniform(0);
   private readonly time = uniform(0);
   private readonly shadeCol = uniform(new THREE.Color('#35453a'));
-  private readonly midCol = uniform(new THREE.Color('#4d5433'));
-  private readonly sunCol = uniform(new THREE.Color('#968a50'));
-  private readonly warmCrownCol = uniform(new THREE.Color('#8f6d3f'));
+  private readonly grassDarkCol = uniform(new THREE.Color('#4d5433'));
+  private readonly grassLightCol = uniform(new THREE.Color('#968a50'));
   private readonly airCol = uniform(new THREE.Color('#e6c79a'));
   private activePalette: Palette | null = null;
 
@@ -587,9 +770,8 @@ export class Bushes {
   public setPalette(palette: Palette | null): void {
     this.activePalette = palette;
     this.shadeCol.value.set(palette?.woods[0] ?? '#35453a');
-    this.midCol.value.set(palette?.grass[0] ?? '#4d5433');
-    this.sunCol.value.set(palette?.grass[1] ?? '#968a50');
-    this.warmCrownCol.value.set(palette?.woods[1] ?? '#8f6d3f');
+    this.grassDarkCol.value.set(palette?.grass[0] ?? '#4d5433');
+    this.grassLightCol.value.set(palette?.grass[1] ?? '#968a50');
     this.airCol.value.set(palette?.air ?? '#e6c79a');
   }
 
@@ -688,9 +870,10 @@ export class Bushes {
           const heightAO = Math.min(0.96, 0.45 + t * 0.5);
           const radialDepth = Math.min(0.96, 0.48 + t * 0.48);
 
+          const cardPhase = random() < 0.55 ? 0.75 + random() * 0.24 : random();
           vineCenters.push(cx, cy, cz, scale);
           vineNormals.push(vnx, vny, vnz, roll);
-          vineTones.push(heightAO, Math.min(1, Math.max(0, tint + (random() - 0.5) * 0.16)), (phase + random() * 0.2) % 1, radialDepth);
+          vineTones.push(heightAO, Math.min(1, Math.max(0, tint + (random() - 0.5) * 0.16)), cardPhase, radialDepth);
           vineShades.push(0.95);
         }
 
@@ -752,7 +935,7 @@ export class Bushes {
 
         leafCenters.set([px, py, pz, scale], cardIndex * 4);
         leafNormals.set([lnx, lny, lnz, roll], cardIndex * 4);
-        leafTones.set([heightAO, tint, (lobe.phase + random() * 0.25) % 1, radialDepth], cardIndex * 4);
+        leafTones.set([heightAO, tint, random(), radialDepth], cardIndex * 4);
         leafShades[cardIndex] = lobe.shadeBias;
         cardIndex += 1;
       }
@@ -875,9 +1058,11 @@ export class Bushes {
     }
   }
 
-  public setWeather({ snow, sun }: TownWeather): void {
+  public setWeather({ snow, sun, dusk }: TownWeather & { readonly dusk?: number }): void {
     this.snow.value = snow;
     this.sunDirection.value.copy(sun).normalize();
+    const derivedDusk = Math.max(0, Math.min(1, (0.3 - this.sunDirection.value.y) / 0.24));
+    this.dusk.value = typeof dusk === 'number' ? Math.max(0, Math.min(1, dusk)) : derivedDusk;
   }
 
   public update(seconds: number): void {
@@ -904,8 +1089,8 @@ export class Bushes {
   private createLeafMaterial(): THREE.MeshStandardNodeMaterial {
     const material = new THREE.MeshStandardNodeMaterial({
       side: THREE.DoubleSide,
-      alphaTest: 0.36,
-      roughness: 0.96,
+      alphaTest: 0.42,
+      roughness: 0.94,
       metalness: 0
     });
 
@@ -926,7 +1111,7 @@ export class Bushes {
     const rx = positionGeometry.x.mul(c).sub(positionGeometry.y.mul(s));
     const ry = positionGeometry.x.mul(s).add(positionGeometry.y.mul(c));
     const sway = sin(this.time.mul(1.7).add(phase.mul(6.28318)).add(aCenter.x.mul(0.45)))
-      .mul(0.028)
+      .mul(0.026)
       .mul(heightAO)
       .mul(radialDepth);
     const billboardOffset = cameraWorldMatrix.mul(vec4(rx, ry, 0, 0)).xyz.mul(aCenter.w);
@@ -936,57 +1121,68 @@ export class Bushes {
     const lobeNormal = normalize(aNormal.xyz);
     material.normalNode = transformNormalToView(lobeNormal).normalize();
 
-    const sprig = texture(getSprigTexture(), uv());
+    // Pick 1 of 4 botanical sprig silhouettes from the 2x2 atlas using per-card phase
+    const cellIdx = floor(clamp(phase, float(0), float(0.999)).mul(4.0));
+    const colIdx = mod(cellIdx, float(2.0));
+    const rowIdx = floor(cellIdx.mul(0.5));
+    const atlasUv = uv().mul(0.5).add(vec2(colIdx.mul(0.5), rowIdx.mul(0.5)));
+    const sprig = texture(getSprigTexture(), atlasUv);
     material.opacityNode = sprig.a;
 
-    // Smooth half-Lambert wrapped sun term + continuous radial core-to-tip AO, driven by Drusniel's active palette
+    // Smooth half-Lambert wrapped sun term + continuous radial core-to-tip AO, grounded in living woodland moss-emerald
     const wrapSun = pow(clamp(dot(lobeNormal, this.sunDirection).mul(0.5).add(0.5), float(0), float(1)), float(1.12));
-    const upperCrown = smoothstep(0.05, 0.9, lobeNormal.y);
+    const upperCrown = smoothstep(0.08, 0.92, lobeNormal.y);
     const coreDepth = clamp(radialDepth.mul(0.65).add(heightAO.mul(0.35)), float(0), float(1));
-    const volumeAO = mix(float(0.52), float(1.0), coreDepth);
+    const volumeAO = mix(float(0.50), float(1.0), coreDepth);
+    const perimeterFactor = smoothstep(float(0.88), float(0.62), shadeBias);
 
-    const coreShadowCol = this.shadeCol.rgb.mul(mix(vec3(0.62, 0.68, 0.66), vec3(0.74, 0.78, 0.72), tint));
-    const shadowCol = mix(this.shadeCol.rgb, this.midCol.rgb, float(0.34).add(tint.mul(0.14))).mul(0.95);
-    const midCol = mix(this.midCol.rgb, this.sunCol.rgb, float(0.24).add(tint.mul(0.18))).mul(1.06);
-    const sunlitTopCol = mix(this.sunCol.rgb, this.warmCrownCol.rgb, float(0.18).add(tint.mul(0.22))).mul(1.14);
+    // Living deep woodland moss-emerald & forest-olive ramp (derived from woods[0] & grass[0], gently warmed toward grass[1])
+    const coreShadowCol = this.shadeCol.rgb.mul(mix(vec3(0.50, 0.58, 0.54), vec3(0.60, 0.68, 0.60), tint));
+    const shadowCol = mix(this.shadeCol.rgb, this.grassDarkCol.rgb, float(0.28).add(tint.mul(0.14))).mul(vec3(0.84, 0.95, 0.86));
+    const midCol = mix(this.shadeCol.rgb, this.grassDarkCol.rgb, float(0.55).add(tint.mul(0.14))).mul(vec3(0.92, 1.06, 0.90));
+    const warmOliveTip = this.grassLightCol.rgb.mul(vec3(0.82, 0.95, 0.76));
+    const sunlitTopCol = mix(midCol, warmOliveTip, float(0.36).add(tint.mul(0.10)));
 
     const litWeight = clamp(wrapSun.mul(0.76).add(coreDepth.mul(0.28)).sub(0.04), float(0), float(1));
-    const shadeToMid = mix(shadowCol, midCol, smoothstep(0.16, 0.6, litWeight));
-    const surfaceCol = mix(
-      shadeToMid,
-      sunlitTopCol,
-      smoothstep(0.46, 0.94, litWeight).mul(mix(float(0.42), float(1.0), upperCrown.mul(radialDepth)))
-    );
+    const shadeToMid = mix(shadowCol, midCol, smoothstep(0.16, 0.60, litWeight));
+    const topMask = smoothstep(0.48, 0.94, litWeight)
+      .mul(mix(float(0.38), float(0.94), upperCrown.mul(radialDepth)))
+      .mul(mix(float(1.0), float(0.24), perimeterFactor));
+    const surfaceCol = mix(shadeToMid, sunlitTopCol, topMask);
 
-    const sunShade = mix(float(0.62), float(1.1), wrapSun);
+    const sunShade = mix(float(0.66), float(1.02), wrapSun);
     const sculptedCol = mix(coreShadowCol, surfaceCol, smoothstep(0.08, 0.72, coreDepth)).mul(volumeAO).mul(sunShade);
 
-    // Subtle cohesive leaf texture without harsh card-to-card contrast jumps
-    const leafDetail = mix(vec3(0.86, 0.9, 0.87), vec3(1.06, 1.06, 1.02), sprig.rgb);
+    // Crisp individual leaf tonal variation inside the cohesive macro puff
+    const leafDetail = mix(vec3(0.82, 0.87, 0.83), vec3(1.08, 1.09, 1.04), sprig.rgb);
     const baseLeafCol = sculptedCol.mul(leafDetail);
 
-    // Perimeter treeline hedges sit deeper and cooler in shaded woodland tones
-    const coolUnderstory = smoothstep(float(1.0), float(0.6), shadeBias);
-    const shadedLeafCol = mix(baseLeafCol, baseLeafCol.mul(vec3(0.78, 0.86, 0.84)), coolUnderstory.mul(0.6)).mul(shadeBias);
+    // Perimeter treeline hedges sit deeper and cooler in shadowed forest-woodland green matching oak & spruce canopies
+    const deepWoodland = mix(baseLeafCol, this.shadeCol.rgb.mul(vec3(0.78, 0.94, 0.84)), float(0.36)).mul(vec3(0.80, 0.90, 0.85));
+    const shadedLeafCol = mix(baseLeafCol, deepWoodland, perimeterFactor).mul(mix(float(1.0), shadeBias, float(0.55)));
 
     // Optional snow dusting on upward-facing bush tops
     const snowMask = smoothstep(0.32, 0.86, lobeNormal.y).mul(this.snow);
     const weatheredCol = mix(shadedLeafCol, color('#e6edf5'), snowMask);
 
-    // Subtle hearthsmoke/palette atmospheric distance haze so distant treeline hedges recede softly
+    // Restrained atmospheric distance haze blended with woodland shade so distant treeline hedges never wash pale beige
+    const daylight = clamp(float(1.0).sub(this.dusk.mul(0.90)), float(0.10), float(1.0));
     const camDist = cameraPosition.sub(aCenter.xyz).length();
-    const hazeFactor = smoothstep(float(24), float(68), camDist).mul(0.28);
-    material.colorNode = mix(weatheredCol, this.airCol, hazeFactor);
+    const hazeFactor = smoothstep(float(28), float(76), camDist).mul(0.16).mul(mix(float(1.0), float(0.35), this.dusk));
+    const hazeCol = mix(this.airCol, this.shadeCol.rgb, float(0.45));
+    material.colorNode = mix(weatheredCol, hazeCol, hazeFactor);
 
-    // Warm backlit subsurface wrap + soft mossy shadow bounce derived from the active Drusniel palette
+    // Subtle backlit subsurface wrap + mossy shadow bounce, smoothly attenuated at dusk/night
     const viewDir = normalize(cameraPosition.sub(aCenter.xyz));
     const backlit = pow(max(dot(viewDir.negate(), this.sunDirection), float(0)), float(2.4));
-    const outerSunlit = smoothstep(0.32, 0.95, radialDepth).mul(smoothstep(0.3, 0.9, wrapSun));
-    const shadowBounce = this.shadeCol.rgb.mul(float(0.14).mul(mix(float(1.0), float(0.3), wrapSun)).mul(shadeBias));
-    const sunlitWrap = sunlitTopCol.mul(float(0.11).mul(outerSunlit.mul(mix(float(0.5), float(1.0), backlit))).mul(shadeBias));
+    const outerSunlit = smoothstep(0.34, 0.95, radialDepth).mul(smoothstep(0.32, 0.90, wrapSun));
+    const shadowBounce = this.shadeCol.rgb.mul(float(0.11).mul(mix(float(1.0), float(0.3), wrapSun)).mul(shadeBias));
+    const sunlitWrap = sunlitTopCol
+      .mul(float(0.085).mul(outerSunlit.mul(mix(float(0.45), float(1.0), backlit))).mul(shadeBias))
+      .mul(mix(float(1.0), float(0.35), perimeterFactor));
     const notSnow = this.snow.mul(0.8).oneMinus();
-    const airLift = this.airCol.mul(hazeFactor.mul(0.22));
-    material.emissiveNode = shadowBounce.add(sunlitWrap).mul(notSnow).add(airLift);
+    const airLift = hazeCol.mul(hazeFactor.mul(0.15));
+    material.emissiveNode = shadowBounce.add(sunlitWrap).mul(notSnow).add(airLift).mul(daylight);
 
     return material;
   }
@@ -1028,11 +1224,12 @@ export class Bushes {
 
     const bloom = texture(getBlossomTexture(), uv());
     material.opacityNode = bloom.a;
+    const daylight = clamp(float(1.0).sub(this.dusk.mul(0.90)), float(0.10), float(1.0));
     const camDist = cameraPosition.sub(aCenter.xyz).length();
-    const hazeFactor = smoothstep(float(24), float(68), camDist).mul(0.28);
+    const hazeFactor = smoothstep(float(28), float(76), camDist).mul(0.16).mul(mix(float(1.0), float(0.35), this.dusk));
     const litBloom = bloom.rgb.mul(aColor).mul(shadeTint).mul(sunShade).mul(ao);
     material.colorNode = mix(litBloom, this.airCol, hazeFactor);
-    material.emissiveNode = aColor.mul(0.055).mul(this.snow.mul(0.8).oneMinus());
+    material.emissiveNode = aColor.mul(0.05).mul(this.snow.mul(0.8).oneMinus()).mul(daylight);
 
     return material;
   }

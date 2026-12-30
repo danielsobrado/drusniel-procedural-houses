@@ -7,7 +7,7 @@ import type { TownOrder, TownWeather } from '../src/engine/TownCompany';
 import { Bushes } from './Bushes';
 import { grovePlaces, wildPlaces, type Place } from './routes';
 
-const MOST_TREES = 380;
+const MOST_TREES = 280;
 const MOST_PLANTS = 125;
 /** Shapes grown of each kind of tree. */
 const SHAPES = 2;
