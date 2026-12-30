@@ -10,7 +10,7 @@ const PATCH = 1.1;
 const LONGEST = 0.85;
 /** Metres they start under the top of the roof's edge, inside it. */
 const ROOT = 0.02;
-const SIDES = { near: 5, middle: 3 } as const;
+const SIDES = { near: 5, street: 5, middle: 3 } as const;
 
 function dice(seed: number): (lane: number, x: number, z: number) => number {
   return (lane, x, z) => {

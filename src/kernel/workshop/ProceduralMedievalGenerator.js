@@ -22,6 +22,7 @@ import {
 } from './ProceduralWorkshopShingles.js';
 import { resolveWorkshopOpeningLayout } from './ProceduralWorkshopOpeningLayout.js';
 import { addStone, buildWallCourses } from './ProceduralWorkshopMasonry.js';
+import { layCorner, layDressings, openingStones } from './ProceduralWorkshopDressings.js';
 import { archTrimThickness, ringLength, unrolledOpenings } from './ProceduralWorkshopCourseRuns.js';
 import { createStoneAgeing, shadedCore } from './ProceduralWorkshopStoneAgeing.js';
 import { hasStoneCore } from './ProceduralWorkshopMaterials.js';
@@ -36,6 +37,34 @@ import { gatehouseTowerDimensions, roundTowerDimensions } from './ProceduralWork
 import { createGradedWorkshopMaterials } from './ProceduralWorkshopGradedMaterials.js';
 
 const TAU = Math.PI * 2;
+
+/** Whether a castle's corners and openings are cut stone, each one different, instead of even blocks. */
+const isHewn = (recipe) => recipe.stonework === 'hewn';
+
+/** Uneven dressed stones round an opening: jambs, an arch or a lintel, and a sill under a window. */
+function hewnOpeningTrim(recipe, opening, { frontZ, seedOffset, depth = 0.3 }) {
+  const stones = [];
+  layDressings(stones, recipe, openingStones(opening, createRandom(mixSeed(recipe.seed ^ 0x6a3b, seedOffset))), {
+    depth, seedOffset, ageing: createStoneAgeing(recipe),
+    closed: opening.door === true && (isHouseOpen() || opening.componentId === recipe.openDoorId),
+    place: (x, y, roll, proud) => ({ position: [x, y, frontZ + proud / 2], rotation: [0, 0, roll] }),
+  });
+  return stones;
+}
+
+/** Corner stones up all four corners of a rectangular hewn building `width` by `depth` over its faces. */
+function addCorners(sets, recipe, { width, depth, height, seedOffset, host, ...stones }) {
+  if (!isHewn(recipe)) return;
+  const ageing = createStoneAgeing(recipe, { height });
+  [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([x, z], index) => {
+    const placed = [];
+    layCorner(placed, recipe, {
+      ...stones, corner: [x * width / 2, z * depth / 2], yaw: z > 0 ? 0 : Math.PI, side: x * z, height, ageing,
+      seedOffset: seedOffset + index, phase: x * z > 0 ? 0 : 1,
+    });
+    sets.stone.push(...placed.map((stone) => tagStructureGeometry(stone, host)));
+  });
+}
 
 function buildArchTrim(recipe, opening, {
   frontZ,
@@ -188,12 +217,8 @@ function addOpeningInsert(sets, recipe, opening, {
   }
 }
 
-function addPlanarOpeningAssemblyDetails(sets, recipe, opening, {
-  frontZ,
-  seedOffset,
-  door,
-}) {
-  const height = opening.springHeight + opening.radius;
+/** Even bars round a rectangular opening `height` tall. */
+function plainFrame(recipe, opening, { frontZ, height, door }) {
   const trim = Math.max(0.16, Math.min(0.3, opening.width * 0.055));
   const frameDepth = 0.3;
   const frame = [
@@ -232,6 +257,18 @@ function addPlanarOpeningAssemblyDetails(sets, recipe, opening, {
       bevelRatio: 0.09,
     }));
   }
+  return frame;
+}
+
+function addPlanarOpeningAssemblyDetails(sets, recipe, opening, {
+  frontZ,
+  seedOffset,
+  door,
+}) {
+  const height = opening.springHeight + opening.radius;
+  const frame = isHewn(recipe)
+    ? hewnOpeningTrim(recipe, { ...opening, springHeight: height, radius: 0, rectangular: true, door }, { frontZ, seedOffset })
+    : plainFrame(recipe, opening, { frontZ, height, door });
   sets.stone.push(...frame.map((geometry) => tagOpeningGeometry(geometry, opening, door)));
 
   const members = opening.memberOpenings ?? [opening];
@@ -270,7 +307,6 @@ function addPlanarOpeningAssemblyDetails(sets, recipe, opening, {
       bevelRatio: 0.08,
     }), opening, door));
   }
-  void seedOffset;
 }
 
 function addOpeningDetails(sets, recipe, opening, {
@@ -290,7 +326,9 @@ function addOpeningDetails(sets, recipe, opening, {
     });
     return;
   }
-  sets.stone.push(...buildArchTrim(recipe, opening, { frontZ, seedOffset }));
+  sets.stone.push(...(isHewn(recipe)
+    ? hewnOpeningTrim(recipe, { ...opening, door }, { frontZ, seedOffset })
+    : buildArchTrim(recipe, opening, { frontZ, seedOffset })));
   addOpeningInsert(sets, recipe, opening, { frontZ, door });
 }
 
@@ -1019,6 +1057,10 @@ function buildSquareTower(recipe) {
       door: opening.door,
     });
   });
+  addCorners(sets, recipe, {
+    width: width + wallThickness, depth: depth + wallThickness, height: recipe.height - 0.2, seedOffset: 580, host,
+    long: Math.max(1, wallThickness * 1.4), short: Math.max(0.62, wallThickness * 0.85), proud: 0.1,
+  });
   addSquareTowerTop(sets, recipe, {
     width,
     depth,
@@ -1108,6 +1150,12 @@ function buildGatehouse(recipe) {
       door: opening.door,
     });
   });
+  if (passage && isHewn(recipe)) {
+    // The way through is dressed on the town's side as well.
+    const starts = Object.fromEntries(Object.entries(sets).map(([slot, geometries]) => [slot, geometries.length]));
+    sets.stone.push(...hewnOpeningTrim(recipe, { ...passage, centerX: -passage.centerX }, { frontZ: recipe.depth / 2 + 0.08, seedOffset: 230 }));
+    rotateGeneratedRange(sets, starts, 0, 0, Math.PI);
+  }
   buildBattlementLine(sets, recipe, {
     width: recipe.width,
     depth: recipe.depth,
@@ -1435,6 +1483,7 @@ function buildManor(recipe) {
     // An open door is not walled up to the knee.
     ...(isHouseOpen() ? { openings: openings.filter(({ door }) => door) } : {}),
   }));
+  addCorners(sets, recipe, { width, depth, height, seedOffset: 790, host: hosts[0] });
 
   openings.forEach((opening, index) => {
     addOpeningDetails(sets, recipe, opening, {

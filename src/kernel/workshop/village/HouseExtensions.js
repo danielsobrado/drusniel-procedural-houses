@@ -68,6 +68,7 @@ function storeysOf(stack, extension) {
     ...(index === 0 ? open : {}),
     wall: storey.wall, ground: index === 0 && plinth.length === 0, skip, roofed: index === own.length - 1,
     ...(storey.thickness ? { thickness: storey.thickness } : {}),
+    ...(storey.dressing ? { dressing: storey.dressing } : {}),
     ...(storey.quoins === undefined ? {} : { quoins: storey.quoins }),
     ...(storey.plate ? { plate: storey.plate } : {}),
     ...(storey.openings ? { openings: storey.openings } : {}),

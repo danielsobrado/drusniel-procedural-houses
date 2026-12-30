@@ -11,6 +11,7 @@ import { shapeAlbedoTexture } from './shapes/ShapeAlbedo.js';
 import { workshopSurfaceOverride } from './ProceduralWorkshopSurfaceOverrides.js';
 
 import { STONE_PALETTES, ROOF_PALETTES, PLASTER_PALETTES, roofPaletteMean } from './WorkshopPalettes.js';
+import { isStreetDetail } from './WorkshopGeometryMode.js';
 export { STONE_PALETTES, ROOF_PALETTES, PLASTER_PALETTES, defineStonePalette, roofPaletteMean } from './WorkshopPalettes.js';
 
 function clampByte(value) {
@@ -127,7 +128,7 @@ export function surfaceRoughnessTexture(seed, {
  * saturated orange that drowned the per-tile variation.
  */
 /** Whether a village roof is laid in single tiles. Otherwise its battens need tiles printed between them. */
-export const hasLaidTiles = (recipe) => recipe.archetype === 'house' && recipe.detail >= 2;
+export const hasLaidTiles = (recipe) => recipe.archetype === 'house' && recipe.detail >= 2 && !isStreetDetail();
 
 function roofTexture(topStyle, seed) {
   const slate = topStyle === 'slate';

@@ -47,6 +47,8 @@ const VALID_FINISHES = new Set(['masonry', 'ochre', 'limewash', 'rose']);
 /** How a village house raises its non-stone storeys: as designed, or in logs. */
 const VALID_WALL_BUILDS = new Set(['default', 'logs']);
 const VALID_DRESSINGS = new Set(Object.keys(HOUSE_DRESSINGS));
+const VALID_STONEWORK = new Set(['hewn']);
+const CASTLE_ARCHETYPES = new Set(['tower', 'square-tower', 'gatehouse', 'manor']);
 const VALID_SHAPES = new Set(['classic', 'stepped', 'tapered']);
 const VALID_TOWER_SIDES = new Set(['left', 'right', 'none']);
 
@@ -216,6 +218,9 @@ export function normalizeProceduralRecipe(input = {}) {
   if (source.dressing != null && !VALID_DRESSINGS.has(source.dressing)) {
     throw new Error(`Unknown house dressing: ${source.dressing}.`);
   }
+  if (source.stonework != null && !VALID_STONEWORK.has(source.stonework)) {
+    throw new Error(`Unknown stonework: ${source.stonework}.`);
+  }
   if (!VALID_TOWER_SIDES.has(towerSide)) {
     throw new Error(`Unknown workshop tower position: ${towerSide}.`);
   }
@@ -229,6 +234,7 @@ export function normalizeProceduralRecipe(input = {}) {
     ...(archetype === 'house' && source.outerFeatures != null ? { outerFeatures: normalizeOuterFeatures(source.outerFeatures) } : {}),
     // Present only when set, so authored and saved recipes are unchanged.
     ...(archetype === 'house' && source.dressing != null ? { dressing: source.dressing } : {}),
+    ...(CASTLE_ARCHETYPES.has(archetype) && source.stonework != null ? { stonework: source.stonework } : {}),
     // The size a rolled house was thrown at. Present only once it has been resized.
     ...(archetype === 'house' && source.rolledAt != null ? { rolledAt: normalizeRolledAt(source.rolledAt) } : {}),
     ...normalizeEdits(source, archetype),

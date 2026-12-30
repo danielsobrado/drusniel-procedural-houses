@@ -1,12 +1,12 @@
 import { writeAsBox } from './boxPieces';
-import type { HouseLevel, HouseSlot } from './HouseMesh';
+import type { FullLevel, HouseLevel, HouseSlot } from './HouseMesh';
 import type { HouseRecipe } from './HouseRecipe';
 import { PartWriter, boundsOf, loosePieces, type OpenPart } from './meshPieces';
 
 /** Fittings nobody makes out from afar. */
 const FAR_DROPPED: ReadonlySet<HouseSlot> = new Set(['metal', 'foliage', 'glow']);
 /** A loose piece shorter than this share of the house is left out. */
-const SHORTEST: Readonly<Record<Exclude<HouseLevel, 'near'>, number>> = { middle: 0.012, far: 0.09 };
+const SHORTEST: Readonly<Record<Exclude<HouseLevel, FullLevel>, number>> = { middle: 0.012, far: 0.09 };
 /** How much narrower a lighter house may get on either side, as a share of its size and in metres. */
 const TOLERANCE = 0.05;
 const TOLERANCE_METRES = 0.12;
@@ -56,7 +56,7 @@ function lighterPart(part: OpenPart, shortest: number, cache: PieceCache): OpenP
  * A house for the middle distance or beyond: blocks lose their bevels, and small loose pieces go.
  * Where the walls are the pieces, as on a castle, the outline would shrink, so there the stones stay.
  */
-export function lighterHouse(parts: readonly OpenPart[], recipe: HouseRecipe, level: Exclude<HouseLevel, 'near'>, cache: PieceCache = new Map()): readonly OpenPart[] {
+export function lighterHouse(parts: readonly OpenPart[], recipe: HouseRecipe, level: Exclude<HouseLevel, FullLevel>, cache: PieceCache = new Map()): readonly OpenPart[] {
   const whole = boundsOf(parts);
   const size = whole.max.map((value, k) => value - (whole.min[k] as number));
   const largest = Math.max(...size);

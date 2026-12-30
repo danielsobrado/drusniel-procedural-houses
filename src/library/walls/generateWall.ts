@@ -74,7 +74,7 @@ interface EncodedMesh {
 
 /** Short pieces make an edit quick; long ones make fewer draw calls. */
 const PIECE_LENGTH = 6;
-const BANDS: Readonly<Record<HouseLevel, string>> = { near: 'near', middle: 'middle', far: 'coarse' };
+const BANDS: Readonly<Record<HouseLevel, string>> = { near: 'near', street: 'near', middle: 'middle', far: 'coarse' };
 const SLOTS: Readonly<Record<string, HouseSlot>> = { stone: 'stone', mortar: 'mortar', growth: 'foliage' };
 
 /** Reads the land under a wall and round it. */

@@ -31,10 +31,12 @@ export interface HouseRecipe {
   readonly towerSide: 'left' | 'right' | 'none';
   readonly walls: 'default' | 'logs';
   /**
-   * Houses only, and present only when set. `quoined` and `stone` houses rise straight, with no jetties. So far it decides
-   * their shape; the stones themselves are still to come.
+   * Houses only, and present only when set: what stands at the corners and trims the openings. `quoined` and `stone` houses
+   * rise straight, with no jetties.
    */
   readonly dressing?: HouseDressing;
+  /** Towers, gatehouses and manors only, and present only when set: corners and openings of cut stone, each stone different. */
+  readonly stonework?: 'hewn';
   /** Metres. For castle archetypes `depth` is a wall thickness factor. */
   readonly width: number;
   readonly depth: number;
@@ -83,9 +85,9 @@ export const HOUSE_LIMITS = Object.freeze({
 } as const);
 
 const DOCUMENT = 'drusniel-house';
-/** Version 2 is version 1 with a `dressing`. A house without one stays version 1, so that older libraries still read it. */
+/** Version 2 is version 1 with a `dressing` or `stonework`. A recipe without either stays version 1, so that older libraries still read it. */
 const DOCUMENT_VERSIONS: readonly unknown[] = [1, 2];
-const documentVersion = ({ dressing }: HouseRecipe): number => (dressing ? 2 : 1);
+const documentVersion = ({ dressing, stonework }: HouseRecipe): number => (dressing || stonework ? 2 : 1);
 
 function archetypeDefaults(input: HouseRecipeInput): object {
   const archetype = input.archetype ?? 'wall';

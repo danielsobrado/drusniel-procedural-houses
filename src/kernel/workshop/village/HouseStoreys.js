@@ -7,6 +7,8 @@ import { buildOpenings } from './HouseOpenings.js';
 import { stoneTimberFrame, timberFrame } from './HouseTimberFrame.js';
 import { layLogWall } from './HouseLogWall.js';
 import { wallShell } from './HouseWallShell.js';
+import { houseDressing } from './HouseDressing.js';
+import { layQuoins, layStoneCourse } from './HouseStoneTrim.js';
 
 /** Masonry is laid this far below the ground line so a gentle slope never shows a gap. */
 export const GROUND_SINK = 0.3;
@@ -17,6 +19,9 @@ export const GROUND_SINK = 0.3;
  * the wall top would break through the tiles just outside the facade.
  */
 export const ROOF_SEAT = 0.2;
+
+/** How high the stone footing of a rendered ground floor stands, and how far corner stones reach over render. */
+const FOOTING = 0.34, QUOIN_REACH = 0.66;
 
 export const SIDES = Object.freeze(['front', 'back', 'right', 'left']);
 
@@ -225,6 +230,46 @@ export function layBoardWall(kit, facade, { thickness, openings = [], skip }) {
   }
 }
 
+/** What fills and frames one plastered side: timber from corner to corner, or stone corners on plain render. */
+function dressPlaster(kit, storey, side, framing, openings, dressing) {
+  if (dressing?.corners === 'stone') {
+    kit.lane('quoins', () => layQuoins(kit, framing, { sink: storey.ground ? GROUND_SINK : 0, sides: sidesOf(storey), reach: QUOIN_REACH }));
+    return;
+  }
+  const { braces = 'none', spacing = 1.5, rails = [] } = frameFor(storey, side);
+  timberFrame(kit, framing, { braces, spacing, rails, openings });
+}
+
+/** The doorways of one side, as stretches of its facade that a course at its foot leaves open. */
+function doorways(openings, facade) {
+  return openings.filter(({ door, passage }) => door || passage).map(({ centerX, width }) => {
+    const u = facade.length / 2 + centerX, half = width / 2 + 0.02;
+    return [u - half, u + half];
+  });
+}
+
+/** What dresses a storey, or null: a recipe that names no dressing keeps the corner blocks and door posts of the library. */
+function dressingOf(kit, storey) {
+  const name = kit.recipe.dressing && (storey.dressing ?? kit.recipe.dressing);
+  return name ? houseDressing({ dressing: name }) : null;
+}
+
+/** The stone course at the floor of a storey, bedded on the render behind its joints, and the footing under a rendered ground floor. */
+function layCourses(kit, storey, hosts, resolved) {
+  const { box, plate, ground, wall } = storey, sides = sidesOf(storey), y = box.y0 + (plate?.offset ?? 0);
+  kit.within(storeyRoot(storey), () => kit.lane(`${storey.id}-courses`, () => {
+    if (plate) {
+      const bed = -0.004;
+      floorPlate(kit, { x0: box.x0 - bed, x1: box.x1 + bed, z0: box.z0 - bed, z1: box.z1 + bed }, y, 'mortar');
+      layStoneCourse(kit, box, { y0: y - 0.12, y1: y + 0.12, sides });
+    }
+    if (ground && wall === 'plaster') {
+      layStoneCourse(kit, box, { y0: box.y0 - GROUND_SINK, y1: box.y0 + FOOTING, sides,
+        gapsOf: (side, facade) => doorways(resolved.get(hosts[side].id) ?? [], facade) });
+    }
+  }));
+}
+
 function frameFor(storey, side) {
   const frame = storey.frame ?? {};
   return { ...frame, ...(frame[side] ?? {}) };
@@ -235,8 +280,8 @@ function frameFor(storey, side) {
  *
  * A stone storey lays coursed walls with voids, quoins, structural timber
  * columns/wall plates and dressed openings; a plaster storey lays a shell per
- * face, half-timbering around its openings and casements proud of it. Each wall
- * is emitted as its own facade host.
+ * face, with half-timbering or stone corners on it (HouseDressing) and casements
+ * proud of it. Each wall is emitted as its own facade host.
  */
 export function buildStorey(kit, storey, resolved) {
   // A log-built town (recipe `walls: 'logs'`) raises every timber or plaster storey in logs.
@@ -247,7 +292,8 @@ export function buildStorey(kit, storey, resolved) {
   const seat = storey.roofed ? ROOF_SEAT : 0;
   const framing = boxFacades({ ...storey.box, y1: storey.box.y1 - seat, thickness });
   const style = storey.openings ?? {};
-  const bond = storey.wall === 'stone' && storey.quoins !== false ? kit.lane(`${storey.id}-bond`, () => stoneBond(kit, storey)) : null;
+  const dressing = dressingOf(kit, storey);
+  const bond = !dressing && storey.wall === 'stone' && storey.quoins !== false ? kit.lane(`${storey.id}-bond`, () => stoneBond(kit, storey)) : null;
   for (const side of sidesOf(storey)) {
     const host = hosts[side];
     const facade = facades[side];
@@ -258,21 +304,23 @@ export function buildStorey(kit, storey, resolved) {
         if (bond && (side === 'front' || side === 'back')) {
           kit.lane('corners', () => layCorners(kit, facade, bond, { thickness, ground: storey.ground, roofed: storey.roofed ?? false, skip: storey.skip }));
         }
-        stoneTimberFrame(kit, framing[side], {
-          openings,
-          roofed: storey.roofed ?? false,
-        });
+        if (dressing && storey.quoins !== false) {
+          kit.lane('quoins', () => layQuoins(kit, facade, { sink: storey.ground ? GROUND_SINK : 0, sides: sidesOf(storey) }));
+        }
+        if (dressing?.trim !== 'stone') stoneTimberFrame(kit, framing[side], { openings, roofed: storey.roofed ?? false, doorPosts: !dressing });
       } else if (storey.wall === 'boards') {
         layBoardWall(kit, facade, { thickness, openings, skip: storey.skip });
       } else if (storey.wall === 'logs') {
         layLogWall(kit, facade, { thickness, openings, phase: side === 'front' || side === 'back' ? 0 : 1 });
       } else {
         layPlasterWall(kit, facade, { thickness, openings, skip: storey.skip });
-        const { braces = 'none', spacing = 1.5, rails = [] } = frameFor(storey, side);
-        timberFrame(kit, framing[side], { braces, spacing, rails, openings });
+        dressPlaster(kit, storey, side, framing[side], openings, dressing);
       }
       buildOpenings(kit, facade, openings, {
         wall: storey.wall === 'stone' ? 'stone' : 'plaster',
+        hewn: Boolean(dressing),
+        trim: storey.wall === 'plaster' && dressing ? dressing.trim : 'timber',
+        ceiling: facade.y1 - (storey.roofed ? ROOF_SEAT : dressing?.trim === 'stone' ? 0.13 : 0.06),
         thickness,
         shutters: style.shutters ?? false,
         flowers: style.flowers ?? false,
@@ -280,7 +328,8 @@ export function buildStorey(kit, storey, resolved) {
       });
     }));
   }
-  if (storey.plate) {
+  if (dressing?.trim === 'stone' && ['stone', 'plaster'].includes(storey.wall)) layCourses(kit, storey, hosts, resolved);
+  else if (storey.plate) {
     const { x0, x1, z0, z1, y0 } = storey.box;
     const out = storey.plate.overhang ?? 0.08;
     kit.within(storeyRoot(storey), () => floorPlate(kit, {
@@ -290,9 +339,9 @@ export function buildStorey(kit, storey, resolved) {
   return facades;
 }
 
-/** Timber floor plate (bressumer) at a storey line, oversailing any jetty. */
-export function floorPlate(kit, { x0, x1, z0, z1 }, y, thickness = 0.22) {
-  kit.add('wood', beveledBox({
+/** Floor plate at a storey line: a timber bressumer oversailing any jetty, or the bed of a stone course. */
+export function floorPlate(kit, { x0, x1, z0, z1 }, y, slot = 'wood', thickness = 0.22) {
+  kit.add(slot, beveledBox({
     width: x1 - x0,
     height: thickness,
     depth: z1 - z0,

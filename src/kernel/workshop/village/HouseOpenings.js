@@ -9,11 +9,17 @@ import { ShapeMesh } from '../shapes/ShapeMesh.js';
 import { buildShapeWindowGarden } from '../shapes/ShapeWindowGarden.js';
 import { FOLIAGE_BASE_COLOR } from '../ProceduralWorkshopMaterials.js';
 import { tagOpeningGeometry } from '../ProceduralWorkshopSemantics.js';
+import { layDressings, openingStones } from '../ProceduralWorkshopDressings.js';
+import { createRandom, mixSeed } from '../ProceduralRandom.js';
 import { facadeBeam, facadeMatrix, facadePeg, facadePoint } from './HouseFacade.js';
 
 const FRAME = 0.115;
 const FRAME_PROUD = 0.095;
 const STONE_DRESSING_DEPTH = 0.3;
+/** How far the least proud of the hewn stones round an opening stands out of its wall. */
+const HEWN_PROUD = 0.065;
+/** How deep hewn stones are let into render, and how far off the render what hangs before them stays, metres. */
+const RENDER_BED = 0.12, BEFORE_STONE = 0.12;
 
 /** Facade-space geometry of a resolved opening. */
 function frameOf(facade, opening) {
@@ -113,7 +119,7 @@ function timberSurround(facade, frame, d, size, { sill = false } = {}) {
  * Glazing bars: a transom and mullions. The diamond leading is drawn in the glass
  * (render/materials/townGlass.js); timber diagonals over it read as a tangle.
  */
-function glazingBars(facade, frame, opening, d) {
+function glazingBars(facade, frame, opening, d, { toArch = false } = {}) {
   const bars = [];
   const bar = (a, b, size = 0.045, proud = 0.035) => bars.push(facadeBeam(facade, a, b, size, { proud }));
   const members = opening.memberOpenings ?? [];
@@ -125,7 +131,8 @@ function glazingBars(facade, frame, opening, d) {
     boundaries.push(frame.u + edge - opening.centerX);
   }
   if (boundaries.length === 0 && frame.width > 0.5) boundaries.push(frame.u);
-  for (const u of boundaries) bar([u, frame.bottom, d], [u, frame.springY, d]);
+  const headAt = (u) => frame.springY + (toArch ? Math.sqrt(Math.max(0, frame.radius ** 2 - (u - frame.u) ** 2)) : 0);
+  for (const u of boundaries) bar([u, frame.bottom, d], [u, headAt(u), d]);
   const transom = frame.bottom + (frame.springY - frame.bottom) * 0.62;
   bar([frame.u - frame.width / 2, transom, d], [frame.u + frame.width / 2, transom, d]);
   return bars;
@@ -203,6 +210,22 @@ function stoneDressings(kit, facade, frame, thickness, { sill, door = false }) {
       rotation: [0, facade.yaw, 0],
     }, { category: 'quoin', heightRatio: 0.3 });
   }
+}
+
+/**
+ * Uneven hewn stones round an opening of a house that names its dressing: jambs, an arch or a lintel, and a sill under
+ * a window. They go through a stone wall and a hand's breadth into render: `bed` is that depth. Their backs show in an open house.
+ */
+function hewnDressings(kit, facade, frame, bed, { sill, ceiling = facade.y1 - 0.06 }) {
+  const seedOffset = kit.seedOffset(), stones = [];
+  const plan = openingStones({
+    centerX: frame.u, bottom: frame.bottom, width: frame.width, springHeight: frame.springY - frame.bottom, radius: frame.radius, rectangular: !frame.arched,
+  }, createRandom(mixSeed(kit.recipe.seed, seedOffset)), { sill, ceiling });
+  layDressings(stones, kit.recipe, plan, {
+    depth: bed + HEWN_PROUD, seedOffset, height: facade.y1, closed: isHouseOpen(),
+    place: (u, y, roll, proud) => ({ position: facadePoint(facade, u, y, (HEWN_PROUD + proud - bed) / 2), rotation: facadeRoll(facade, roll) }),
+  });
+  kit.addAll('stone', stones);
 }
 
 function shutterPair(facade, frame, d, recipe) {
@@ -295,11 +318,16 @@ function emit(kit, pieces, opening) {
  *
  * In a plaster wall the casement stands proud of the continuous shell; in a
  * stone wall the glass sits back inside the void the courses left and the head
- * is dressed with voussoirs or a lintel. Editable windows keep their component
- * tag on every insert piece so they select and regenerate as one opening.
+ * is dressed with voussoirs or a lintel. In a house that names its dressing
+ * (`hewn`) these are hewn stones, and render can carry them too (`trim: 'stone'`).
+ * Editable windows keep their component tag on every insert piece so they
+ * select and regenerate as one opening.
  */
 export function buildWindow(kit, facade, opening, {
   wall = 'plaster',
+  hewn = false,
+  trim = 'timber',
+  ceiling,
   thickness = 0.22,
   shutters = false,
   flowers = false,
@@ -310,15 +338,20 @@ export function buildWindow(kit, facade, opening, {
   if (wall === 'stone') {
     const d = -thickness * 0.6;
     pieces.push(['recess', panel(facade, frame, d, 0.04, { glass, leaded: true })]);
-    for (const bar of glazingBars(facade, frame, opening, d + 0.03)) pieces.push(['wood', bar]);
-    if (!frame.arched) {
+    for (const bar of glazingBars(facade, frame, opening, d + 0.03, { toArch: hewn })) pieces.push(['wood', bar]);
+    if (!hewn && !frame.arched) {
       for (const beam of timberSurround(facade, frame, 0.015, FRAME * 0.85, { sill: true })) pieces.push(['wood', beam]);
     }
-    stoneDressings(kit, facade, frame, thickness, { sill: true, door: false });
+    if (hewn) hewnDressings(kit, facade, frame, thickness, { sill: true, ceiling });
+    else stoneDressings(kit, facade, frame, thickness, { sill: true, door: false });
+  } else if (trim === 'stone') {
+    pieces.push(['recess', panel(facade, frame, 0.015, 0.03, { glass, leaded: true })]);
+    for (const bar of glazingBars(facade, frame, opening, 0.04, { toArch: hewn })) pieces.push(['wood', bar]);
+    hewnDressings(kit, facade, frame, RENDER_BED, { sill: true, ceiling });
   } else {
     pieces.push(['recess', panel(facade, frame, 0.015, 0.03, { glass, leaded: true })]);
     for (const beam of timberSurround(facade, frame, 0.03, FRAME, { sill: true })) pieces.push(['wood', beam]);
-    for (const bar of glazingBars(facade, frame, opening, 0.04)) pieces.push(['wood', bar]);
+    for (const bar of glazingBars(facade, frame, opening, 0.04, { toArch: hewn })) pieces.push(['wood', bar]);
     pieces.push(['wood', beveledBox({
       width: frame.width + 0.28,
       height: 0.08,
@@ -331,7 +364,7 @@ export function buildWindow(kit, facade, opening, {
       pieces.push(...shutterPair(facade, frame, 0.05, kit.recipe));
     }
   }
-  if (flowers && !opening.door) pieces.push(...flowerBox(kit, facade, frame, wall === 'stone' ? 0.02 : 0.05, opening));
+  if (flowers && !opening.door) pieces.push(...flowerBox(kit, facade, frame, wall === 'stone' ? 0.02 : trim === 'stone' ? BEFORE_STONE : 0.05, opening));
   emit(kit, pieces, { ...opening, door: false });
 }
 
@@ -340,7 +373,7 @@ export function buildWindow(kit, facade, opening, {
  * stone void. The recipe's `openDoorId` door is built open: frame, dressings,
  * step and void, but no leaf.
  */
-export function buildDoor(kit, facade, opening, { wall = 'plaster', thickness = 0.22, step = true } = {}) {
+export function buildDoor(kit, facade, opening, { wall = 'plaster', hewn = false, trim = 'timber', ceiling, thickness = 0.22, step = true } = {}) {
   const frame = frameOf(facade, opening);
   const d = wall === 'stone' ? -thickness * 0.55 : 0.03;
   const pieces = [];
@@ -424,7 +457,9 @@ export function buildDoor(kit, facade, opening, { wall = 'plaster', thickness = 
       bevelRatio: 0.2,
     })]);
   }
-  if (wall === 'stone') {
+  if (trim === 'stone' || (hewn && wall === 'stone')) {
+    hewnDressings(kit, facade, frame, wall === 'stone' ? thickness : RENDER_BED, { sill: false, ceiling });
+  } else if (wall === 'stone') {
     stoneDressings(kit, facade, frame, thickness, { sill: false, door: true });
   } else {
     for (const beam of timberSurround(facade, frame, 0.03, 0.13)) pieces.push(['wood', beam]);
@@ -442,9 +477,10 @@ export function buildDoor(kit, facade, opening, { wall = 'plaster', thickness = 
 }
 
 /** An archway without a door, where a path goes in: the frame of a door, and nothing in it. */
-export function buildPassage(kit, facade, opening, { wall = 'plaster', thickness = 0.22 } = {}) {
+export function buildPassage(kit, facade, opening, { wall = 'plaster', hewn = false, trim = 'timber', ceiling, thickness = 0.22 } = {}) {
   const frame = frameOf(facade, opening);
-  if (wall === 'stone') stoneDressings(kit, facade, frame, thickness, { sill: false, door: false });
+  if (trim === 'stone' || (hewn && wall === 'stone')) hewnDressings(kit, facade, frame, wall === 'stone' ? thickness : RENDER_BED, { sill: false, ceiling });
+  else if (wall === 'stone') stoneDressings(kit, facade, frame, thickness, { sill: false, door: false });
   else emit(kit, timberSurround(facade, frame, 0.03, 0.15).map((beam) => ['wood', beam]), { ...opening, door: true });
 }
 

@@ -93,3 +93,57 @@ describe('stone corners', () => {
     for (const variant of STONE_CORNERED_VARIANTS) for (const dressing of STONE) expect(generateHouse(house(variant, dressing)).stats.triangles, `${variant} ${dressing}`).toBeGreaterThan(0);
   });
 });
+
+/** How far tiles laid one by one and hand-cut stones may stand out past plain ones, in metres. */
+const LAID_REACH = 0.25;
+/** One house of every design and dressing the towns use. */
+const samples = [...new Map(recipes.filter(({ recipe }) => recipe.archetype === 'house')
+  .map((pooled) => [`${pooled.recipe.variant} ${pooled.recipe.dressing ?? 'timber'}`, pooled])).entries()];
+
+describe('a dressed house in a street', () => {
+  test.each(samples)('keeps the openings, the footprint and a part of the triangles: %s', (_name, { recipe, openings }) => {
+    const dressed: HouseRecipeInput = { ...recipe, dressing: recipe.dressing ?? 'timber' };
+    const near = generateHouse(dressed), street = generateHouse(dressed, { level: 'street', components: true });
+    expect(street.stats.triangles).toBeLessThan(near.stats.triangles / 1.5);
+    for (const axis of [0, 2]) {
+      expect(Math.abs(street.bounds.min[axis]! - near.bounds.min[axis]!)).toBeLessThan(LAID_REACH);
+      expect(Math.abs(street.bounds.max[axis]! - near.bounds.max[axis]!)).toBeLessThan(LAID_REACH);
+    }
+    const built = new Map(street.components!.map((component) => [component.id, component]));
+    for (const { id, at } of openings) {
+      const pivot = built.get(id)?.pivot;
+      // The door a house stands open at has no leaf to find.
+      if (!pivot) { expect(id).toMatch(/^door/); continue; }
+      expect(Math.hypot(pivot[0]! - at[0]!, pivot[2]! - at[2]!), id).toBeLessThan(0.1);
+    }
+  });
+
+  test('has dressed stone at its corners when the dressing says so', () => {
+    const stone = (dressing: HouseDressing) => generateHouse(house('rowhouse', dressing), { level: 'street' }).parts
+      .filter(({ slot }) => slot === 'stone').reduce((sum, { indices }) => sum + indices.length, 0);
+    expect(stone('quoined')).toBeGreaterThan(stone('timber'));
+    expect(stone('stone')).toBeGreaterThan(stone('quoined'));
+  });
+});
+
+describe('hewn stonework', () => {
+  const castles = ['tower', 'square-tower', 'gatehouse', 'manor'] as const;
+  const stones = (recipe: HouseRecipeInput) => generateHouse(recipe, { level: 'street' }).parts
+    .filter(({ slot }) => slot === 'stone').reduce((sum, { indices }) => sum + indices.length, 0);
+
+  test('is kept by castles, dropped by the rest, and makes the text version 2', () => {
+    for (const archetype of castles) expect(normalizeHouseRecipe({ archetype, stonework: 'hewn' }).stonework, archetype).toBe('hewn');
+    expect('stonework' in normalizeHouseRecipe({ archetype: 'tower' })).toBe(false);
+    expect('stonework' in normalizeHouseRecipe({ archetype: 'house', stonework: 'hewn' })).toBe(false);
+    expect(() => normalizeHouseRecipe({ archetype: 'tower', stonework: 'rough' as 'hewn' })).toThrow('Unknown stonework: rough');
+    expect((JSON.parse(serializeHouseRecipe(normalizeHouseRecipe({ archetype: 'tower', stonework: 'hewn' }))) as { version: number }).version).toBe(2);
+  });
+
+  test.each(castles)('cuts the stones of a %s and leaves its openings where they were', (archetype) => {
+    const recipe: HouseRecipeInput = { archetype, seed: 5 };
+    const openings = (input: HouseRecipeInput) => generateHouse(input, { level: 'street', components: true }).components!
+      .filter(({ kind }) => kind === 'door' || kind === 'window').map(({ id }) => id).sort();
+    expect(stones({ ...recipe, stonework: 'hewn' })).not.toBe(stones(recipe));
+    expect(openings({ ...recipe, stonework: 'hewn' })).toEqual(openings(recipe));
+  });
+});

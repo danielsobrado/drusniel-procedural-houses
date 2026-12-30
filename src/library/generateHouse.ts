@@ -4,8 +4,8 @@ import { bakeOcclusion } from '../kernel/occlusion.js';
 import { weldGeometry } from '../kernel/weldGeometry.js';
 import { createProceduralWorkshopComponentParts } from '../kernel/workshop/ProceduralWorkshopComponentParts.js';
 import { withOpenHouse, withShutHouse } from '../kernel/workshop/OpenHouseMode.js';
-import { withDistanceBake, withGeometryOnly } from '../kernel/workshop/WorkshopGeometryMode.js';
-import { meshBytes, type HouseComponent, type HouseFire, type HouseLevel, type HouseMesh, type HousePart, type HouseSlot } from './HouseMesh';
+import { withDistanceBake, withGeometryOnly, withStreetDetail } from '../kernel/workshop/WorkshopGeometryMode.js';
+import { isFullLevel, meshBytes, type HouseComponent, type HouseFire, type HouseLevel, type HouseMesh, type HousePart, type HouseSlot } from './HouseMesh';
 import { buildInterior, type NotedOpenings } from './interior/buildInterior';
 import { findEaves } from './eaves';
 import { stopwatch } from './stopwatch';
@@ -104,8 +104,8 @@ function build(recipe: HouseRecipe, plain: boolean, components: boolean, interio
 
 function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interior = false, bake: import('./houseMessages').Bake = 'legacy'): HouseMesh {
   const watch = stopwatch();
-  const shell = level === 'near' ? house.parts : lighterHouse(house.parts, recipe, level, house.pieces);
-  if (level !== 'near') watch.lap('lighten');
+  const shell = isFullLevel(level) ? house.parts : lighterHouse(house.parts, recipe, level, house.pieces);
+  if (!isFullLevel(level)) watch.lap('lighten');
   const furnished = interior ? buildInterior(recipe, shell, boundsOf(shell), house.noted, watch.lap, bake) : null;
   const open = furnished?.parts ?? shell;
   const occlusion = bakeOcclusion(open);
@@ -165,6 +165,7 @@ export function generateHouseLevels(
   let plain: OpenHouse | undefined;
   return levels.map((level) => {
     if (level === 'near') return finish(recipe, build(recipe, false, components, interior), level, interior, bake);
+    if (level === 'street') return finish(recipe, withStreetDetail(() => build(recipe, false, components)), level);
     plain ??= build(recipe, true, false);
     return finish(recipe, plain, level);
   });

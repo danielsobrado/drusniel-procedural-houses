@@ -180,12 +180,14 @@ export function timberFrame(kit, facade, {
  * Structural hand-hewn timber columns, doorway jamb posts, top wall plate and
  * corner knee braces on a stone masonry storey, matching the reference cottage's
  * combination of rubble/cobble masonry and heavy vertical timber columns.
+ * Without `doorPosts` the doorways are dressed in stone instead (HouseOpenings).
  */
 export function stoneTimberFrame(kit, facade, {
   y0 = facade.y0,
   y1 = facade.y1,
   openings = [],
   roofed = false,
+  doorPosts = true,
 } = {}) {
   const height = y1 - y0;
   if (height < 1.2) return;
@@ -223,7 +225,7 @@ export function stoneTimberFrame(kit, facade, {
 
   // Heavy hand-hewn doorway jamb columns with flared foot collars and top tenon caps.
   for (const opening of openings) {
-    if (!opening.door) continue;
+    if (!doorPosts || !opening.door) continue;
     const u = facade.length / 2 + opening.centerX;
     const colSize = 0.24;
     const colProud = 0.145;

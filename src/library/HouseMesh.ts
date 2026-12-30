@@ -5,8 +5,15 @@ import type { PartStones } from './walls/stones';
 /** The family of materials a part is drawn with. */
 export type HouseSlot = 'stone' | 'mortar' | 'wood' | 'roof' | 'metal' | 'foliage' | 'recess' | 'glow' | 'water' | 'room';
 
-/** How much of the house is built: everything, plain blocks without ivy and tiny fittings, or its body alone. */
-export type HouseLevel = 'near' | 'middle' | 'far';
+/**
+ * How much of the house is built: everything; the same walls under a roof laid in courses, for a street of houses;
+ * plain blocks without ivy and tiny fittings; or its body alone.
+ */
+export type HouseLevel = 'near' | 'street' | 'middle' | 'far';
+
+/** The levels at the recipe's own detail, from which nothing is taken away. */
+export type FullLevel = 'near' | 'street';
+export const isFullLevel = (level: HouseLevel): level is FullLevel => level === 'near' || level === 'street';
 
 /** One buffer of triangles that share a material. Plain arrays, so it can cross to and from a worker. */
 export interface HousePart {

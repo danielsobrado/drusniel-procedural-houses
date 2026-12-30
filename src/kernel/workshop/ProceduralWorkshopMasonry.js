@@ -13,6 +13,7 @@ import { createRandom, mixSeed } from './ProceduralRandom.js';
 import { shadeVertices } from '../craft/Weathering.js';
 import { craft } from '../craft/settings.generated.js';
 import { wornStone } from './WornStoneGeometry.js';
+import { isStreetDetail } from './WorkshopGeometryMode.js';
 import { chippedCorners, toneStone } from './ProceduralWorkshopStoneAgeing.js';
 import { bedAtOpenings, fittedRuns, jointsWithin, ringLength, runEdge } from './ProceduralWorkshopCourseRuns.js';
 
@@ -25,7 +26,7 @@ import { bedAtOpenings, fittedRuns, jointsWithin, ringLength, runEdge } from './
  * structural dressings keep their reduced jitter (04-…md §6, §8, §19).
  */
 
-/** From this detail on stones are worn blocks (WornStoneGeometry); below it, plain bevelled ones. */
+/** From this detail on stones are worn blocks (WornStoneGeometry); below it, and in a street, plain bevelled ones. */
 const WORN_DETAIL = 2;
 /** Share of its stand out of the wall that a stone laid close against its neighbours keeps. */
 const FLUSH = 0.4;
@@ -79,13 +80,14 @@ function setBack(shaped, distance) {
  */
 export function addStone(target, recipe, params, stableIndex, heightRatio, category = 'field', aged = null) {
   const shaped = stoneJitter(recipe, params, stableIndex, category);
-  if (recipe.detail >= WORN_DETAIL && params.joints) setBack(shaped, shaped.protrusion * (1 - FLUSH));
+  const handCut = recipe.detail >= WORN_DETAIL && !isStreetDetail();
+  if (handCut && params.joints) setBack(shaped, shaped.protrusion * (1 - FLUSH));
   // Laid against its neighbours, it is cut to fit them: the free outline of a loose stone would open the joint by centimetres.
   const [x, y] = [params.width / 2, params.height / 2];
   const cut = params.joints && !params.corners ? { ...params, corners: [[-x, -y], [x, -y], [x, y], [-x, y]] } : params;
   const corners = chippedCorners(stoneQuadCorners(recipe, cut, shaped, stableIndex, category), aged?.chip, [params.width, params.height]);
   if (aged?.recess) setBack(shaped, aged.recess);
-  const worn = recipe.detail >= WORN_DETAIL
+  const worn = handCut
     ? wornStone({ ...shaped, corners, seed: recipe.seed, index: stableIndex, wear: WEAR_OF[category] ?? 1, joints: params.joints, frayed: recipe.archetype === 'house',
       edgeStep: recipe.detail === WORN_DETAIL && params.joints?.x ? craft.character.stoneEdgeStep : undefined })
     : null;

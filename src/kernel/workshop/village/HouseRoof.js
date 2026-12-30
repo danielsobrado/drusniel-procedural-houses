@@ -1,3 +1,4 @@
+import { houseDressing } from './HouseDressing.js';
 import { distanceBake } from '../WorkshopGeometryMode.js';
 import { mapRoofCourses, roofRelief } from './RoofRelief.js';
 import { repairField, ridgeCrest } from '../../craft/RoofCharacter.js';
@@ -372,7 +373,7 @@ function layRoof(kit, spec, { gableEnds = { start: 'plaster', end: 'plaster' }, 
       const material = gableEnds[key] === 'plaster' && kit.recipe.walls === 'logs' ? 'boards' : gableEnds[key];
       if (!material) continue;
       gablePanel(kit, surface, end, material);
-      if (gableFrame && material === 'plaster' && !kit.sketch) gableTimbers(kit, surface, end);
+      if (gableFrame && material === 'plaster' && !kit.sketch && houseDressing(kit.recipe).trim === 'timber') gableTimbers(kit, surface, end);
     }
   }
   return surface;

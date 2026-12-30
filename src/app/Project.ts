@@ -292,7 +292,7 @@ export function normalizeProject(data: unknown): Project {
       return [name, clamp(value, low, high)];
     })) as unknown as HouseReshape,
     site: normalizeHouseSite(data.site),
-    level: data.level === 'middle' || data.level === 'far' ? data.level : 'near',
+    level: data.level === 'street' || data.level === 'middle' || data.level === 'far' ? data.level : 'near',
     scene: {
       ...scene,
       look: Object.hasOwn(HOUSE_LOOKS, scene.look) ? scene.look : 'designed',

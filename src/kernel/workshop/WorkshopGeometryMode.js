@@ -31,3 +31,22 @@ export function withDistanceBake(enabled, generate) {
 }
 
 export const distanceBake = () => distant;
+
+let street = false;
+
+/**
+ * Builds for a street of houses while `generate` runs, whatever the recipe's detail: roofs are laid in courses instead of
+ * single tiles, and field stones are bevelled blocks instead of hand-cut ones. Dressed stones, beams and openings stay whole.
+ * @template T @param {() => T} generate @returns {T}
+ */
+export function withStreetDetail(generate) {
+  const previous = street;
+  street = true;
+  try {
+    return generate();
+  } finally {
+    street = previous;
+  }
+}
+
+export const isStreetDetail = () => street;

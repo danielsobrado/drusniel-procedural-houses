@@ -101,6 +101,7 @@ These figures are for `house-cottage`, seed 7, default detail, without interiors
 | Level | What is left | Triangles | Mesh bytes |
 |---|---|---:|---:|
 | `near` | Full model with individually laid tiles | 251,901 | 19,497,246 |
+| `street` | The full model, its roof in courses and its field stones plain bevelled blocks: for houses side by side seen up close | 70,618 | 7,258,956 |
 | `middle` | Simpler blocks, continuous roof courses and glazed openings | 33,992 | 2,814,084 |
 | `far` | Main walls, roof, beams and glazing | 15,400 | 1,122,036 |
 
@@ -132,8 +133,10 @@ A field that the library does not know is dropped; `normalizeHouseRecipe(recipe,
 - A recipe with `composition.primitives` is a free-form design, and those volumes replace the archetype. Its sizes
   belong to the design; `reshapeHouse` changes its roofs and age.
 - `dressing: 'timber' | 'quoined' | 'stone'` says what stands at the corners of a village house and trims its openings. A
-  `quoined` or `stone` house rises straight, with no jetties; its stones are not laid yet. A text with a dressing is version 2, which
+  `quoined` or `stone` house rises straight, with no jetties, and is built with cut stone at its corners and around its doors and windows. Without a
+  dressing a house keeps the library's own corners. A text with a dressing is version 2, which
   older libraries refuse, and one without stays version 1.
+- `stonework: 'hewn'` gives a tower, gatehouse or manor corners, arches and lintels of cut stones that all differ. Its text is version 2 as well.
 - `context: { region, use }` says whose house it is and what for, and so how its rooms are furnished
   ([`config/interiors.yaml`](../config/interiors.yaml)). `createHouseRecipe` fills it in from the design.
 
