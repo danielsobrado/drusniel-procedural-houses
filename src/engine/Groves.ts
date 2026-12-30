@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import {
   attribute,
   cameraPosition,
+  cameraWorldMatrix,
   cos,
   dot,
   float,
@@ -19,6 +20,7 @@ import {
   uv,
   vec2,
   vec3,
+  vec4,
 } from 'three/tsl';
 import { seededRandom } from '../app/villageLayout';
 import { LAB, type Palette } from '../config/labConfig';
@@ -227,6 +229,7 @@ function pushBarkTube(
   normals: number[],
   uvs: number[],
   lights: number[],
+  quadOffsets: number[],
   base: THREE.Vector3,
   tip: THREE.Vector3,
   baseRadius: number,
@@ -251,6 +254,7 @@ function pushBarkTube(
     normals.push(n.x, n.y, n.z);
     uvs.push(u, v);
     lights.push(-1);
+    quadOffsets.push(0, 0);
   };
 
   for (let i = 0; i < sides; i += 1) {
@@ -271,17 +275,17 @@ function pushBarkTube(
   }
 }
 
-/** One full, cloud-like leafy tree: tapered trunk, forked boughs, and overlapping leaf-sprig quads. */
+/** One full, cloud-like leafy tree: tapered trunk, forked boughs, and camera-facing billboard leaf-sprig quads. */
 function treeGeometry(): THREE.InstancedBufferGeometry {
   const random = seededRandom(31);
-  const points: number[] = [], normals: number[] = [], uvs: number[] = [], lights: number[] = [];
+  const points: number[] = [], normals: number[] = [], uvs: number[] = [], lights: number[] = [], quadOffsets: number[] = [];
 
   // Tapered 8-sided trunk + 4 forked main boughs reaching into the crown.
-  pushBarkTube(points, normals, uvs, lights, new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(0.05, 3.85, -0.04), 0.34, 0.14, 8);
-  pushBarkTube(points, normals, uvs, lights, new THREE.Vector3(0.02, 2.35, 0), new THREE.Vector3(1.55, 3.25, 0.45), 0.14, 0.06, 5);
-  pushBarkTube(points, normals, uvs, lights, new THREE.Vector3(-0.02, 2.55, 0.02), new THREE.Vector3(-1.45, 3.45, 0.6), 0.14, 0.06, 5);
-  pushBarkTube(points, normals, uvs, lights, new THREE.Vector3(0, 2.25, -0.04), new THREE.Vector3(0.32, 3.0, -1.5), 0.13, 0.06, 5);
-  pushBarkTube(points, normals, uvs, lights, new THREE.Vector3(-0.03, 2.1, 0.04), new THREE.Vector3(-0.38, 2.6, 1.45), 0.12, 0.05, 5);
+  pushBarkTube(points, normals, uvs, lights, quadOffsets, new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(0.05, 3.85, -0.04), 0.34, 0.14, 8);
+  pushBarkTube(points, normals, uvs, lights, quadOffsets, new THREE.Vector3(0.02, 2.35, 0), new THREE.Vector3(1.55, 3.25, 0.45), 0.14, 0.06, 5);
+  pushBarkTube(points, normals, uvs, lights, quadOffsets, new THREE.Vector3(-0.02, 2.55, 0.02), new THREE.Vector3(-1.45, 3.45, 0.6), 0.14, 0.06, 5);
+  pushBarkTube(points, normals, uvs, lights, quadOffsets, new THREE.Vector3(0, 2.25, -0.04), new THREE.Vector3(0.32, 3.0, -1.5), 0.13, 0.06, 5);
+  pushBarkTube(points, normals, uvs, lights, quadOffsets, new THREE.Vector3(-0.03, 2.1, 0.04), new THREE.Vector3(-0.38, 2.6, 1.45), 0.12, 0.05, 5);
 
   // Six overlapping crown boughs: x, y, z, radius, and sprig quad count (720 quads = 1,440 leaf tris).
   const boughs = [
@@ -295,21 +299,17 @@ function treeGeometry(): THREE.InstancedBufferGeometry {
 
   const center = new THREE.Vector3();
   const out = new THREE.Vector3();
-  const tangentA = new THREE.Vector3();
-  const tangentB = new THREE.Vector3();
-  const right = new THREE.Vector3();
-  const up = new THREE.Vector3();
   const quadPos = new THREE.Vector3();
-  const corner = new THREE.Vector3();
-  const cornerNormal = new THREE.Vector3();
+  const macroNormal = new THREE.Vector3();
   const worldUp = new THREE.Vector3(0, 1, 0);
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
-  const pushVertex = (p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, light: number): void => {
+  const pushVertex = (p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, light: number, qx: number, qy: number): void => {
     points.push(p.x, p.y, p.z);
     normals.push(n.x, n.y, n.z);
     uvs.push(u, v);
     lights.push(light);
+    quadOffsets.push(qx, qy);
   };
 
   for (const [bx, by, bz, radius, count] of boughs) {
@@ -330,19 +330,9 @@ function treeGeometry(): THREE.InstancedBufferGeometry {
       const half = quadSize * 0.5;
       quadPos.copy(center).addScaledVector(out, radius * radialFrac);
 
-      // Build tangential quad basis with varied in-plane spin and gentle pitch/roll breakup.
-      if (Math.abs(out.y) < 0.92) tangentA.crossVectors(worldUp, out).normalize();
-      else tangentA.set(1, 0, 0).cross(out).normalize();
-      tangentB.crossVectors(out, tangentA).normalize();
-
+      // Random in-plane spin for camera-facing billboard quad so cards never show thin edge-on slivers.
       const spin = random() * Math.PI * 2;
       const cs = Math.cos(spin), sn = Math.sin(spin);
-      right.copy(tangentA).multiplyScalar(cs).addScaledVector(tangentB, sn);
-      up.copy(tangentB).multiplyScalar(cs).addScaledVector(tangentA, -sn);
-
-      // Mild tilt toward/away from outward direction so silhouettes read naturally from all angles.
-      right.addScaledVector(out, (random() - 0.5) * 0.55).normalize();
-      up.addScaledVector(out, (random() - 0.5) * 0.55).normalize();
 
       const [u0, u1, v0, v1] = SPRIG_UVS[Math.floor(random() * SPRIG_UVS.length)]!;
       const flipU = random() < 0.5;
@@ -356,31 +346,34 @@ function treeGeometry(): THREE.InstancedBufferGeometry {
         Math.max(0.12, 0.14 + radialFrac * 0.4 + Math.max(0, out.y * 0.5 + 0.5) * 0.24 + crownHeight * 0.24 + (random() - 0.5) * 0.08)
       );
 
+      // Smooth outward macro-bough spherical normal biased gently upward.
+      macroNormal.copy(quadPos).sub(center).normalize().lerp(worldUp, 0.22).normalize();
+
       const offsets: readonly [number, number, number, number][] = [
         [-half, -half, lu0, v0],
         [half, -half, lu1, v0],
         [half, half, lu1, v1],
         [-half, half, lu0, v1],
       ];
-      const corners = offsets.map(([ox, oy, cu, cv]) => {
-        const p = corner.copy(quadPos).addScaledVector(right, ox).addScaledVector(up, oy).clone();
-        // Smooth outward macro-bough spherical normal biased gently upward.
-        const n = cornerNormal.copy(p).sub(center).normalize().lerp(worldUp, 0.22).normalize().clone();
-        return { p, n, u: cu, v: cv };
-      });
+      const corners = offsets.map(([ox, oy, cu, cv]) => ({
+        qx: ox * cs - oy * sn,
+        qy: ox * sn + oy * cs,
+        u: cu,
+        v: cv,
+      }));
 
       const [c0, c1, c2, c3] = corners as [
-        { p: THREE.Vector3; n: THREE.Vector3; u: number; v: number },
-        { p: THREE.Vector3; n: THREE.Vector3; u: number; v: number },
-        { p: THREE.Vector3; n: THREE.Vector3; u: number; v: number },
-        { p: THREE.Vector3; n: THREE.Vector3; u: number; v: number },
+        { qx: number; qy: number; u: number; v: number },
+        { qx: number; qy: number; u: number; v: number },
+        { qx: number; qy: number; u: number; v: number },
+        { qx: number; qy: number; u: number; v: number },
       ];
-      pushVertex(c0.p, c0.n, c0.u, c0.v, baseLight);
-      pushVertex(c1.p, c1.n, c1.u, c1.v, baseLight);
-      pushVertex(c2.p, c2.n, c2.u, c2.v, baseLight);
-      pushVertex(c0.p, c0.n, c0.u, c0.v, baseLight);
-      pushVertex(c2.p, c2.n, c2.u, c2.v, baseLight);
-      pushVertex(c3.p, c3.n, c3.u, c3.v, baseLight);
+      pushVertex(quadPos, macroNormal, c0.u, c0.v, baseLight, c0.qx, c0.qy);
+      pushVertex(quadPos, macroNormal, c1.u, c1.v, baseLight, c1.qx, c1.qy);
+      pushVertex(quadPos, macroNormal, c2.u, c2.v, baseLight, c2.qx, c2.qy);
+      pushVertex(quadPos, macroNormal, c0.u, c0.v, baseLight, c0.qx, c0.qy);
+      pushVertex(quadPos, macroNormal, c2.u, c2.v, baseLight, c2.qx, c2.qy);
+      pushVertex(quadPos, macroNormal, c3.u, c3.v, baseLight, c3.qx, c3.qy);
     }
   }
 
@@ -389,6 +382,7 @@ function treeGeometry(): THREE.InstancedBufferGeometry {
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setAttribute('light', new THREE.Float32BufferAttribute(lights, 1));
+  geometry.setAttribute('quadOffset', new THREE.Float32BufferAttribute(quadOffsets, 2));
   return geometry;
 }
 
@@ -432,6 +426,7 @@ export class Groves {
 
     const tree = attribute<'vec4'>('tree', 'vec4');
     const light = attribute<'float'>('light', 'float');
+    const quadOffset = attribute<'vec2'>('quadOffset', 'vec2');
     const foot = tree.xy.mul(this.spread);
 
     // Whoever looks from beyond the trees looks through the ones on their own side.
@@ -450,9 +445,9 @@ export class Groves {
     const crownPin = smoothstep(float(1.2), float(7.2), positionGeometry.y);
     const crownSway = float(0.06).add(gust.mul(0.24)).mul(crownPin);
     const leafFlutter = sin(
-      this.time.mul(2.9).add(positionGeometry.x.mul(1.8)).add(positionGeometry.z.mul(1.6)).add(tree.w.mul(6.283))
+      this.time.mul(1.8).add(positionGeometry.x.mul(1.4)).add(positionGeometry.z.mul(1.2)).add(tree.w.mul(6.283))
     )
-      .mul(0.065)
+      .mul(0.028)
       .mul(light.max(0));
     const windOffset = vec3(
       crownSway.mul(0.94).add(leafFlutter.mul(0.7)),
@@ -460,7 +455,9 @@ export class Groves {
       crownSway.mul(0.34).add(leafFlutter.mul(0.5))
     ).mul(size);
 
-    const worldPos = turned(positionGeometry).mul(size).add(vec3(foot.x, 0, foot.y)).add(windOffset);
+    // Expand leaf sprig quads facing the camera around their bough pivot so crowns never show edge-on slivers.
+    const billboardOffset = cameraWorldMatrix.mul(vec4(quadOffset.x, quadOffset.y, 0, 0)).xyz.mul(size);
+    const worldPos = turned(positionGeometry).mul(size).add(vec3(foot.x, 0, foot.y)).add(windOffset).add(billboardOffset);
     const turnedNormal = normalize(turned(normalGeometry));
     // Upward-biased soft dome normal prevents PBR shadow sides from crushing to black.
     const domeNormal = normalize(mix(turnedNormal, vec3(0, 1, 0), float(0.62)));
