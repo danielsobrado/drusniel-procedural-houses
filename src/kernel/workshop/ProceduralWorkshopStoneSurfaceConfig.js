@@ -30,7 +30,7 @@ const DEFAULT_MATERIAL_SURFACE = Object.freeze({
   roughnessBroadScale: 9,
 
   normalKind: null,
-  workshopNormalScale: 0.55,
+  workshopNormalScale: 0.24,
   constructionNormalScale: null,
 
   workshopEnvMapIntensity: 0.72,
@@ -39,7 +39,7 @@ const DEFAULT_MATERIAL_SURFACE = Object.freeze({
   mortarColor: null,
 
   // Scanned grain on live construction stones (StoneGrain.js).
-  grainAlbedo: 0.8,
+  grainAlbedo: 0.34,
   grainRoughness: 0.5,
   grainBump: 0.05,
 });

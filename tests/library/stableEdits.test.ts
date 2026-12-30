@@ -9,16 +9,19 @@ import { createHouseRecipe } from '../../src/library/presets';
 const cottage = (changes: Partial<HouseRecipe> = {}): HouseMesh => generateHouse({ ...createHouseRecipe('house-cottage'), seed: 7, ...changes }, { components: true });
 
 /** A part's own shape and colours, wherever on the stage it stands. */
-function shapeOf({ positions, colors, indices }: HousePart): string {
+function shapeOf({ positions, colors, indices }: HousePart): { readonly corners: number[]; readonly rest: string } {
   const low = [Infinity, Infinity, Infinity];
   positions.forEach((value, index) => { low[index % 3] = Math.min(low[index % 3] as number, value); });
   let hash = 0;
   const add = (value: number): void => { hash = (Math.imul(hash, 31) + value) | 0; };
-  positions.forEach((value, index) => add(Math.round((value - (low[index % 3] as number)) * 500)));
   colors?.forEach((value) => add(Math.round(value * 20)));
   indices.forEach(add);
-  return `${positions.length} ${hash}`;
+  return { corners: Array.from(positions, (value, index) => value - (low[index % 3] as number)), rest: `${positions.length} ${hash}` };
 }
+
+/** Whether two shapes are the same to a tenth of a millimetre: a house set elsewhere on its stage rounds differently in the last digit. */
+const sameShape = (one: ReturnType<typeof shapeOf> | undefined, other: ReturnType<typeof shapeOf>): boolean =>
+  one !== undefined && one.rest === other.rest && one.corners.every((value, index) => Math.abs(value - (other.corners[index] as number)) < 1e-4);
 
 const middle = ({ positions }: HousePart, axis: number): number => {
   let [low, high] = [Infinity, -Infinity];
@@ -29,7 +32,7 @@ const middle = ({ positions }: HousePart, axis: number): number => {
   return (low + high) / 2;
 };
 
-const shapes = (mesh: HouseMesh, wanted: RegExp): Record<string, string> => Object.fromEntries(
+const shapes = (mesh: HouseMesh, wanted: RegExp): Record<string, ReturnType<typeof shapeOf>> => Object.fromEntries(
   mesh.parts.filter(({ region }) => region && wanted.test(region.id)).map((part) => [part.region?.id, shapeOf(part)]).sort()
 );
 
@@ -39,7 +42,9 @@ test('a wider cottage leaves its side walls and their windows as they were', () 
   const sides = /^structure-(main|upper)-(left|right)/u;
   const was = shapes(before, sides);
   expect(Object.keys(was).length).toBeGreaterThan(6);
-  expect(shapes(after, sides)).toEqual(was);
+  const now = shapes(after, sides);
+  expect(Object.keys(now)).toEqual(Object.keys(was));
+  expect(Object.keys(was).filter((id) => !sameShape(now[id], was[id]!))).toEqual([]);
 });
 
 test('paint stays on its window when the wall beside it gets more of them', () => {

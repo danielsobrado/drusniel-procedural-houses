@@ -38,7 +38,7 @@ export function buildMarketStall(kit, recipe) {
     rise: 0.55,
     overhang: 0.35,
     endOverhang: 0.2,
-  }, { gableEnds: { start: 'boards', end: 'boards' }, tiles: false });
+  }, { gableEnds: { start: 'boards', end: 'boards' } });
   lantern(kit, { x: x - 0.35, top: eave - 0.12, z: z - 0.05, size: 0.2, height: 0.3 });
   kit.add('metal', beamBetween([x - 0.35, eave - 0.06, z - 0.05], [x - 0.35, eave - 0.14, z - 0.05], 0.015));
   layMarketGoods(kit, { width: width - 0.3, y: 0.955, z: z - 0.25 });

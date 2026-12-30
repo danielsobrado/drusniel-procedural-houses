@@ -54,5 +54,5 @@ export function buildWell(kit, recipe) {
     rise: radius * 0.55 * Math.tan(Math.max(35, recipe.roofPitch) * Math.PI / 180),
     overhang: 0.28,
     endOverhang: 0.2,
-  }, { gableEnds: { start: 'boards', end: 'boards' }, tiles: false });
+  }, { gableEnds: { start: 'boards', end: 'boards' } });
 }

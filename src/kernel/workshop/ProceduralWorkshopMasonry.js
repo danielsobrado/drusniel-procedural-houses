@@ -8,8 +8,10 @@ import {
   stoneJitter,
   stoneQuadCorners,
 } from './ProceduralWorkshopIrregularity.js';
-import { applyUnitShading } from './ProceduralWorkshopMaterials.js';
+import { applyUnitShading, hasImportedAlbedoFamily } from './ProceduralWorkshopMaterials.js';
 import { createRandom, mixSeed } from './ProceduralRandom.js';
+import { shadeVertices } from '../craft/Weathering.js';
+import { wornStone } from './WornStoneGeometry.js';
 import { chippedCorners, toneStone } from './ProceduralWorkshopStoneAgeing.js';
 import { bedAtOpenings, fittedRuns, jointsWithin, ringLength, runEdge } from './ProceduralWorkshopCourseRuns.js';
 
@@ -21,6 +23,24 @@ import { bedAtOpenings, fittedRuns, jointsWithin, ringLength, runEdge } from './
  * per-unit shaping stays inside the course band the packer assigned and
  * structural dressings keep their reduced jitter (04-…md §6, §8, §19).
  */
+
+/** From this detail on stones are worn blocks (WornStoneGeometry); below it, plain bevelled ones. */
+const WORN_DETAIL = 2;
+/** Share of its stand out of the wall that a stone laid close against its neighbours keeps. */
+const FLUSH = 0.4;
+/** Dressed stones are less worn than field stones. */
+const WEAR_OF = Object.freeze({ boulder: 1.15, quoin: 0.9, coping: 0.85, ashlar: 0.7, voussoir: 0.8, merlon: 0.85 });
+
+/** Stones of one wall come from several beds of the quarry: a rosy, a grey, an ochre and a pale one, each lighter or darker. */
+const PLAIN_BED = Object.freeze([1, 1, 1]);
+const BEDS = Object.freeze([PLAIN_BED, [1.12, 0.9, 0.84], [0.86, 0.95, 1.16], [1.08, 0.98, 0.78], [1.12, 1.12, 1.16]]);
+const BED_LIGHT = Object.freeze([0.68, 1.16]);
+
+function bedTone(recipe, stableIndex) {
+  const hash = mixSeed(recipe.seed ^ 0x3bed5, stableIndex);
+  const light = BED_LIGHT[0] + (BED_LIGHT[1] - BED_LIGHT[0]) * ((hash >>> 8 & 255) / 255);
+  return BEDS[(hash >>> 16) % BEDS.length].map((channel) => channel * light);
+}
 
 /** Widest a tower's stones are aimed at, as a share of its radius. */
 const MAX_RING_STONE = 0.28;
@@ -45,25 +65,34 @@ export function isInsideOpening(opening, x, y, stoneHalfWidth = 0) {
   return halfWidth > 0 && Math.abs(x - opening.centerX) < halfWidth + stoneHalfWidth * 0.35;
 }
 
+/** Moves a stone back into its wall. */
+function setBack(shaped, distance) {
+  const back = offsetAlongLocalZ(shaped.rotation, -distance);
+  shaped.position = shaped.position.map((value, axis) => value + back[axis]);
+  shaped.protrusion -= distance;
+}
+
 /**
  * Returns the shaped parameters so callers can record surface relief.
  * `aged` is what the years did to this stone (createStoneAgeing), or null.
  */
 export function addStone(target, recipe, params, stableIndex, heightRatio, category = 'field', aged = null) {
   const shaped = stoneJitter(recipe, params, stableIndex, category);
-  const corners = chippedCorners(stoneQuadCorners(recipe, params, shaped, stableIndex, category), aged?.chip, [params.width, params.height]);
-  if (aged?.recess) {
-    const back = offsetAlongLocalZ(shaped.rotation, -aged.recess);
-    shaped.position = shaped.position.map((value, axis) => value + back[axis]);
-    shaped.protrusion -= aged.recess;
-  }
-  const bevelRatio = pillowedBevelRatio(recipe, params, shaped, stableIndex, category);
+  if (recipe.detail >= WORN_DETAIL && params.joints) setBack(shaped, shaped.protrusion * (1 - FLUSH));
+  // Laid against its neighbours, it is cut to fit them: the free outline of a loose stone would open the joint by centimetres.
+  const [x, y] = [params.width / 2, params.height / 2];
+  const cut = params.joints && !params.corners ? { ...params, corners: [[-x, -y], [x, -y], [x, y], [-x, y]] } : params;
+  const corners = chippedCorners(stoneQuadCorners(recipe, cut, shaped, stableIndex, category), aged?.chip, [params.width, params.height]);
+  if (aged?.recess) setBack(shaped, aged.recess);
+  const worn = recipe.detail >= WORN_DETAIL
+    ? wornStone({ ...shaped, corners, seed: recipe.seed, index: stableIndex, wear: WEAR_OF[category] ?? 1, joints: params.joints, frayed: recipe.archetype === 'house' })
+    : null;
   const stone = applyUnitShading(
-    beveledQuadPrism({
+    worn?.geometry ?? beveledQuadPrism({
       ...params,
       ...shaped,
       corners,
-      bevelRatio,
+      bevelRatio: pillowedBevelRatio(recipe, params, shaped, stableIndex, category),
       detail: recipe.detail,
     }),
     recipe,
@@ -74,6 +103,10 @@ export function addStone(target, recipe, params, stableIndex, heightRatio, categ
       depth: shaped.depth,
     },
   );
+  if (worn) {
+    const { array } = stone.getAttribute('color'), bed = aged || hasImportedAlbedoFamily(recipe, 'stone') ? PLAIN_BED : bedTone(recipe, stableIndex);
+    for (let offset = 0; offset < array.length; offset += 1) array[offset] = Math.min(1, array[offset] * bed[offset % 3] * worn.shade[(offset / 3) | 0]);
+  }
   target.push(aged ? toneStone(stone, aged.tone) : stone);
   return shaped;
 }
@@ -168,6 +201,9 @@ function createCourseWave(seed, courseCount, amplitude = 0.022) {
  * the arch, for walls whose openings have dressed surrounds. `ring`, a radius,
  * bends the wall into a tower round (`centerX`, `centerZ`): its outer face, with
  * openings given along it (unrolledOpenings). `ageing` is createStoneAgeing's.
+ *
+ * `stacked` are courses that other walls share, and `ends(row)` the two lengths at the ends of a
+ * course that belong to corner blocks.
  */
 export function buildWallCourses(recipe, {
   width = recipe.width,
@@ -184,6 +220,8 @@ export function buildWallCourses(recipe, {
   fitted = false,
   ring = 0,
   ageing = null,
+  stacked: laid = null,
+  ends = null,
 } = {}) {
   const random = createRandom(mixSeed(recipe.seed, seedOffset));
   const geometries = [];
@@ -194,7 +232,7 @@ export function buildWallCourses(recipe, {
     ? 0.56 - recipe.detail * 0.045
     : 0.84 - recipe.detail * 0.07;
   const minStoneWidth = rubble ? 0.22 : MIN_COURSE_STONE_WIDTH;
-  const stacked = stackRubbleCourses(height, baseCourseHeight, random, rubble ? 1.28 : 1.16);
+  const stacked = laid ?? stackRubbleCourses(height, baseCourseHeight, random, rubble ? 1.28 : 1.16);
   const courses = fitted ? bedAtOpenings(stacked, openings) : stacked;
   const span = ring ? ringLength(ring) : width;
   /** Where a stone centred `x` along the wall stands, and which way it faces. */
@@ -215,6 +253,13 @@ export function buildWallCourses(recipe, {
   // (04-…md §5) instead of faking a running bond by shrinking one stone.
   let previousJoints = [];
   const runsByCourse = [];
+  /** What of a course is this wall's own: up to `most` metres of either end belong to a corner block. */
+  const plainRuns = (row, y, most = Infinity) => {
+    if (!ends) return courseRuns(width, y, openings);
+    const [before, after] = ends(row).map((length) => Math.min(length, most));
+    return courseRuns(width, y, openings).map(([start, end]) => [Math.max(start, before - width / 2), Math.min(end, width / 2 - after)])
+      .filter(([start, end]) => end - start >= MIN_RUN_WIDTH);
+  };
 
   for (let courseIndex = 0; courseIndex < courses.length; courseIndex += 1) {
     const { y: courseCenterY, height: actualCourseHeight } = courses[courseIndex];
@@ -228,7 +273,7 @@ export function buildWallCourses(recipe, {
     const joints = [];
     const runs = fitted
       ? fittedRuns({ width: span, low: courseBottom, high: courseTop, openings, ring: ring > 0, phase: ring ? random() * span : 0 })
-      : courseRuns(width, courseCenterY, openings).map(([start, end]) => ({ start, end }));
+      : plainRuns(courseIndex, courseCenterY).map(([start, end]) => ({ start, end }));
     for (const { start, end, before, after } of runs) {
       const middle = (start + end) / 2;
       const run = packCourse({
@@ -250,7 +295,7 @@ export function buildWallCourses(recipe, {
       if (ring && !before) joints.push(start);
     }
     previousJoints = joints;
-    if (bedding) runsByCourse.push(courseRuns(width, courseCenterY, openings));
+    if (bedding) runsByCourse.push(plainRuns(courseIndex, courseCenterY, BED_RECESS));
 
     if (stones.length > 512) {
       throw new Error('Workshop stone packing exceeded its safety budget.');
@@ -258,7 +303,7 @@ export function buildWallCourses(recipe, {
 
     const emitCell = (cellCenterX, cellWidth, cellBottom, cellTop, tiltL, tiltR, { before, after } = {}) => {
       const category = footing ? 'boulder' : rubble ? 'rubble' : 'field';
-      const inset = 0.015 + random() * 0.018;
+      const inset = 0.004 + random() * 0.007;
       const w = Math.max(0.11, cellWidth - inset);
       const h = Math.max(0.10, (cellTop - cellBottom) - inset * 0.78);
       const cellY = (cellBottom + cellTop) / 2;
@@ -286,7 +331,8 @@ export function buildWallCourses(recipe, {
         height: h,
         depth: stoneDepth,
         corners,
-        position: [place.x, cellY + (random() - 0.5) * 0.016, place.z],
+        joints: { x: true, up: courseIndex < courses.length - 1, down: true },
+        position: [place.x, cellY + (random() - 0.5) * 0.005, place.z],
         rotation: [0, place.yaw + (random() - 0.5) * 0.016, 0],
       }, stableIndex, cellY / height, category, aged);
       if (fitted) geometries.at(-1).userData.clearsOpenings = true;
@@ -330,7 +376,13 @@ export function buildWallCourses(recipe, {
 }
 
 /** How far the bed stands back from either face of the courses: the depth of a raked joint. */
-export const BED_RECESS = 0.035;
+export const BED_RECESS = 0.044;
+
+/** What shows between a house's stones: lime and the dust of the stones, a little darker than they are. */
+export function jointCore(kit, geometry) {
+  // On a number of its own: one drawn from the kit would lay every later stone anew.
+  return shadeVertices(applyUnitShading(geometry, kit.recipe, { stableIndex: 0 }), () => 0.25);
+}
 
 /**
  * Mortar behind the courses, one box per run, merged up the wall while the runs

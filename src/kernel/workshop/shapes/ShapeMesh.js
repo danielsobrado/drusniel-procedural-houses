@@ -24,7 +24,7 @@ export class ShapeMesh {
     this.normals = [];
   }
 
-  /** The hottest call of a build: written out without temporary arrays. */
+  /** The hottest call of a build: written out without temporary arrays. `color` is one for all of it, or one for each corner. */
   triangle(a, b, c, color = [1, 1, 1], uvs, normals) {
     const abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2];
     const acx = c[0] - a[0], acy = c[1] - a[1], acz = c[2] - a[2];
@@ -40,7 +40,8 @@ export class ShapeMesh {
     }
     this.positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
     const red = color[0], green = color[1], blue = color[2];
-    this.colors.push(red, green, blue, red, green, blue, red, green, blue);
+    if (typeof red === 'number') this.colors.push(red, green, blue, red, green, blue, red, green, blue);
+    else this.colors.push(...red, ...green, ...blue);
     for (let index = 0; index < 3; index += 1) {
       const normal = normals?.[index];
       if (normal) this.normals.push(normal[0], normal[1], normal[2]);

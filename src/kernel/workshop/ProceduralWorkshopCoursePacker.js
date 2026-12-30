@@ -114,6 +114,12 @@ export function stackCourses(height, targetHeight, random) {
   });
 }
 
+/** Courses on a first one that is mostly in the ground: `sunk` metres of it, and a good course's height above. */
+export function stackOnFooting(height, targetHeight, random, sunk) {
+  const footing = Math.min(sunk + targetHeight * 0.85, height * 0.4);
+  return [{ y: footing / 2, height: footing }, ...stackCourses(height - footing, targetHeight, random).map((course) => ({ ...course, y: course.y + footing }))];
+}
+
 /**
  * Pack one course into `[-span / 2, +span / 2]`.
  *

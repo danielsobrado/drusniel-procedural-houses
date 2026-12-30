@@ -88,6 +88,5 @@ function raiseDormer(kit, roof, { at, side, width = 1.0, height = 0.9, reach = 0
     endOverhang: 0.16,
   }, {
     gableEnds: frontIsEnd ? { start: null, end: 'plaster' } : { start: 'plaster', end: null },
-    tiles: false,
   });
 }

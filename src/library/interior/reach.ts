@@ -25,7 +25,7 @@ export class Reach {
   private readonly entered: Map<RoomPlan, number> = new Map();
 
   /** Stops as soon as every one of `rooms` was entered; without them it goes everywhere. */
-  public constructor(private readonly walk: HouseWalkMap, { min, max }: HouseBounds, rooms?: readonly RoomPlan[], margin = MARGIN) {
+  public constructor(private readonly walk: HouseWalkMap, { min, max }: HouseBounds, rooms?: readonly RoomPlan[], margin = MARGIN, private readonly radius = RADIUS) {
     this.x0 = min[0] - margin;
     this.z0 = min[2] - margin;
     this.columns = Math.ceil((max[0] + margin - this.x0) / CELL);
@@ -69,7 +69,7 @@ export class Reach {
       const end = slot + LAYERS;
       while (slot < end && (feet[slot] as number) >= 0 && Math.abs((feet[slot] as number) - level) > SAME) slot += 1;
       if (slot === end || (feet[slot] as number) >= 0) return;
-      const [kx, kz] = walk.keepOut(x, z, level, RADIUS);
+      const [kx, kz] = walk.keepOut(x, z, level, this.radius);
       if (Math.hypot(kx - x, kz - z) > 0.05) return;
       feet[slot] = level;
       this.before[slot] = slotBefore;

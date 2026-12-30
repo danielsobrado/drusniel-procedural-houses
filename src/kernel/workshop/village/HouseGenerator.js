@@ -105,8 +105,9 @@ export function buildVillageHouse(recipe, sets, kit = new HouseKit(recipe, sets)
  *
  * Bounded from the recipe's outer dimensions, not by re-running the design, so
  * it over-estimates: no design lays stone above 60% of its eave height, and at
- * most two roofs per house (the main range and a wing or bay) are tiled, each
- * capped at `TILES_PER_ROOF`. Dormer roofs are never tiled.
+ * most `TILES_PER_ROOF` × 2 tiles are laid before the rest of its roofs go plain.
+ * Only the finest detail counts them: below it the largest house allowed lays
+ * half the stones estimated here, which leaves room for its tiles.
  */
 export function estimateVillageHouseParts(recipe) {
   const perimeter = 2 * (recipe.width + recipe.depth) + 8;

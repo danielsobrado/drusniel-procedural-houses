@@ -27,7 +27,7 @@ What was left open on 2026-12-28, after the places of goblins, orcs and dragons.
 - [ ] [G1 in the lighting plan](docs/House-Lighting-Plan.md) covers this bug. A pool of light lies on the ground or water under a deck, never on the deck itself, and shines through slabs of burnt ground.
 - [ ] Waterwheels do not turn, and animals stand still.
 - [ ] The land round a place is the plain of the Lab: the bog ends at its bank, and the stream of the fort at a heap of stones. Let a place bring its own land.
-- [ ] The dragon's den is one bare vault. It could use a ledge, a bend and light on the hoard.
+- [ ] The dragon's den has its ledge, its bend and daylight on the hoard, but at night lava lights the ground beside it only, never the rock round it (see G1 above).
 - [ ] There are no tools in the Lab to set out boats, lanterns or palisades by hand; fittings can only be written in a recipe.
 
 ## Looks

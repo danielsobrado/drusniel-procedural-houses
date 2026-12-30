@@ -167,8 +167,18 @@ export function connectRooms(plans: readonly RoomPlan[], bare: HouseWalkMap, bou
     const lost = plans.filter((room) => !reach.has(room));
     const inside = plans.filter((room) => reach.has(room));
     const trodden = inside.flatMap((room) => reach.wayInto(room));
-    if (lost.length === 0) return { rooms: inside, ways, trodden };
     let found: HouseWay | null = null;
+    if (lost.length === 0) {
+      // What only just lets a body through may not once the floors are laid, so such a doorway is freed as well.
+      const roomy = new Reach(withHouseWays(walk, ways), bounds, plans, undefined, ROOMY);
+      for (const room of plans) {
+        if (given.has(room) || roomy.has(room)) continue;
+        given.add(room);
+        const way = throughDoor(room, walk, roomy, STEPS_RISE);
+        if (way?.kind === 'door') ways.push(way);
+      }
+      return { rooms: inside, ways, trodden };
+    }
     for (const room of lost) {
       if (given.has(room)) continue;
       found = throughDoor(room, walk, reach, STEPS_RISE) ?? ladderTo(room, inside, random);

@@ -1,3 +1,4 @@
+import { fittings } from './ShapeCityFittings.js';
 import { beside, path, r2, shed, volume, wall } from './ShapeCityParts.js';
 import { frontDoor } from './ShapeSidePlacement.js';
 
@@ -11,6 +12,9 @@ function bounds(p) {
   if (p.kind === 'curved-volume') {
     const w = p.footprint.width / 2 + 0.5, d = p.footprint.depth / 2 + 0.5;
     local = [[-w, -d], [w, -d], [w, d], [-w, d]];
+  } else if (p.kind === 'fittings') {
+    const [{ width, depth }] = p.items;
+    local = [[-width / 2, -depth], [width / 2, -depth], [width / 2, 0], [-width / 2, 0]];
   } else {
     const l = p.length / 2, b = (p.bend ?? 0) / 2, m = (p.kind === 'traversal' ? p.width / 2 : p.thickness / 2) + 0.2;
     local = [[-l, -m], [l, -m], [l, m], [-l, m], [0, b - m], [0, b + m]];
@@ -47,17 +51,10 @@ export function addSurroundings(st, kind, primitives) {
   // The rock the house was cut out of. It takes the back wall in and stands over the roof.
   // A stall or a shed is not worth a hill.
   if (wanted.includes('crag') && w >= 4.5 && main.height >= 2.3) {
-    const top = main.height + (main.roof?.rise ?? 0.6) * 0.5;
-    // No two faces alike: three blunt blocks lean into each other, each cut to another number of sides.
-    const block = (id, x, back, wide, deep, high, sides, turn) => volume({ ...st, scale: 1 }, id, 'Living rock', {
-      at: beside(main, [r2(x), r2(-(d / 2 + back))]), rotation: rotation + turn, w: r2(Math.max(2.2, wide)), d: r2(Math.max(2.2, deep)), h: r2(Math.max(1.4, high)),
-      surface: 'plaster', facade: 'plain', taper: 0.68, roof: { family: 'hip', rise: r2(high * 0.16), overhang: 0.05, sweep: 0, sag: 0 }, footprint: 'polygon', sides,
-      base: null, crown: null, chimney: false, windowBoxes: false, shutters: false, interior: 'none', decorate: false, ivy: 0, thickness: 0.4 });
-    // All of it lies behind the back wall, which it takes in: the sides stay free to build on.
-    const behind = (deep, wide, turn) => deep / 2 * Math.cos(turn * Math.PI / 180) + wide / 2 * Math.sin(Math.abs(turn) * Math.PI / 180) * 0.6 - 0.5;
-    const rock = (id, x, wide, deep, high, sides, turn) => block(id, x, behind(deep, wide, turn), wide, deep, high, sides, turn);
-    out.push(rock('crag', w * 0.1, w * 0.95, d * 0.95, top, 7, 11), rock('crag-low', -w * 0.3, w * 0.55, d * 0.8, top * 0.62, 5, -17),
-      rock('crag-side', w * 0.4, w * 0.4, d * 0.7, top * 0.44, 6, 24));
+    // Its sheer front runs through the middle of the back wall; the sides stay free to build on.
+    const rock = (wide) => fittings('crag', 'Living rock', [{ is: 'crag', width: r2(w * wide), depth: r2(d), height: r2(main.height + (main.roof?.rise ?? 0.6) * 0.8 + 0.9) }], beside(main, [0, -d / 2]), rotation);
+    // It stands out past the corners of the house where no wing is in its way.
+    out.push([1.5, 1.2].map(rock).find((crag) => fits(crag, [main])) ?? rock(0.95));
   }
   let front = [];
   if (wanted.includes('yard')) {

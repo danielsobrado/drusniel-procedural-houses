@@ -1,5 +1,6 @@
 import { beveledBox, quarterTurnUv } from '../ProceduralWorkshopGeometry.js';
-import { buildWallCourses, stackCourses } from '../ProceduralWorkshopMasonry.js';
+import { buildWallCourses, jointCore, stackCourses } from '../ProceduralWorkshopMasonry.js';
+import { stackOnFooting } from '../ProceduralWorkshopCoursePacker.js';
 import { createRandom, mixSeed } from '../ProceduralRandom.js';
 import { addFacadeColumn, boxFacades, facadeBeam, facadePoint } from './HouseFacade.js';
 import { buildOpenings } from './HouseOpenings.js';
@@ -80,6 +81,9 @@ function wallSpan({ side, length }, thickness, skip = []) {
   return { start: inset(0), end: length - inset(1) };
 }
 
+/** How far the courses stay clear of a window's edge: less than its stone dressings cover, metres. */
+const SURROUND = 0.12;
+
 /** Facade-centred opening → wall-centred opening, for the course packer. */
 function openingsForSpan(openings, facade, span, baseShift) {
   const spanCentre = (span.start + span.end) / 2;
@@ -88,14 +92,19 @@ function openingsForSpan(openings, facade, span, baseShift) {
     ...opening,
     centerX: opening.centerX + facadeCentre - spanCentre,
     bottom: opening.bottom + baseShift,
+    // The courses stop behind the dressed surround; a doorway has posts there instead.
+    ...(opening.door ? {} : { width: opening.width + SURROUND * 2, radius: opening.radius + SURROUND }),
   }));
 }
 
+/** Whether a corner block closes this end of a wall: the front and the back lay them. */
+const cornerOf = ({ side }, end, skip) => side === 'front' || side === 'back' || !skip.includes((side === 'right') === (end === 0) ? 'front' : 'back');
+
 /** Packed field-stone courses along one facade, leaving real voids for its openings. */
-export function layStoneWall(kit, facade, { thickness, openings = [], ground = false, skip }) {
+export function layStoneWall(kit, facade, { thickness, openings = [], ground = false, skip = [], bond = null }) {
   const baseShift = ground ? GROUND_SINK : 0;
   const y0 = facade.y0 - baseShift;
-  const span = wallSpan(facade, thickness, skip);
+  const span = bond ? { start: 0, end: facade.length } : wallSpan(facade, thickness, skip);
   const centre = facadePoint(facade, (span.start + span.end) / 2, 0, -thickness / 2);
   const bedding = [];
   const stones = buildWallCourses(kit.recipe, {
@@ -108,76 +117,55 @@ export function layStoneWall(kit, facade, { thickness, openings = [], ground = f
     openings: openingsForSpan(openings, facade, span, baseShift),
     seedOffset: kit.seedOffset(),
     bedding,
+    ...(bond ? { stacked: bond.stacked, ends: (row) => CORNERS_OF[facade.side].map((corner, end) => cornerOf(facade, end, skip) ? bond.reach(row, ...corner, facade.side === 'front' || facade.side === 'back' ? 0 : 1) : 0) } : {}),
   });
   for (const stone of stones) kit.add('stone', stone.translate(0, y0, 0));
-  for (const bed of bedding) kit.add('mortar', bed.translate(0, y0, 0));
+  for (const bed of bedding) kit.add('stone', jointCore(kit, bed.translate(0, y0, 0)));
 }
 
-/**
- * Heavy sculpted corner boulder quoins at both ends of a facade.
- *
- * Courses vary in height with a broader battered foundation boulder at the base,
- * deeply pillowed bevels, alternating long-and-short reach, and a chiseled cap
- * tenon at the top of the corner stack.
- */
-export function layQuoins(kit, facade, { thickness, ground = false, roofed = false, sideWall = false }) {
-  const y0 = facade.y0 - (ground ? GROUND_SINK : 0);
-  const totalHeight = facade.y1 - y0;
-  const courses = stackCourses(
-    totalHeight,
-    0.45,
-    createRandom(mixSeed(kit.recipe.seed, kit.seedOffset() + (sideWall ? 0x51de : 0x901a))),
-  );
-  const count = courses.length;
-  const inset = sideWall ? thickness : 0;
-  for (const end of [0, 1]) {
-    for (let row = 0; row < count; row += 1) {
-      const course = courses[row];
-      const isBase = ground && row === 0;
-      const long = (row + end + (sideWall ? 1 : 0)) % 2 === 0;
-      const baseLength = sideWall
-        ? (long ? 0.44 : 0.28)
-        : (long ? 0.74 : 0.48);
-      const lengthJitter = 0.92 + (((row * 37 + end * 19) % 17) / 17) * 0.16;
-      const length = Math.min(
-        (facade.length - inset * 2) * 0.36,
-        baseLength * lengthJitter * (isBase ? 1.15 : 1),
-      );
-      if (length < 0.18) continue;
-      const outerProud = isBase ? 0.115 : long ? 0.088 : 0.062;
-      const stoneDepth = thickness + outerProud;
-      const centerD = -thickness / 2 + outerProud / 2;
-      const edgeProtrusion = sideWall ? -0.01 : 0.045;
-      const u = end === 0
-        ? inset + length / 2 - edgeProtrusion
-        : facade.length - inset - length / 2 + edgeProtrusion;
+/** How far a corner block reaches along the two walls it ties together, metres, and the most of a short wall it takes. */
+const CORNER = Object.freeze({ long: 0.58, short: 0.36, share: 0.3 });
+const COURSE_HEIGHT = 0.31;
+
+/** What a storey's four walls share, so that their beds meet at the corners. */
+function stoneBond(kit, storey) {
+  const { x0, x1, z0, z1, y0, y1 } = storey.box;
+  const height = y1 - y0 + (storey.ground ? GROUND_SINK : 0);
+  const random = createRandom(mixSeed(kit.recipe.seed, kit.seedOffset() + 0x901a));
+  const sides = [x1 - x0, z1 - z0];
+  return {
+    stacked: storey.ground ? stackOnFooting(height, COURSE_HEIGHT, random, GROUND_SINK) : stackCourses(height, COURSE_HEIGHT, random),
+    /** Along x (0) or z (1): long and short by turns, up the corner and round the house. */
+    reach: (row, right, front, axis) => Math.min(sides[axis] * CORNER.share, (row + right + front + axis) % 2 ? CORNER.long : CORNER.short),
+  };
+}
+
+/** The corners at the start and the end of a wall, as [right, front]. */
+const CORNERS_OF = Object.freeze({ front: [[0, 1], [1, 1]], back: [[1, 0], [0, 0]], right: [[1, 1], [1, 0]], left: [[0, 0], [0, 1]] });
+const NEXT_TO = Object.freeze({ front: ['left', 'right'], back: ['right', 'left'] });
+
+/** The corner blocks of a front or back wall: each a single stone that shows on the wall beside it too. */
+function layCorners(kit, facade, bond, { thickness, ground, roofed, skip = [] }) {
+  const y0 = facade.y0 - (ground ? GROUND_SINK : 0), last = bond.stacked.length - 1;
+  for (const [end, corner] of CORNERS_OF[facade.side].entries()) {
+    const open = skip.includes(NEXT_TO[facade.side][end]);
+    for (const [row, course] of bond.stacked.entries()) {
+      const proud = ground && row === 0 ? 0.05 : 0.018;
+      const across = bond.reach(row, ...corner, 0), along = open ? thickness : bond.reach(row, ...corner, 1);
+      const width = across + proud - 0.006;
       kit.stone({
-        width: length,
-        height: course.height * (isBase ? 0.97 : 0.94),
-        depth: stoneDepth,
-        position: facadePoint(facade, u, y0 + course.y, centerD),
-        rotation: [0, facade.yaw, 0],
-        batter: isBase ? 0.22 : row === count - 1 ? 0.08 : 0.04,
-      }, {
-        category: isBase || long ? 'boulder' : 'quoin',
-        heightRatio: row / Math.max(1, count),
-      });
+        width, height: course.height - 0.007, depth: along + proud - 0.006,
+        position: facadePoint(facade, end === 0 ? width / 2 - proud : facade.length + proud - width / 2, y0 + course.y, proud - (along + proud) / 2),
+        rotation: [0, facade.yaw, 0], joints: { up: row < last, down: true },
+      }, { category: 'boulder', heightRatio: row / (last + 1) });
     }
-    // Sculpted pyramidal corner tenon cap stone on primary facades, as in the modular cottage reference.
-    if (!sideWall && count >= 3) {
-      const capSize = 0.22;
-      const capHeight = 0.12;
-      const capU = end === 0 ? capSize * 0.65 : facade.length - capSize * 0.65;
-      const capY = facade.y1 - (roofed ? ROOF_SEAT : 0) + capHeight * 0.42;
-      kit.stone({
-        width: capSize,
-        height: capHeight,
-        depth: capSize,
-        position: facadePoint(facade, capU, capY, -thickness * 0.28),
-        rotation: [0, facade.yaw, 0],
-        batter: 0.34,
-      }, { category: 'quoin', heightRatio: 1 });
-    }
+    // Pyramid-headed tenon on the corner, as in the modular cottage reference.
+    const size = 0.22, height = 0.12;
+    kit.stone({
+      width: size, height, depth: size,
+      position: facadePoint(facade, end === 0 ? size * 0.65 : facade.length - size * 0.65, facade.y1 - (roofed ? ROOF_SEAT : 0) + height * 0.42, -thickness * 0.28),
+      rotation: [0, facade.yaw, 0], batter: 0.34,
+    }, { category: 'quoin', heightRatio: 1 });
   }
 }
 
@@ -259,20 +247,16 @@ export function buildStorey(kit, storey, resolved) {
   const seat = storey.roofed ? ROOF_SEAT : 0;
   const framing = boxFacades({ ...storey.box, y1: storey.box.y1 - seat, thickness });
   const style = storey.openings ?? {};
+  const bond = storey.wall === 'stone' && storey.quoins !== false ? kit.lane(`${storey.id}-bond`, () => stoneBond(kit, storey)) : null;
   for (const side of sidesOf(storey)) {
     const host = hosts[side];
     const facade = facades[side];
     const openings = resolved.get(host.id) ?? [];
     kit.within(host, () => kit.lane(host.id, () => {
       if (storey.wall === 'stone') {
-        kit.lane('wall', () => layStoneWall(kit, facade, { thickness, openings, ground: storey.ground, skip: storey.skip }));
-        if (storey.quoins !== false) {
-          kit.lane('quoins', () => layQuoins(kit, facade, {
-            thickness,
-            ground: storey.ground,
-            roofed: storey.roofed ?? false,
-            sideWall: side === 'left' || side === 'right',
-          }));
+        kit.lane('wall', () => layStoneWall(kit, facade, { thickness, openings, ground: storey.ground, skip: storey.skip, bond }));
+        if (bond && (side === 'front' || side === 'back')) {
+          kit.lane('corners', () => layCorners(kit, facade, bond, { thickness, ground: storey.ground, roofed: storey.roofed ?? false, skip: storey.skip }));
         }
         stoneTimberFrame(kit, framing[side], {
           openings,

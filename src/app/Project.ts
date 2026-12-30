@@ -3,7 +3,8 @@ import {
   HOUSE_BIOMES, HOUSE_RESHAPE_LIMITS, NO_EDITS, editHouse, isEdited, normalizeHouseEdits, normalizeHouseRecipe, normalizeHouseSite, pathCuts, reshapeHouse, siteKey, siteWeather, withLastingEdits,
   type HouseCut, type HouseEdits, type HouseLevel, type HouseRecipe, type HouseRecipeInput, type HouseReshape, type HouseSite
 } from '../library/index';
-import { HOUSE_PRESETS, createHouseRecipe } from '../library/presets';
+import { HOUSE_PRESETS } from '../library/presets';
+import { labRecipe } from './labRecipe';
 import { pathLine, wallLine, type WallPath } from '../library/walls/index';
 import { HOUSE_LOOKS, type HouseLookId } from '../library/three/looks';
 import { exampleWalls, normalizeWalls, type WallsLook } from './walls';
@@ -178,7 +179,7 @@ const bases = new Map<string, HouseRecipe>();
 export function baseRecipe({ preset, custom, site }: Project): HouseRecipe {
   if (custom) return normalizeHouseRecipe(custom);
   const key = `${preset}@${siteKey(site)}`;
-  const base = bases.get(key) ?? createHouseRecipe(preset, {}, site);
+  const base = bases.get(key) ?? labRecipe(preset, {}, site);
   bases.delete(key);
   bases.set(key, base);
   if (bases.size > MOST_BASES) bases.delete(bases.keys().next().value as string);

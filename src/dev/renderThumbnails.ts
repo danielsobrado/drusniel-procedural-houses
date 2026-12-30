@@ -1,7 +1,8 @@
 import type { App } from '../app/App';
 import { boxOf } from '../engine/HouseScene';
 import { lookOf, startProject, withPreset } from '../app/Project';
-import { HOUSE_PRESETS, createHouseRecipe } from '../library/presets';
+import { HOUSE_PRESETS } from '../library/presets';
+import { labRecipe } from '../app/labRecipe';
 import { createHouseBuilder } from '../library/three/index';
 
 const PIXELS = 224;
@@ -16,7 +17,7 @@ export async function renderThumbnails(app: App, only: string): Promise<void> {
   const kept = only === 'missing' ? await (await fetch('/__thumbnail/')).json() as string[] : [];
   const wanted = HOUSE_PRESETS.filter(({ id }) => only === '' || (only === 'missing' ? !kept.includes(id) : only.split(',').includes(id)));
   const builder = createHouseBuilder({ createWorker: () => new Worker(new URL('../library/worker.ts', import.meta.url), { type: 'module' }), workers: WORKERS });
-  const recipes = wanted.map(({ id }) => ({ id, recipe: createHouseRecipe(id) }));
+  const recipes = wanted.map(({ id }) => ({ id, recipe: labRecipe(id) }));
   stage.renderer.setAnimationLoop(null);
   const start = startProject();
   let left = recipes.length;

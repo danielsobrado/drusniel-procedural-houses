@@ -1,56 +1,58 @@
 import { followLine, vector } from './FittingClay.js';
+import { beds, carve, form, limb, merge, rock } from './blended.js';
 
-const ROCK = [0.92, 0.88, 0.88], HOT = [1, 0.5, 0.16];
+const ROCK = [0.92, 0.88, 0.88], PALE = [1, 1, 1], HOT = [1, 0.5, 0.16];
 const { shade } = vector;
-/** Columns and rows of a den's rock, and how thick it is against its width. */
-const ROUND = 30, UP = 9, THICK = 0.13;
+const clamp = (v) => Math.min(1, Math.max(0, v));
 
-/** A hollow hill of broken rock that is open to the front. One walks into it. */
-function den(clay, { width, depth, height, mouth }) {
-  const open = Math.asin(Math.min(0.92, mouth / width)), high = Math.min(mouth * 0.55, height * 0.68);
-  const lump = (i, j) => (j === UP ? 0.5 : clay.random(`rock:${((i % ROUND) + ROUND) % ROUND}:${j}`));
-  /** `shell` is 1 on the outside and smaller within. */
-  const at = (i, j, shell) => {
-    const a = (i / ROUND) * Math.PI * 2, b = (j / UP) * Math.PI / 2, wild = 0.9 + lump(i, j) * 0.24, flat = Math.cos(b) ** 0.72 * shell * wild;
-    return [Math.sin(a) * flat * width / 2, j === 0 ? -0.15 : Math.sin(b) * height * (shell - (1 - shell) * 0.4) * (0.92 + lump(i, j) * 0.18), Math.cos(a) * flat * depth / 2];
-  };
-  const gone = (i, j) => {
-    const a = ((i + 0.5) / ROUND) * Math.PI * 2, from = Math.min(a, Math.PI * 2 - a), up = Math.sin(((j + 0.5) / UP) * Math.PI / 2) * height;
-    return from < open * Math.sqrt(Math.max(0, 1 - (up / high) ** 2));
-  };
-  const face = (corners, away, tint) => {
-    const [a, b, c] = corners, u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]);
-    const normal = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
-    clay.triangle('stone', ...(normal[0] * away[0] + normal[1] * away[1] + normal[2] * away[2] < 0 ? [a, c, b] : corners), tint);
-  };
-  const patch = ([a, b, c, d], away, tint, other) => { face([a, b, c], away, tint); face([a, c, d], away, shade(tint, other)); };
-  const inner = 1 - THICK * 2;
-  for (let i = 0; i < ROUND; i += 1) for (let j = 0; j < UP; j += 1) {
-    if (gone(i, j)) continue;
-    const tint = clay.tone(ROCK, `face:${i}:${j}`, 0.3), other = clay.between(`other:${i}:${j}`, 0.78, 1.15);
-    const cell = (shell) => [at(i, j, shell), at(i + 1, j, shell), at(i + 1, j + 1, shell), at(i, j + 1, shell)], [outer, hollow] = [cell(1), cell(inner)];
-    const middle = outer[0].map((v, k) => (v + outer[2][k]) / 2);
-    patch(outer, middle, tint, other); patch(hollow, middle.map((v) => -v), shade(tint, 0.7), other);
-    // The rock is as thick as one sees at the mouth.
-    for (const [di, dj, p, q] of [[-1, 0, 0, 3], [1, 0, 1, 2], [0, -1, 0, 1]]) {
-      if (j + dj < 0 || !gone(i + di, j + dj)) continue;
-      const other = [0, 1, 2, 3].filter((k) => k !== p && k !== q);
-      patch([outer[p], outer[q], hollow[q], hollow[p]], outer[p].map((v, k) => v + outer[q][k] - outer[other[0]][k] - outer[other[1]][k]), shade(tint, 1.1), 0.9);
-    }
+/**
+ * A hill of broken rock that is hollow and open to the front. One walks in, round a spur to a gallery at the back;
+ * a shelf runs along the other side, and a shaft over the middle lets the day in.
+ */
+function den(clay, { width: w, depth: d, height: h, mouth }) {
+  const half = Math.min(mouth, w * 0.92) / 2, high = Math.min(mouth * 0.55, h * 0.58), soft = w * 0.025;
+  const lump = (name, x, y, z, rx, ry, rz, more) => rock(clay, name, [x * w, y * h, z * d], [rx * w, ry * h, rz * d], more);
+  const masses = [
+    lump('heart', 0, 0.2, -0.1, 0.48, 1, 0.43, { cuts: 26, rough: 0.2 }), lump('left', -0.34, 0.06, 0.1, 0.2, 0.7, 0.38), lump('right', 0.35, 0.06, 0.06, 0.2, 0.86, 0.42),
+    lump('brow', 0.05, 0.66, 0.22, 0.38, 0.3, 0.22), lump('back', 0.27, 0.05, -0.34, 0.25, 0.72, 0.2), lump('back-left', -0.26, 0.05, -0.32, 0.24, 0.62, 0.22),
+    lump('crown', 0.14, 0.86, -0.1, 0.17, 0.3, 0.2), lump('shoulder', -0.2, 0.72, -0.02, 0.18, 0.26, 0.22),
+    ...Array.from({ length: 11 }, (_, n) => {
+      const a = Math.PI * (0.24 + (n / 10) * 1.52), r = clay.between(`foot:${n}`, 0.045, 0.09);
+      return rock(clay, `foot:${n}`, [Math.sin(a) * w * 0.47, r * w * 0.2, Math.cos(a) * d * 0.46], [r * w, r * w * clay.between(`tall:${n}`, 0.6, 1.5), r * w], { cuts: 12 });
+    })];
+  const hollows = [
+    lump('hall', 0, 0, -0.06, 0.33, 0.58, 0.34, { cuts: 22, rough: 0.12 }), lump('gallery', 0.26, 0, -0.26, 0.14, 0.38, 0.14, { cuts: 14, rough: 0.12 }),
+    rock(clay, 'mouth', [0, 0, d * 0.42], [half, high, d * 0.42], { cuts: 20, rough: 0.12 }), limb([[w * 0.03, h * 0.4, -d * 0.04], [w * 0.05, h * 1.3, -d * 0.1]], [w * 0.075, w * 0.06])];
+  const ledges = [
+    lump('ledge', -0.33, 0.06, -0.1, 0.12, 0.2, 0.26, { cuts: 14 }), lump('step', -0.24, 0.02, 0.06, 0.08, 0.1, 0.09, { cuts: 12 }), lump('spur', 0.19, 0, -0.39, 0.05, 0.56, 0.11, { cuts: 12 })];
+  const all = (parts, p, k) => { let near = Infinity; for (const part of parts) near = merge(near, part(p), k); return near; };
+  const layers = beds(clay, 'beds', h * 0.13, w * 0.022);
+  /** Trodden rock, so low that one steps onto it. */
+  const floor = ([x, y, z]) => Math.max(y - 0.04, (Math.hypot(x / (w * 0.4), (z + d * 0.06) / (d * 0.42)) - 1) * d * 0.4);
+  const field = (p) => Math.min(floor(p), merge(carve(all(masses, p, soft) + layers(p), all(hollows, p, soft), w * 0.02), all(ledges, p, soft * 0.6), w * 0.02));
+  form(clay, 'stone', field, [[-w * 0.6, -0.3, -d * 0.6], [w * 0.6, h * 1.2, d * 0.6]], Math.max(0.22, w * 0.021), (p) => shade(ROCK, 1 + clamp(-all(hollows, p, soft) + 0.5)), { deep: w * 0.05, crisp: true });
+  // Teeth of rock over the mouth.
+  for (let i = 0; i < 9; i += 1) {
+    const x = ((i + 0.5) / 9 - 0.5) * half * 1.7, z = d * clay.between(`tooth-at:${i}`, 0.24, 0.34), long = clay.between(`long:${i}`, 0.05, 0.13) * h;
+    let y = high * 0.5;
+    while (y < h && field([x, y, z]) > 0) y += 0.1;
+    if (y >= h || y - long < 2) continue;
+    clay.lathe('stone', [x, y - long, z], [[0.01, 0], [long * 0.12, long * 0.5], [long * 0.32, long + 0.25]], clay.tone(ROCK, `tooth:${i}`, 0.2), 7);
   }
-  // Teeth of rock over the mouth, and rubble at its foot.
-  for (let i = -6; i < 6; i += 1) {
-    const column = (i + ROUND) % ROUND;
-    let j = 0;
-    while (j < UP && gone(column, j)) j += 1;
-    if (j === 0 || clay.random(`tooth:${i}`) < 0.3) continue;
-    const [p, q] = [at(column, j, 0.95), at(column + 1, j, 0.95)], long = clay.between(`long:${i}`, 0.4, 1.1), [x, y, z] = p.map((v, k) => (v + q[k]) / 2);
-    clay.lathe('stone', [x, y - long, z], [[0.01, 0], [0.1, long * 0.5], [0.26, long + 0.2]], clay.tone(ROCK, `tooth:${i}`, 0.2), 6);
-  }
-  for (let n = 0; n < 18; n += 1) {
-    const a = open * 1.1 + ((n + 0.5) / 18) * (Math.PI * 2 - open * 2.2), r = clay.between(`foot:${n}`, 0.25, 0.8), far = 1.02 + clay.random(`off:${n}`) * 0.08;
-    clay.blob('stone', [Math.sin(a) * width / 2 * far, r * 0.3, Math.cos(a) * depth / 2 * far], [r, r * 0.8, r * 0.9], clay.tone(ROCK, `foot:${n}`, 0.25), { name: `foot:${n}`, dents: 0.22, sides: 7, rows: 5, turn: n });
-  }
+}
+
+/** Living rock that a house is cut out of. Its front is a sheer face through the place itself, and all of it lies behind that. */
+function crag(clay, { width: w, depth: d, height: h }) {
+  const lump = (name, x, z, rx, ry, rz) => rock(clay, name, [x * w, 0, -z * d], [rx * w, ry * h, rz * d], { cuts: 20 });
+  const masses = [lump('peak', 0.12, 0.3, 0.32, 1.24, 0.46), lump('shoulder', -0.24, 0.26, 0.26, 0.92, 0.42), lump('flank', 0.38, 0.24, 0.16, 0.7, 0.4), lump('spur', -0.06, 0.68, 0.3, 0.5, 0.34),
+    lump('stack', 0.24, 0.5, 0.17, 0.96, 0.26), lump('block', -0.16, 0.48, 0.16, 0.8, 0.24), lump('foot', -0.4, 0.42, 0.14, 0.26, 0.3), lump('foot-right', 0.42, 0.62, 0.12, 0.2, 0.2)];
+  const layers = beds(clay, 'beds', 1.1, 0.34);
+  const field = (p) => {
+    let near = Infinity;
+    for (const mass of masses) near = merge(near, mass(p), 0.3);
+    return carve(near + layers(p), -p[2], 0.1);
+  };
+  form(clay, 'stone', field, [[-w * 0.65, -0.35, -d * 1.2], [w * 0.65, h * 1.35, 0.6]], Math.max(0.24, w * 0.032), PALE, { crisp: true });
 }
 
 /** Molten rock on its way down, with a crust that breaks on it. */
@@ -76,5 +78,6 @@ function lava(clay, { at, points, width }) {
 
 export const DEN = Object.freeze({
   den: { build: den, numbers: { width: [12, 3, 40], depth: [10, 3, 40], height: [6, 2, 20], mouth: [6, 1, 24] } },
+  crag: { build: crag, numbers: { width: [8, 2, 40], depth: [6, 2, 30], height: [6, 1.4, 20] } },
   lava: { build: lava, points: true, numbers: { width: [1.4, 0.4, 8] } },
 });

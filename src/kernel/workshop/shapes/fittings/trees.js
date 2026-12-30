@@ -1,32 +1,56 @@
 import { vector } from './FittingClay.js';
+import { form, limb, merge } from './blended.js';
 
 const BARK = [0.8, 0.82, 0.76], LEAF = [0.075, 0.13, 0.028], NEEDLE = [0.035, 0.085, 0.03], MOSS = [0.1, 0.15, 0.03];
-const { shade } = vector;
+const { cross, less, shade, unit } = vector;
+/** Share of a bough that grows out of the trunk as one piece with it; the rest is a plain round stick. */
+const GROWN = 0.45;
 
 /** An old tree of the swamp: roots that stand in the mud, a bent trunk, and beards of moss on its boughs. */
 function tree(clay, { height, crown, moss }) {
   const lean = clay.between('lean', -0.12, 0.12), thick = height * 0.06, bark = (key) => clay.tone(BARK, key, 0.14);
   const trunk = Array.from({ length: 7 }, (_, i) => { const s = i / 6; return [lean * height * s * s + Math.sin(s * 5 + lean * 9) * 0.16, height * 0.72 * s - 0.1, Math.cos(s * 4) * 0.14]; });
-  clay.tube('wood', trunk, trunk.map((_, i) => thick * (1.45 * (1 - i / 6) ** 3 + 0.95 - i * 0.07)), bark('trunk'), 9);
+  const limbs = [[trunk, trunk.map((_, i) => thick * (0.5 * (1 - i / 6) ** 3 + 0.95 - i * 0.07))]];
   const roots = 8;
   for (let i = 0; i < roots; i += 1) {
     const a = ((i + clay.random(`root:${i}`) * 0.6) / roots) * Math.PI * 2, reach = thick * clay.between(`root-long:${i}`, 2.6, 4.6), [dx, dz] = [Math.sin(a), Math.cos(a)];
-    const bend = (clay.random(`root-bend:${i}`) - 0.5) * 0.7;
+    const bend = (clay.random(`root-bend:${i}`) - 0.5) * 0.9;
     const at = (share, y) => [trunk[0][0] + (dx + dz * bend * share) * reach * share, y, trunk[0][2] + (dz - dx * bend * share) * reach * share];
-    clay.tube('wood', [at(0.12, thick * 3.1), at(0.3, thick * 1.5), at(0.6, thick * 0.55), at(1, -0.08)], [thick * 0.42, thick * 0.4, thick * 0.27, thick * 0.1], bark(`root:${i}`), 6);
+    limbs.push([[at(0.1, thick * 3.4), at(0.3, thick * 1.35), at(0.58, thick * 0.42), at(1, -thick * 0.2)], [thick * 0.3, thick * 0.4, thick * 0.32, thick * 0.2]]);
   }
   const boughs = Math.round(5 + crown * 3);
   for (let i = 0; i < boughs; i += 1) {
     const from = trunk[3 + (i % 4)], a = (i / boughs) * Math.PI * 2 * 1.6 + clay.random(`bough:${i}`), reach = height * clay.between(`bough-long:${i}`, 0.2, 0.36), rise = height * clay.between(`bough-rise:${i}`, 0.03, 0.2);
     const at = (share) => [from[0] + Math.sin(a + share * 0.5) * reach * share, from[1] + rise * share ** 0.7, from[2] + Math.cos(a + share * 0.5) * reach * share];
-    clay.tube('wood', [at(0), at(0.35), at(0.7), at(1)], [thick * 0.46, thick * 0.32, thick * 0.2, thick * 0.07], bark(`bough:${i}`), 6);
+    const wide = (share) => thick * (0.5 - share * 0.43);
+    limbs.push([[at(0), at(GROWN / 2), at(GROWN)], [wide(0), wide(GROWN / 2), wide(GROWN)]]);
+    clay.tube('wood', [at(GROWN * 0.8), at(0.7), at(1)], [wide(GROWN * 0.8), wide(0.7), wide(1)], bark(`bough:${i}`), 6);
     for (const share of [0.62, 1]) {
       const p = at(share), r = height * crown * clay.between(`leaf:${i}:${share}`, 0.085, 0.15);
       if (crown > 0) foliage(clay, [p[0], p[1] + r * 0.3, p[2]], r, `leaf:${i}:${share}`);
       if (moss > 0) beard(clay, p, height * moss * clay.between(`moss:${i}:${share}`, 0.08, 0.2), `moss:${i}:${share}`);
     }
   }
+  grown(clay, limbs, thick, bark('trunk'));
   if (crown > 0) foliage(clay, [trunk[6][0], height * 0.8, trunk[6][2]], height * crown * 0.17, 'top');
+}
+
+/** Trunk, roots and boughs as one piece of wood that flares where they part. */
+function grown(clay, limbs, thick, color) {
+  const parts = limbs.map(([points, radii]) => ({ near: limb(points, radii), first: points[0], along: unit(less(points.at(-1), points[0])) }));
+  const field = (p) => { let near = Infinity; for (const part of parts) near = merge(near, part.near(p), thick * 0.75); return near; };
+  const all = limbs.flatMap(([points]) => points), end = (pick, more) => [0, 1, 2].map((k) => pick(...all.map((p) => p[k])) + more);
+  const low = end(Math.min, -thick * 1.7);
+  low[1] = -0.3;
+  /** The grain follows whichever limb is nearest, laid on from the side that the wood faces most. */
+  const uvs = (points, [normal]) => {
+    const middle = [0, 1, 2].map((k) => (points[0][k] + points[1][k] + points[2][k]) / 3);
+    const { first, along } = parts.reduce((best, part) => { const near = part.near(middle); return near < best.near ? { ...part, near } : best; }, { near: Infinity });
+    const u = unit(cross(along, Math.abs(along[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), v = cross(along, u), on = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const across = Math.abs(on(normal, u)) > Math.abs(on(normal, v)) ? v : u;
+    return points.map((p) => { const from = less(p, first); return [on(from, across), on(from, along)]; });
+  };
+  form(clay, 'wood', field, [low, end(Math.max, thick * 1.7)], thick * 0.34, color, { deep: thick * 0.8, uvs });
 }
 
 /** A head of leaves: many small blades that all look outward, so that light falls on it as on one round thing. */

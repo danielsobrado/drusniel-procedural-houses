@@ -111,7 +111,9 @@ function weathered(albedo, family, { place, height, up, weather, amount, growth,
 
   const settled = smoothstep(0.3, 0.8, up).add(shelter.mul(0.48)).mul(family.moss * growth).mul(weather.moss).mul(amount);
   const edge = mix(float(0.62), float(-0.32), settled.clamp(0, 1));
-  const moss = smoothstep(edge, edge.add(0.16), patch.add(fine.mul(0.35))).mul(smoothstep(0.02, 0.12, settled));
+  // In cushions the size of a hand, whatever the look does to finer marks: a ledge is one flat facet and would else be painted whole.
+  const cushions = signed(small.g).mul(0.85).add(small.b.sub(0.5).mul(0.5));
+  const moss = smoothstep(edge, edge.add(0.3), patch.mul(0.7).add(cushions)).mul(smoothstep(0.02, 0.12, settled));
   const green = mix(MOSS, MOSS_LIGHT, grit.mul(0.7).add(fine.mul(0.5)).clamp(0, 1));
   color = mix(color, green, moss.mul(0.88));
 

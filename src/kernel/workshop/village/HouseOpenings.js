@@ -149,7 +149,9 @@ function stoneDressings(kit, facade, frame, thickness, { sill, door = false }) {
     for (let index = 0; index < count; index += 1) {
       const angle = Math.PI * (index + 0.5) / count;
       kit.stone({
-        width: Math.PI * ringRadius / count * 0.92,
+        // A wedge: its sides run to the middle of the arch, so it lies full against its neighbours.
+        width: Math.PI * ringRadius / count - 0.008,
+        batter: -STONE_DRESSING_DEPTH / ringRadius,
         height: STONE_DRESSING_DEPTH,
         depth: thickness + outerProud,
         position: facadePoint(
@@ -177,11 +179,13 @@ function stoneDressings(kit, facade, frame, thickness, { sill, door = false }) {
     for (const side of [-1, 1]) {
       for (let row = 0; row < jambRows; row += 1) {
         const long = (row + (side > 0 ? 1 : 0)) % 2 === 0;
-        const jambWidth = long ? 0.24 : 0.17;
+        // The topmost carries the arch, whose stones would else stand over nothing.
+        const jambWidth = frame.arched && row === jambRows - 1 ? STONE_DRESSING_DEPTH : long ? 0.24 : 0.17;
         const u = frame.u + side * (frame.width / 2 + jambWidth / 2);
         kit.stone({
           width: jambWidth,
-          height: rowHeight * 0.94,
+          height: rowHeight - 0.007,
+          joints: { up: true, down: true },
           depth: thickness + outerProud + (long ? 0.025 : 0.01),
           position: facadePoint(facade, u, frame.bottom + rowHeight * (row + 0.5), d + 0.01),
           rotation: [0, facade.yaw, 0],

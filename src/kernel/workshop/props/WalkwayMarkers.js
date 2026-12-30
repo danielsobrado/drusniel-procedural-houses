@@ -82,7 +82,7 @@ export function buildWaysideShrine(kit, recipe) {
     rise: 0.22,
     overhang: 0.1,
     endOverhang: 0.06,
-  }, { gableEnds: { start: 'boards', end: 'boards' }, tiles: false });
+  }, { gableEnds: { start: 'boards', end: 'boards' } });
   for (let index = 0; index < 12; index += 1) {
     const angle = kit.random() * Math.PI * 2;
     const distance = 0.3 + kit.random() * 0.12;

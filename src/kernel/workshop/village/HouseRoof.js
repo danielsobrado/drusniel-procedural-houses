@@ -7,6 +7,7 @@ import {
   normalizeGeometry,
   quarterTurnUv,
 } from '../ProceduralWorkshopGeometry.js';
+import { hasLaidTiles } from '../ProceduralWorkshopMaterials.js';
 import { beamBetween, facadeBeam, facadeAt } from './HouseFacade.js';
 import { createRoofSurface } from './HouseRoofSurface.js';
 import { addRoofTrim } from './HouseRoofTrim.js';
@@ -191,7 +192,7 @@ function addTiles(kit, faces, slantLength) {
   }
 }
 
-/** Thin battens across each face, standing in for tile courses below Ultra detail. */
+/** Thin battens across each face, standing in for tile courses at the plainest detail. */
 function addBattens(kit, faces, slantLength) {
   const rows = Math.max(4, Math.round(slantLength / 0.34));
   for (const face of faces) {
@@ -347,7 +348,7 @@ export function buildRoof(kit, spec, options = {}) {
   return kit.lane(`${kit.structure?.id ?? ''} roof`, () => layRoof(kit, spec, options));
 }
 
-function layRoof(kit, spec, { gableEnds = { start: 'plaster', end: 'plaster' }, gableFrame = false, tiles = null } = {}) {
+function layRoof(kit, spec, { gableEnds = { start: 'plaster', end: 'plaster' }, gableFrame = false } = {}) {
   // A hand-built ridge is never quite straight: a few centimetres of settle
   // unless the design asks for its own sag.
   const sag = spec.sag ?? (0.04 + kit.random() * 0.08) * Math.min(1.5, (spec.x1 - spec.x0 + spec.z1 - spec.z0) / 12);
@@ -359,7 +360,7 @@ function layRoof(kit, spec, { gableEnds = { start: 'plaster', end: 'plaster' }, 
     const columns = Math.max(2, Math.ceil(face.span(1) / 0.9));
     kit.addAll('roof', deckGeometries(face, rows, columns, gabled));
   }
-  if (!kit.sketch) dressRoof(kit, surface, faces, { gabled, gableEnds, tiles });
+  if (!kit.sketch) dressRoof(kit, surface, faces, { gabled, gableEnds });
   if (surface.shed) {
     shedInfill(kit, surface, kit.recipe.walls === 'logs' || gableEnds.start === 'boards' ? 'boards' : 'plaster');
   } else if (gabled) {
@@ -375,13 +376,13 @@ function layRoof(kit, spec, { gableEnds = { start: 'plaster', end: 'plaster' }, 
 }
 
 /** Ridge, tiles or battens, and the timbers under the eaves. */
-function dressRoof(kit, surface, faces, { gabled, gableEnds, tiles }) {
+function dressRoof(kit, surface, faces, { gabled, gableEnds }) {
   if (!surface.shed) ridgeCaps(kit, surface);
   const slantLength = surface.shed
     ? Math.hypot(surface.run, surface.rise * surface.run / (2 * surface.halfDepth))
     : Math.hypot(surface.eaves, surface.rise * surface.eaves / surface.halfDepth);
-  const useTiles = tiles ?? kit.recipe.detail >= 3;
-  if (useTiles) addTiles(kit, faces, slantLength);
+  // Wings and dormers share the house's budget: past it, a roof is laid in battens.
+  if (hasLaidTiles(kit.recipe) && kit.stats.roofTiles < TILES_PER_ROOF * 2) addTiles(kit, faces, slantLength);
   else addBattens(kit, faces, slantLength);
   addRoofTrim(kit, surface, faces, { gabled, gableEnds, deck: DECK_THICKNESS });
 }

@@ -7,6 +7,7 @@ import { stoneSurfaceProfile } from './ProceduralWorkshopStoneSurfaceConfig.js';
 import { applyStoneGrain, sharedStoneGrainTexture } from './StoneGrain.js';
 import { WORKSHOP_UV_DENSITY } from './WorkshopProjectedUv.js';
 import { createStoneTexturePixels } from './ProceduralWorkshopStoneTexture.js';
+import { shapeAlbedoTexture } from './shapes/ShapeAlbedo.js';
 import { workshopSurfaceOverride } from './ProceduralWorkshopSurfaceOverrides.js';
 
 import { STONE_PALETTES, ROOF_PALETTES, PLASTER_PALETTES, roofPaletteMean } from './WorkshopPalettes.js';
@@ -125,6 +126,9 @@ export function surfaceRoughnessTexture(seed, {
  * map was the full terracotta again, which squared the palette into one
  * saturated orange that drowned the per-tile variation.
  */
+/** Whether a village roof is laid in single tiles. Otherwise its battens need tiles printed between them. */
+export const hasLaidTiles = (recipe) => recipe.archetype === 'house' && recipe.detail >= 2;
+
 function roofTexture(topStyle, seed) {
   const slate = topStyle === 'slate';
   const base = slate ? [137, 140, 147] : [196, 150, 124];
@@ -495,10 +499,12 @@ export function createWorkshopMaterials(recipe) {
   const roofSet = roofAlbedo ? null : workshopSurfaceOverride('roof');
   const roofSetTint = ROOF_SET_TINTS[recipe.topStyle] ?? '#ffffff';
 
+  const laidTiles = hasLaidTiles(recipe);
+
   // A family dressed in a supplied set needs none of its synthesised maps, and
   // synthesising them anyway was most of what installing a settlement mesh cost.
   const stoneBump = stoneSet ? null : surfaceBumpTexture(recipe.seed, stoneConfig.bumpTextureScale);
-  const roofBump = roofSet ? null : roofBumpTexture(recipe.seed);
+  const roofBump = roofSet ? null : laidTiles ? surfaceBumpTexture(recipe.seed, 0.2) : roofBumpTexture(recipe.seed);
   const plasterBump = plasterSet ? null : surfaceBumpTexture(recipe.seed + 913, 0.72);
   const stoneRoughness = stoneSet ? null : surfaceRoughnessTexture(recipe.seed + 101, {
     base: stoneConfig.roughnessBase,
@@ -522,7 +528,7 @@ export function createWorkshopMaterials(recipe) {
   });
   const highQuality = recipe.detail >= 2;
   const stoneNormalKind = stoneConfig.normalKind
-    ?? (recipe.style === 'granite' ? 'granite' : 'stoneBlock');
+    ?? 'granite'; // Every stone is a mesh of its own: block joints printed on it would be joints twice over.
   const stoneNormal = highQuality && !stoneSet
     ? proceduralNormalTexture(stoneNormalKind, recipe.seed + 503)
     : null;
@@ -537,7 +543,7 @@ export function createWorkshopMaterials(recipe) {
     : null;
   const roofNormal = highQuality && !roofSet
     ? proceduralNormalTexture(
-      recipe.topStyle === 'terracotta' ? 'roofTile' : 'shingle',
+      laidTiles ? 'granite' : recipe.topStyle === 'terracotta' ? 'roofTile' : 'shingle',
       recipe.seed + 809,
     )
     : null;
@@ -572,6 +578,7 @@ export function createWorkshopMaterials(recipe) {
       albedo: stoneConfig.grainAlbedo,
       roughness: stoneConfig.grainRoughness,
       bump: stoneConfig.grainBump,
+      tooling: 1,
       uvDensity: WORKSHOP_UV_DENSITY,
     });
   }
@@ -588,12 +595,12 @@ export function createWorkshopMaterials(recipe) {
     envMapIntensity: stoneConfig.workshopEnvMapIntensity,
   });
   const roof = tagWorkshopMaterial(new THREE.MeshStandardNodeMaterial({
-    color: roofAlbedo?.tint ?? (roofSet ? roofSetTint : '#ffffff'),
-    map: roofAlbedo?.texture ?? roofSet?.color ?? roofTexture(recipe.topStyle, recipe.seed),
+    color: roofAlbedo?.tint ?? (roofSet || laidTiles ? roofSetTint : '#ffffff'),
+    map: roofAlbedo?.texture ?? roofSet?.color ?? (laidTiles ? shapeAlbedoTexture('roof', recipe.seed) : roofTexture(recipe.topStyle, recipe.seed)),
     bumpMap: roofBump,
-    bumpScale: 0.095,
+    bumpScale: laidTiles ? 0.018 : 0.095,
     normalMap: roofSet?.normal ?? roofNormal,
-    normalScale: new THREE.Vector2(0.85, 0.85),
+    normalScale: new THREE.Vector2(1, 1).multiplyScalar(laidTiles && !roofSet ? 0.2 : 0.85),
     roughnessMap: roofSet?.arm ?? roofRoughness,
     aoMap: roofSet?.arm ?? null,
     vertexColors: true,

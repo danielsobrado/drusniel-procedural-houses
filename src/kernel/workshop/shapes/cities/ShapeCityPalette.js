@@ -61,7 +61,9 @@ export function cityMaterialDocument(realm, palette, primitives, mainSurface = '
     // Poles and planks that stand about are of the wood that walls are boarded with, not of beams black with smoke.
     if (p.kind === 'fittings') {
       if (has('planks')) materialAreaOverrides[`${p.id}:inserts`] = `${realm}-planks`;
-      if (has('masonry')) materialAreaOverrides[`${p.id}:trim`] = `${realm}-masonry`;
+      // The rock a house is cut out of is the rock of its walls.
+      const stone = palette.plaster?.scan && p.items.some(({ is }) => is === 'crag') ? 'plaster' : 'masonry';
+      if (has(stone)) materialAreaOverrides[`${p.id}:trim`] = `${realm}-${stone}`;
       continue;
     }
     const surface = p.surface ?? (p.kind === 'curved-wall' ? 'masonry' : 'plaster');

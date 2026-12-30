@@ -25,7 +25,7 @@ test.each(['house-cottage', 'zuraldi-house-cottage'])('every surface of %s has o
   expect(new Set(surfaces.map(({ id }) => id)).size).toBe(surfaces.length);
 });
 
-test.each([['house-cottage', 'structure-main:mortar'], ['zuraldi-house-cottage', 'cottage:walls']])('one wall of %s is painted, then all of them, and the design comes back', (preset, id) => {
+test.each([['house-cottage', 'structure-upper:mortar'], ['zuraldi-house-cottage', 'cottage:walls']])('one wall of %s is painted, then all of them, and the design comes back', (preset, id) => {
   const project = withWing(preset);
   const before = built(project);
   const wall = find(before, id);

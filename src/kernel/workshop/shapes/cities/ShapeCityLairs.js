@@ -7,7 +7,7 @@ const moved = (primitives, [x, z]) => primitives.map((p) => ({ ...p, position: [
 
 export const LAIR_BLUEPRINTS = {
   'lair-dragon': (st) => [
-    fittings('den', 'Den', [{ is: 'den', at: [0, -6], width: 19, depth: 15, height: 8.4, mouth: 10 }, ...treasure(3.1, [0, -5.2]), { is: 'hoard', at: [3.8, -2], radius: 1.1 }, { is: 'clutch', at: [-4.6, -5.6], count: 5, radius: 1.3 }, { is: 'lava', points: [[-6, -9], [-2, -11.4], [3, -11.2], [6, -8.4]], width: 1.2 },
+    fittings('den', 'Den', [{ is: 'den', at: [0, -6], width: 19, depth: 15, height: 8.4, mouth: 10 }, ...treasure(3.1, [0, -5.2]), { is: 'hoard', at: [3.8, -2], radius: 1.1 }, { is: 'clutch', at: [-4.3, -5.6], count: 5, radius: 1.3 }, { is: 'lava', points: [[-4.4, -8.6], [-2.4, -10], [1.4, -10.4], [4.4, -9.6], [6.4, -10.4]], width: 1.2 },
       ...each('shards', [[-10.6, -9, 40], [9.6, -11.4, 200], [11, -3.6, 90], [-9.4, -1, 10]], { height: 6.4 }), ...each('shards', [[-6.4, 2.4, 120], [7.4, 1.6, 300]], { height: 3.4, count: 5 })]),
     fittings('fire', 'Fire', [{ is: 'lava', points: [[10.6, -13], [13.4, -8], [12, -2], [14.6, 4], [12.4, 10], [14, 15]], width: 2 }, { is: 'lava', points: [[-11.6, -13], [-14, -7], [-13, -2.6]], width: 1.3 },
       ...each('scorch', [[-3.6, 5.2], [6, 7.6]], { radius: 2 }), ...each('boulder', [[16, -1], [10.4, 5.4], [-14.6, 1.4], [-9, 4.6], [2.6, 12.6]], { radius: 0.95, moss: 0 }), { is: 'boardwalk', at: [9.8, 7.4], to: [17, 7.8], height: 0.35, arch: 0.5, width: 1.8 }]),

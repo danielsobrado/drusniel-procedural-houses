@@ -2,8 +2,8 @@
 const BODY = [0.5, 1, 1.45] as const;
 /** Metres between the heights that slices are made for. */
 const LAYER = 0.1;
-/** Slices kept at once: a flight of stairs goes through some twenty. */
-const MOST = 32;
+/** Slices kept at once: a flight of stairs goes through some twenty, a crag one can climb about through eighty. */
+const MOST = 128;
 const CELL = 0.5;
 
 /** The outlines of what stands in a body's way at one height, sorted into the cells they touch. */

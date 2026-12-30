@@ -8,7 +8,7 @@ import { LAB, type GroundId, type TownLook } from '../config/labConfig';
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
 import { createFootprint, siteKey, type Footprint as Foot, type HouseLevel, type HouseMesh, type HouseSite } from '../library/index';
 import { meshBytes } from '../library/HouseMesh';
-import { createHouseRecipe } from '../library/presets';
+import { labRecipe } from '../app/labRecipe';
 import { createGroundContact, createHouseCrowd, createHouseObject, type GroundContact, type HouseCrowd, type HouseBuilder, type HouseObject } from '../library/three/index';
 import { distanceToFeet, placesAtFeet, wearFeet } from './feet';
 import type { LabStage } from './LabStage';
@@ -275,7 +275,7 @@ export class VillageScene {
 
   private async build(name: string, site: HouseSite | null, signal: AbortSignal): Promise<Design> {
     const [id, seed] = name.split('@') as [string, string];
-    const recipe = createHouseRecipe(id, { seed: Number(seed) }, site);
+    const recipe = labRecipe(id, { seed: Number(seed) }, site);
     const meshes = await this.builder.build(recipe, { levels: LEVELS, signal });
     const { min, max } = (meshes[0] as (typeof meshes)[number]).bounds;
     const foot = createFootprint((meshes[1] ?? meshes[0]) as HouseMesh);

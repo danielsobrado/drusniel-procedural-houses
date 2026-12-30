@@ -29,7 +29,7 @@ test('soft-limestone surface profile has the calm response values', () => {
   assert.equal(profile.material.mortarColor, '#68675f');
 });
 
-test('legacy palettes fall back to the historical defaults', () => {
+test('legacy palettes fall back to the shared defaults', () => {
   for (const key of ['granite', 'limestone', 'sandstone', 'unknown-key', '']) {
     const profile = stoneSurfaceProfile(key);
     assert.equal(profile.unitShading.brightnessMin, 0.94);
@@ -38,7 +38,7 @@ test('legacy palettes fall back to the historical defaults', () => {
     assert.equal(profile.proceduralAlbedo.broadVariation, 15);
     assert.equal(profile.material.bumpScale, 0.055);
     assert.equal(profile.material.roughnessBase, 226);
-    assert.equal(profile.material.workshopNormalScale, 0.55);
+    assert.equal(profile.material.workshopNormalScale, 0.24);
     assert.equal(profile.material.workshopEnvMapIntensity, 0.72);
     assert.equal(profile.material.mortarColor, null);
   }

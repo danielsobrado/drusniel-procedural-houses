@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { beveledBox, beveledQuadPrism, quarterTurnUv } from '../ProceduralWorkshopGeometry.js';
+import { beveledBox, beveledQuadPrism, quarterTurnUv, transformGeometry } from '../ProceduralWorkshopGeometry.js';
 import { mixSeed } from '../ProceduralRandom.js';
 
 /**
@@ -139,12 +139,13 @@ export function beamBetween(a, b, size, {
   const rollWobble = hewn ? laneSigned(hash, 0) * 0.018 : 0;
   const center = start.add(end).multiplyScalar(0.5);
   let beam;
+  let rotation;
   if (hewn && (Math.abs(taper) > 1e-4 || length > 0.35)) {
     // Right-handed basis: X (`faceAxis = axis × widthAxis`) in the facade plane,
     // Y (`axis`) along the beam, Z (`widthAxis`) along the outward normal, so
     // `beveledQuadPrism`'s 4-corner silhouette shapes the visible timber face.
     const faceAxis = new THREE.Vector3().crossVectors(axis, widthAxis).normalize();
-    const rotation = new THREE.Euler().setFromRotationMatrix(
+    rotation = new THREE.Euler().setFromRotationMatrix(
       new THREE.Matrix4().makeBasis(faceAxis, axis, widthAxis),
     );
     const halfW = Math.max(0.025, depth / 2);
@@ -163,28 +164,27 @@ export function beamBetween(a, b, size, {
         [-topSpread + swayTop, halfH - endCutTop],
       ],
       depth: size * (1 + laneSigned(hash, 20) * 0.045),
-      position: center.toArray(),
-      rotation: [rotation.x, rotation.y, rotation.z + rollWobble],
       detail,
       bevelRatio,
     });
   } else {
     // beveledBox is width (x) × height (y) × depth (z): y is the long axis.
-    const rotation = new THREE.Euler().setFromRotationMatrix(
+    rotation = new THREE.Euler().setFromRotationMatrix(
       new THREE.Matrix4().makeBasis(widthAxis, axis, depthAxis),
     );
     beam = beveledBox({
       width: size,
       height: length,
       depth,
-      position: center.toArray(),
-      rotation: [rotation.x, rotation.y, rotation.z + rollWobble],
       detail,
       bevelRatio,
     });
   }
-  // Grain along the member: studs, posts and steep braces turn theirs upright.
-  return Math.abs(axis.y) > Math.SQRT1_2 ? quarterTurnUv(beam) : beam;
+  // Projected in the member's own frame, so its grain follows it at any slope, and each is cut from another place of the log.
+  const uv = quarterTurnUv(beam).getAttribute('uv');
+  const [along, across] = [laneSigned(hash, 6), laneSigned(hash, 18)];
+  for (let index = 0; index < uv.count; index += 1) uv.setXY(index, uv.getX(index) + along, uv.getY(index) + across);
+  return transformGeometry(beam, { position: center.toArray(), rotation: [rotation.x, rotation.y, rotation.z + rollWobble] });
 }
 
 /**

@@ -3,7 +3,8 @@ import { beveledBox, cylinder } from '../ProceduralWorkshopGeometry.js';
 import { detailedEnvelope, shadeVertices } from '../../craft/Weathering.js';
 import { craft } from '../../craft/settings.generated.js';
 import { addForgeAnvil, detailedProp } from '../CraftGeometry.js';
-import { buildWallCourses, stackCourses } from '../ProceduralWorkshopMasonry.js';
+import { jointCore } from '../ProceduralWorkshopMasonry.js';
+import { packCourse, stackCourses, stackOnFooting } from '../ProceduralWorkshopCoursePacker.js';
 import { createRandom, mixSeed } from '../ProceduralRandom.js';
 import { beamBetween, boxFacades, facadeBeam, facadePoint } from './HouseFacade.js';
 
@@ -38,55 +39,44 @@ function raiseChimney(kit, { x, z, width = 0.9, depth = 0.9, y0, y1, pots = 2 })
   const shell = 0.2;
   const box = { x0: x - width / 2, x1: x + width / 2, z0: z - depth / 2, z1: z + depth / 2, y0, y1 };
   kit.solids.push({ name: 'chimney', ...box });
-  kit.add('mortar', beveledBox({
-    width: width - shell,
+  // Of the stone itself, close behind its faces: render would show white in every joint.
+  kit.add('stone', jointCore(kit, beveledBox({
+    width: width - 0.045,
     height: y1 - y0,
-    depth: depth - shell,
+    depth: depth - 0.045,
     position: [x, (y0 + y1) / 2, z],
     detail: 1,
-  }));
+  })));
   if (kit.sketch) {
     if (tradeChimneyPots(kit.recipe.houseArchitecture, pots) > 0) kit.stone({ width: width * 0.6, height: POT_TOP, depth: 0.24, position: [x, y1 + POT_TOP / 2, z] });
     return;
   }
-  const facades = boxFacades({ ...box, thickness: shell });
-  for (const facade of Object.values(facades)) {
-    const inset = facade.side === 'left' || facade.side === 'right' ? shell : 0;
-    const centre = facadePoint(facade, facade.length / 2, 0, -shell / 2);
-    for (const stone of buildWallCourses(kit.recipe, {
-      width: facade.length - inset * 2,
-      depth: shell,
-      height: y1 - y0,
-      centerX: centre[0],
-      centerZ: centre[2],
-      yaw: facade.yaw,
-      seedOffset: kit.seedOffset(),
-    })) {
-      kit.add('stone', stone.translate(0, y0, 0));
+  const height = y1 - y0;
+  const random = createRandom(mixSeed(kit.recipe.seed, kit.seedOffset() + 0xc413));
+  const long = [width, depth].map((side) => Math.min(0.42, side * 0.44)), short = [width, depth].map((side) => Math.min(0.27, side * 0.3));
+  const facades = Object.values(boxFacades({ ...box, thickness: shell }));
+  // One stack of courses for all four faces. Each corner is a single block, long on one face and short on the other,
+  // and the next course turns it about: the bond that holds a real stack together.
+  for (const [row, course] of (y0 < 0 ? stackOnFooting(height, 0.31, random, -y0) : stackCourses(height, 0.31, random)).entries()) {
+    const y = y0 + course.y, joints = { x: true, up: true, down: true };
+    const lay = (params, category = 'field') => kit.stone({ height: course.height - 0.007, joints, ...params }, { category, heightRatio: course.y / height });
+    const reach = (sx, sz, axis) => ((row + (sx > 0) + (sz > 0) + axis) % 2 ? long : short)[axis];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const [across, along] = [reach(sx, sz, 0), reach(sx, sz, 1)];
+      lay({
+        width: across - 0.006, depth: along - 0.006, joints: { up: true, down: true },
+        position: [x + sx * (width - across) / 2, y, z + sz * (depth - along) / 2],
+      }, 'boulder');
     }
-  }
-  // Sculpted irregular corner boulders along the front and back faces of the chimney stack.
-  const quoinCourses = stackCourses(
-    y1 - y0,
-    0.42,
-    createRandom(mixSeed(kit.recipe.seed, kit.seedOffset() + 0xc413)),
-  );
-  for (const side of ['front', 'back']) {
-    const facade = facades[side];
-    for (const end of [0, 1]) {
-      for (let row = 0; row < quoinCourses.length; row += 1) {
-        const course = quoinCourses[row];
-        const long = (row + end) % 2 === 0;
-        const length = Math.min(facade.length * 0.48, long ? 0.38 : 0.26);
-        const u = end === 0 ? length / 2 - 0.02 : facade.length - length / 2 + 0.02;
-        kit.stone({
-          width: length,
-          height: course.height * 0.94,
-          depth: shell + 0.07,
-          position: facadePoint(facade, u, y0 + course.y, -shell / 2 + 0.035),
-          rotation: [0, facade.yaw, 0],
-          batter: row === 0 ? 0.14 : 0.04,
-        }, { category: 'boulder', heightRatio: row / Math.max(1, quoinCourses.length) });
+    for (const facade of facades) {
+      const axis = facade.side === 'left' || facade.side === 'right' ? 1 : 0;
+      const at = (u) => { const [px, , pz] = facadePoint(facade, u, 0, 0); return reach(px - x, pz - z, axis); };
+      const start = at(0), end = facade.length - at(facade.length);
+      for (const stone of packCourse({ span: end - start, targetWidth: 0.34, minWidth: 0.16, random }).stones) {
+        lay({
+          width: stone.width - 0.006, depth: shell,
+          position: facadePoint(facade, (start + end) / 2 + stone.center, y, -shell / 2 - 0.004), rotation: [0, facade.yaw, 0],
+        });
       }
     }
   }
