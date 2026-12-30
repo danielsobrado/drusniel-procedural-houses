@@ -79,7 +79,7 @@ export class WallBar {
     const { tool } = state;
     const crossing = picked?.crossing ?? null;
     const chips = (set: keyof WallToolState, label: string, choices: readonly Choice[]): string =>
-      `<div class="chips" role="radiogroup" aria-label="${label}">${choices.map(([value, name]) => `<button class="chip" type="button" role="radio" data-set="${set}" data-value="${value}" aria-checked="${String(state[set]) === value}">${name}</button>`).join('')}</div>`;
+      `<div class="chips" role="radiogroup" aria-label="${label}">${choices.map(([value, name]) => `<button class="chip" type="button" role="radio" data-set="${set}" data-value="${value}" data-tip="${name}" aria-label="${name}" aria-checked="${String(state[set]) === value}"><span>${name}</span></button>`).join('')}</div>`;
     const toggle = `<button class="chip" type="button" role="switch" data-set="snap" data-value="${String(!state.snap)}" aria-checked="${String(state.snap)}" title="Ends go to doors and other paths. Hold Shift to leave it out once">Join doors and paths</button>`;
     const action = (act: WallAction, label: string): string => `<button class="chip" type="button" data-act="${act}">${label}</button>`;
     const decide: Readonly<Record<PathCrossing['state'], string>> = {
@@ -98,7 +98,7 @@ export class WallBar {
     const { set, value, act } = (this.bar.contains(document.activeElement) ? document.activeElement as HTMLElement : this.bar).dataset;
     this.bar.innerHTML = `
       <div class="wall-options"><span class="wall-hint${crossing ? ' is-said' : ''}" role="status">${hint}</span>${options[tool]}</div>
-      <div class="wall-tools" role="radiogroup" aria-label="Tool">${WALL_TOOLS.map(({ id, label, icon: name }, index) => `<button type="button" role="radio" data-set="tool" data-value="${id}" aria-checked="${id === tool}" title="${label} (${index + 1})">${icon(name)}<span>${label}</span></button>`).join('')}</div>`;
+      <div class="wall-tools" role="radiogroup" aria-label="Tool">${WALL_TOOLS.map(({ id, label, icon: name }, index) => `<button type="button" role="radio" data-set="tool" data-value="${id}" data-tip="${label} (${index + 1})" aria-label="${label}" aria-checked="${id === tool}">${icon(name)}<span>${label}</span></button>`).join('')}</div>`;
     // Whoever works with the keys stays where they were, or goes to what took its place.
     if (set !== undefined) this.bar.querySelector<HTMLElement>(`[data-set="${set}"][data-value="${value}"]`)?.focus();
     else if (act !== undefined) (this.bar.querySelector<HTMLElement>('[data-act]') ?? this.bar.querySelector<HTMLElement>('[aria-checked="true"]'))?.focus();
