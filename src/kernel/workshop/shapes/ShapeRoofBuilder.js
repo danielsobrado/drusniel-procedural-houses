@@ -1,3 +1,5 @@
+import { craft } from '../../craft/settings.generated.js';
+import { openingStations } from './ShapeOpenings.js';
 import { createShapeRoofSurface } from './ShapeRoofSurface.js';
 import { createShapeRoofOcclusion, clipShapeRoofMesh } from './ShapeRoofOcclusion.js';
 import { buildShapeRoofTiles } from './ShapeRoofTiles.js';
@@ -28,39 +30,35 @@ export function buildShapeRoof(plan, sourceMeshes, recipe) {
   const mask = createShapeRoofOcclusion(plan), hidden = mask.hidden;
   const meshes = Object.fromEntries(Object.entries(sourceMeshes).map(([slot, mesh]) => [slot, clipShapeRoofMesh(mesh, mask)]));
   meshes.trim = clipShapeRoofMesh(sourceMeshes.trim, createShapeRoofOcclusion(plan, { roofMargin: 0.12 }));
-  const rings = p.roof.family === 'flat' ? 1 : recipe.detail >= 2 ? 20 : 10;
+  const rings = p.roof.family === 'flat' ? 1 : recipe.detail >= 2 ? 20 : craft.distance.roofRings;
   const samples = plan.curve.samples.length;
   const paved = p.roof.family === 'flat' && plan.crown && meshes.deck;
   const deckTone = shapeStoneTint(recipe, plan).map((v) => v * 0.78);
-  const roofQuad = (quad, color, solid = false) => {
-    const area = quad.reduce((sum, a, i) => {
-      const b = quad[(i + 1) % quad.length];
-      return sum + a[0] * b[2] - b[0] * a[2];
-    }, 0);
-    if (Math.abs(area) < tolerance.length * tolerance.length) return false;
-    const top = surface.wall.clockwise ? quad : quad.toReversed();
-    (paved || meshes.roof).quad(...top, paved ? deckTone : color, top.map((v) => surface.uvAt(v[0], v[2])), top.map((v) => surface.normalAt(v[0], v[2])));
-    if (solid) {
-      const underside = quad.map(([x, y, z]) => [x, y - 0.06, z]);
-      if (surface.wall.clockwise) meshes.inserts.quad(...underside.toReversed(), SOFFIT_TONE);
-      else meshes.inserts.quad(...underside, SOFFIT_TONE);
-    }
-    return true;
-  };
-  for (let row = 0; row < rings; row++) {
-    const t0 = row / rings,
-      t1 = (row + 1) / rings;
+  // Two rows bound temporary storage and share the expensive height derivatives at each station.
+  const ring = row => Array.from({ length: samples + 1 }, (_, i) => {
+    const u = i === samples ? length : plan.curve.samples[i].distance;
+    const point = surface.point(u, row / rings);
+    const [x, y, z] = point;
+    return { point, below: [x, y - 0.06, z], uv: surface.uvAt(x, z), normal: surface.normalAt(x, z) };
+  });
+  const color = paved ? deckTone : [0.94, 0.97, 1];
+  let previous = ring(0);
+  for (let row = 1; row <= rings; row++) {
+    const next = ring(row);
     for (let i = 0; i < samples; i++) {
-      const u0 = plan.curve.samples[i].distance,
-        u1 = i + 1 < samples ? plan.curve.samples[i + 1].distance : length;
-      const quad = [
-        surface.point(u0, t0),
-        surface.point(u0, t1),
-        surface.point(u1, t1),
-        surface.point(u1, t0),
-      ];
-      roofQuad(quad, [0.94, 0.97, 1], true);
+      const quad = [previous[i], next[i], next[i + 1], previous[i + 1]];
+      const area = quad.reduce((sum, { point: a }, k) => {
+        const b = quad[(k + 1) % 4].point;
+        return sum + a[0] * b[2] - b[0] * a[2];
+      }, 0);
+      if (Math.abs(area) < tolerance.length * tolerance.length) continue;
+      if (!surface.wall.clockwise) quad.reverse();
+      const [a, b, c, d] = quad;
+      (paved || meshes.roof).quad(a.point, b.point, c.point, d.point, color,
+        [a.uv, b.uv, c.uv, d.uv], [a.normal, b.normal, c.normal, d.normal]);
+      meshes.inserts.quad(d.below, c.below, b.below, a.below, SOFFIT_TONE);
     }
+    previous = next;
   }
   // Close the wall up to the roof surface; split around any gable-triangle openings above wall height.
   const core = shapeWallCoreMesh(plan, meshes, recipe);
@@ -70,9 +68,9 @@ export function buildShapeRoof(plan, sourceMeshes, recipe) {
   const wallBoundaries = plan.curve.samples.map((s) => s.distance);
   if (plan.curve.closed) wallBoundaries.push(length);
   for (const o of gableOpenings) {
-    const steps = Math.max(2, Math.min(16, Math.ceil(o.width / 0.04)));
-    for (let k = 0; k <= steps; k++) {
-      const d = o.at * length - o.width / 2 + (o.width * k) / steps;
+    const stations = openingStations(o, recipe.detail, Math.max(2, Math.min(16, Math.ceil(o.width / 0.04))));
+    for (const station of stations) {
+      const d = o.at * length - o.width / 2 + station;
       wallBoundaries.push(plan.curve.closed ? ((d % length) + length) % length : Math.max(0, Math.min(length, d)));
     }
   }

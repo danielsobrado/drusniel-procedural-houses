@@ -1,3 +1,4 @@
+import { roofRelief } from './RoofRelief.js';
 import { repairField, ridgeCrest } from '../../craft/RoofCharacter.js';
 import { ShapeMesh } from '../shapes/ShapeMesh.js';
 import { detailedEnvelope, runoff, shadeVertices } from '../../craft/Weathering.js';
@@ -207,28 +208,6 @@ function addTiles(kit, faces, slantLength, { rows, width }) {
   blank.dispose();
 }
 
-/** Thin battens across each face, standing in for tile courses at the plainest detail. */
-function addBattens(kit, faces, slantLength) {
-  const rows = Math.max(4, Math.round(slantLength / 0.34));
-  for (const face of faces) {
-    for (let row = 1; row < rows; row += 1) {
-      const r = row / rows;
-      const segments = 4;
-      const span = face.span(r);
-      const lift = (s) => {
-        const { position, normal } = faceBasis(face, s, r, span);
-        return position.addScaledVector(normal, 0.025).toArray();
-      };
-      let previous = lift(0);
-      for (let index = 1; index <= segments; index += 1) {
-        const next = lift(index / segments);
-        kit.add('roof', beamBetween(previous, next, 0.1, { depth: 0.045 }));
-        previous = next;
-      }
-    }
-  }
-}
-
 function ridgeCaps(kit, surface) {
   const { ridgeHalf, hipRun, eaves } = surface;
   const ridgeEnd = hipRun > 1e-3 ? ridgeHalf : surface.halfLength;
@@ -406,6 +385,6 @@ function dressRoof(kit, surface, faces, { gabled, gableEnds }) {
   // Wings and dormers share the house's budget: past it, a roof is laid in battens.
   const courses = hasLaidTiles(kit.recipe) && roofCourses(faces, slantLength, kit.stats.roofTiles);
   if (courses) addTiles(kit, faces, slantLength, courses);
-  else addBattens(kit, faces, slantLength);
+  else kit.add('roof', roofRelief(faces, slantLength, faceBasis));
   addRoofTrim(kit, surface, faces, { gabled, gableEnds, deck: DECK_THICKNESS });
 }

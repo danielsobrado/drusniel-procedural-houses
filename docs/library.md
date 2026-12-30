@@ -94,14 +94,17 @@ struck what, for sounds.
 
 ## Levels of detail
 
-| Level | What is left | A cottage | Memory |
-|---|---|---|---|
-| `near` | everything | 70,000 triangles | 7.4 MB |
-| `middle` | blocks without bevels, no ivy, no tiny fittings | 31,000 | 2.6 MB |
-| `far` | walls, roof and beams | 8,000 | 0.6 MB |
+These figures are for `house-cottage`, seed 7, default detail, without interiors. Bytes are reported by `mesh.stats.bytes` and exclude material textures and renderer allocations.
 
-`middle` and `far` come from one plain build, so ask for them together. Free-form designs save less, because
-their stones already form one surface.
+| Level | What is left | Triangles | Mesh bytes |
+|---|---|---:|---:|
+| `near` | Full model with individually laid tiles | 251,901 | 19,497,246 |
+| `middle` | Simpler blocks, continuous roof courses and glazed openings | 35,672 | 3,047,724 |
+| `far` | Main walls, roof, beams and glazing | 17,080 | 1,355,676 |
+
+Request `middle` and `far` together with `generateHouseLevels` to share the plain build and connected-component analysis. The analysis lives for one request. Each level gets separate transferable buffers. Coarse freeform walls use the same sampling pattern for openings, reveals and glass. Arch samples concentrate near the spring points. Roof decks reuse adjacent rows of vertices, UVs and normals during construction. The lower-detail settings in `config/craftsmanship.yaml` also apply to manually selected detail 1.
+
+The [distance QA checklist](House-Character-Visual-QA.md#distance-geometry-acceptance) covers the impact on instanced streets and middle-distance shadows.
 
 ## Recipes
 

@@ -159,7 +159,7 @@ export function buildShapeCourseBand(plan, mesh, recipe, surface, {
           const low = band.bottom.map((value, i) => Math.min(value + bedInset(i ? c1 : c0), high[i]));
           if (Math.max(high[0] - low[0], high[1] - low[1]) < 0.04) continue;
           if (boarding === 'logs') {
-            for (const face of faces) addShapeLog(mesh, surface, { u0: first && !openingEdges.has(wrap(cuts[k])) ? c0 - 0.012 : c0, u1: last && !openingEdges.has(wrap(cuts[k + 1])) ? c1 + 0.012 : c1, low, high, offset: face.offset - 0.05, color, thick,
+            for (const face of faces) addShapeLog(mesh, surface, { detail: recipe.detail, u0: first && !openingEdges.has(wrap(cuts[k])) ? c0 - 0.012 : c0, u1: last && !openingEdges.has(wrap(cuts[k + 1])) ? c1 + 0.012 : c1, low, high, offset: face.offset - 0.05, color, thick,
               ends: [first || openingEdges.has(wrap(cuts[k])), last || openingEdges.has(wrap(cuts[k + 1]))], shift: thick * 5 });
             continue;
           }

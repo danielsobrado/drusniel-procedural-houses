@@ -63,16 +63,18 @@ export class PartWriter {
   private readonly uvs: number[] = [];
   private readonly colors: number[] = [];
   private readonly indices: number[] = [];
-  private readonly copied = new Map<number, number>();
+  private readonly copied: Uint32Array;
 
-  public constructor(private readonly source: OpenPart) {}
+  public constructor(private readonly source: OpenPart) {
+    this.copied = new Uint32Array(source.positions.length / 3);
+  }
 
   /** Keeps a triangle as it is. */
   public keep(offset: number): void {
     for (let k = 0; k < 3; k += 1) {
       const vertex = this.source.indices[offset + k] as number;
-      let next = this.copied.get(vertex);
-      if (next === undefined) {
+      let next = (this.copied[vertex] as number) - 1;
+      if (next < 0) {
         const { positions, normals } = this.source;
         const at = vertex * 3;
         next = this.add(
@@ -80,7 +82,7 @@ export class PartWriter {
           [normals[at] as number, normals[at + 1] as number, normals[at + 2] as number],
           vertex
         );
-        this.copied.set(vertex, next);
+        this.copied[vertex] = next + 1;
       }
       this.indices.push(next);
     }

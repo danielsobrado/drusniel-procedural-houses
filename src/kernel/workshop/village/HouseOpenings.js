@@ -46,6 +46,7 @@ function panel(facade, frame, d, depth, { inset = 0, glass = null, leaded = fals
     ? archedPanel({
       width,
       springHeight: Math.max(0.05, frame.springY - frame.bottom - inset),
+      plainGlass: leaded && !glass,
       radius: Math.max(0.05, frame.radius - inset),
       depth,
       position: [frame.u, frame.bottom + inset, d],

@@ -1,7 +1,7 @@
 import { addWallPatch } from './ShapeWallSurface.js';
 import { shapeRandom } from './ShapeMesh.js';
 import { buildShapeOpeningCraft } from './ShapeOpeningCraft.js';
-import { JAMB_PROUD, shapeOpeningRise } from './ShapeOpenings.js';
+import { JAMB_PROUD, openingStations, shapeOpeningRise } from './ShapeOpenings.js';
 import { shapeStoneTint, shapeStoneTone } from './ShapeMasonryCourses.js';
 import { isHouseOpen } from '../OpenHouseMode.js';
 import { buildShapeOpenDoor, noteShapeOpening } from './ShapeOpenDoor.js';
@@ -127,10 +127,12 @@ export function buildShapeOpenings(plan, meshes, recipe, surface) {
         if (!beside.before) trim(center - half - jambW, center - half + JAMB_PROUD, o.bottom, jambTop, p.thickness / 2 + 0.08, fullDepth, dress);
         if (!beside.after) trim(center + half - JAMB_PROUD, center + half + jambW, o.bottom, jambTop, p.thickness / 2 + 0.08, fullDepth, dress);
       }
-      const steps = o.role === 'door' ? Math.max(8, Math.ceil(o.width / 0.12)) : o.role === 'slit' ? 4 : 24;
+      const fullSteps = o.role === 'door' ? Math.max(8, Math.ceil(o.width / 0.12)) : o.role === 'slit' ? 4 : 24;
+      const stations = openingStations(o, recipe.detail, fullSteps);
+      const steps = stations.length - 1;
       for (let i = 0; i < steps; i++) {
-        const u0 = center - half + (o.width * i) / steps;
-        const u1 = center - half + (o.width * (i + 1)) / steps;
+        const u0 = center - half + stations[i];
+        const u1 = center - half + stations[i + 1];
         const top = [u0, u1].map(
           (u) => surface.gaps(u).find((g) => g.opening.id === o.id)?.top ?? Math.min(ceil, o.bottom + o.height),
         );

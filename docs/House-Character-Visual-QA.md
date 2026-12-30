@@ -50,3 +50,35 @@ JS
 Proposed investigation thresholds are a repeatable 5% increase in p95 frame time, 10% increase in cold build time, 2% more near triangles per building, any extra material pass or a lower effective tier. For 60 Hz also flag p95 above 16.7 ms in either build. Geometry counts do not establish FPS. Fail on reproducible rendering errors, holes or unstable placement. For each issue attach both captures, the project, SHA, seed, camera, tier, driver and trace. Mark each case pass, fail or untested. Do not sign off a software adapter as native GPU evidence.
 
 Tune `character` and `courses` in `config/craftsmanship.yaml`, regenerate with `npm run generate:config` and repeat the affected comparisons. Avoid editing generated files directly.
+
+## Distance geometry acceptance
+
+For this pass use `55a8834` as the control. Retain the hardware, project and frame measurement procedure above. Run the library comparison at seed 7 with default detail, closed buildings and no component separation. Repeat the two inns in the opposite order to check cache independence.
+
+- On Frostgard, orbit at night until the lit panes face a dark hillside. Cross the far boundary ten times. Compare the shape and count of the windows with middle distance. They should remain glazed. One extra far material part is expected here because the control discarded all glass. Check log bands for sideways grain, bright caps and necks of light at the corners.
+- On Lumeshire, look across the facade at a grazing angle. Inspect the crown and both spring points of arched windows, curved corners and the gable above doors. Check for sky gaps, crossed door boards and detached trim. Repeat on a rotated wall with square, round and pointed profiles and a narrow slit.
+- On the cottage and generated house, orbit both roof slopes in low sun and snow. Watch the roof courses across hips, short dormers, lean-tos and deep sag. Reject inward-facing strips, flashing black lines, visible floating lips or light leaking through the deck. Compare the shadow silhouette because middle geometry also casts crowd shadows.
+- Compare a single asset with 40 instanced copies. Record triangle and part counts separately from actual draw calls. Repeat after swapping levels in a worker and loading from persisted cache. Watch peak heap during generation and after removing the crowd. No topology cache should survive the request.
+- For the near comparison, check default seed 7 geometry buffers, including normals, UVs, colours and cavity shading. Detail 1 deliberately uses the coarse generation rules even when requested by name at near distance. Check that setting separately.
+
+Run the focused checks with the following command.
+
+```bash
+npx vitest run --maxWorkers=2 tests/kernel/distanceGeometry.test.js tests/kernel/workshop-shape-roof-junctions.test.js tests/library/distanceLevels.test.ts tests/library/meshes.test.ts tests/library/windowPairs.test.ts
+```
+
+### Seed 7 measurements against 55a8834
+
+These are generated meshes, one per building. Add the rows to compare geometry cost only. GPU time depends on visibility, instancing, shading and shadows.
+
+| Recipe | Middle before | Middle after | Far before | Far after |
+|---|---:|---:|---:|---:|
+| frostgard-inn-tavern | 119,366 | 74,182 | 96,369 | 63,973 |
+| lumeshire-inn-tavern | 76,237 | 58,004 | 59,024 | 47,655 |
+| house-cottage | 44,644 | 35,672 | 23,932 | 17,080 |
+| house-generated | 34,260 | 23,648 | 21,620 | 11,008 |
+| timber-cottage | 14,436 | 11,788 | 13,034 | 10,658 |
+| Total triangles | 288,943 | 203,294 | 213,979 | 150,374 |
+| Total mesh bytes | 22,830,705 | 15,507,816 | 16,145,499 | 10,672,644 |
+
+Frostgard still has 63,973 triangles at far distance. Before adopting a cheaper town proxy, test whether its log courses are resolvable at the actual transition distance. If they are subpixel, a continuous wall carrying a baked normal and colour field is a candidate. Keep the true corners and opening silhouettes. Measure texture residency, cache churn and transition shimmer against this revision before adopting it.

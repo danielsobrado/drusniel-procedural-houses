@@ -24,6 +24,11 @@ const policies = {
     }).refine(({ layers }) => layers.reduce((sum, layer) => sum + layer.segments * 4, 0) < 8000)
   }),
   'config/craftsmanship.yaml': z.object({
+    distance: z.strictObject({
+      straightStep: positive, archStep: positive, archMinPairs: count.min(2).max(12),
+      maxPairs: count.max(24), logSides: count.min(3).max(7), roofRings: count.min(5).max(10),
+      course: positive.min(0.15), lip: positive.max(0.15), relief: positive.max(0.06)
+    }).refine(v => v.archMinPairs <= v.maxPairs),
     courses: z.strictObject({
       width: positive.min(0.1), exposure: positive.min(0.1), perRoof: count, perHouse: count, maxScale: positive.min(1).max(6)
     }),

@@ -247,5 +247,16 @@ export const craft = {
     "perRoof": 900,
     "perHouse": 1800,
     "maxScale": 3
+  },
+  "distance": {
+    "straightStep": 0.42,
+    "archStep": 0.18,
+    "archMinPairs": 4,
+    "maxPairs": 12,
+    "logSides": 4,
+    "roofRings": 7,
+    "course": 0.34,
+    "lip": 0.09,
+    "relief": 0.036
   }
 };

@@ -1,3 +1,4 @@
+import { openingStations } from './ShapeOpenings.js';
 import { createShapeWallSurface, addWallPatch, wallSolidBands } from './ShapeWallSurface.js';
 import { buildShapeOpenings } from './ShapeOpeningBuilder.js';
 import { buildShapeWeathering, shapeAgingSurface } from './ShapeWeathering.js';
@@ -16,9 +17,10 @@ export function buildShapeWalls(plan, meshes, recipe) {
   if (plan.curve.closed) boundaries.push(surface.length);
   for (const o of plan.openings ?? p.openings ?? []) {
     // Narrow loops need only a few cuts; 24 across an arrow slit would shred its stones into slivers.
-    const steps = Math.max(2, Math.min(24, Math.ceil(o.width / 0.03)));
+    const stations = openingStations(o, recipe.detail, Math.max(2, Math.min(24, Math.ceil(o.width / 0.03))));
+    const steps = stations.length - 1;
     for (let i = 0; i <= steps; i++) {
-      const d = o.at * surface.length - o.width / 2 + (o.width * i) / steps;
+      const d = o.at * surface.length - o.width / 2 + stations[i];
       const distance = plan.curve.closed
         ? ((d % surface.length) + surface.length) % surface.length
         : Math.max(0, Math.min(surface.length, d));

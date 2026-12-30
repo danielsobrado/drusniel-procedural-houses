@@ -8,7 +8,7 @@ import { meshBytes, type HouseComponent, type HouseFire, type HouseLevel, type H
 import { buildInterior, type NotedOpenings } from './interior/buildInterior';
 import { findEaves } from './eaves';
 import { stopwatch } from './stopwatch';
-import { lighterHouse } from './lighterHouse';
+import { lighterHouse, type PieceCache } from './lighterHouse';
 import { boundsOf, type OpenPart } from './meshPieces';
 import { normalizeHouseRecipe, type HouseRecipe, type HouseRecipeInput } from './HouseRecipe';
 
@@ -78,6 +78,7 @@ function packPart(part: KernelPart): OpenPart {
 }
 
 interface OpenHouse {
+  readonly pieces: PieceCache;
   readonly parts: readonly OpenPart[];
   readonly components: readonly KernelComponent[];
   readonly noted: NotedOpenings;
@@ -94,12 +95,12 @@ function build(recipe: HouseRecipe, plain: boolean, components: boolean, interio
   const parts = built.map(packPart).filter(({ indices }) => indices.length > 0);
   watch.lap('weld');
   if (parts.length === 0) throw new Error('This recipe builds nothing.');
-  return { parts, components: built.components, noted, fires, stones: built.stats.stones, steps: watch.steps };
+  return { pieces: new Map(), parts, components: built.components, noted, fires, stones: built.stats.stones, steps: watch.steps };
 }
 
 function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interior = false, bake: import('./houseMessages').Bake = 'legacy'): HouseMesh {
   const watch = stopwatch();
-  const shell = level === 'near' ? house.parts : lighterHouse(house.parts, recipe, level);
+  const shell = level === 'near' ? house.parts : lighterHouse(house.parts, recipe, level, house.pieces);
   if (level !== 'near') watch.lap('lighten');
   const furnished = interior ? buildInterior(recipe, shell, boundsOf(shell), house.noted, watch.lap, bake) : null;
   const open = furnished?.parts ?? shell;
