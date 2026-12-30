@@ -47,7 +47,7 @@ const PAINT = Object.freeze({
   mortar: Object.freeze({ with: 'stone', contrast: 1, hues: 0.4, fills: 0 }),
   plaster: Object.freeze({ with: 'plaster', contrast: 0.85, hues: 0.55, fills: 0.35 }),
   wood: Object.freeze({ with: 'timber', contrast: 0.7, hues: 0.45, fills: 0.15 }),
-  roof: Object.freeze({ with: 'roof', contrast: 0.85, hues: 0.55, fills: 0.5 }),
+  roof: Object.freeze({ with: 'roof', contrast: 0.85, hues: 0.4, fills: 0.5 }),
 });
 const LUMA = vec3(0.3, 0.55, 0.15);
 const FORGED_IRON = '#464039';

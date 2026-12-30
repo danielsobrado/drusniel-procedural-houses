@@ -119,8 +119,8 @@ export class Groves {
     this.spread.value = spread;
     this.shade.value.set(palette?.woods[0] ?? plain.shade);
     this.sun.value.set(palette?.woods[1] ?? plain.sun);
-    // It blossoms in a light tint of the flowers at its foot.
-    this.bloom.value.set(palette?.flowers.colors[0] ?? plain.sun).lerp(new THREE.Color('#ffffff'), palette ? 0.3 : 0);
+    // It blossoms in the flowers at its foot, half gone over to leaf.
+    this.bloom.value.set(palette?.flowers.colors[0] ?? plain.sun).lerp(this.sun.value, palette ? 0.5 : 0);
   }
 
   public dispose(): void {

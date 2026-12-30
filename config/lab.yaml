@@ -79,12 +79,12 @@ times:
     label: Night
     sun: 38
     turn: -58
-    sunColor: '#9fb4e6'
+    sunColor: '#a3b8ee'
     sunPower: 2.2
-    skyTop: '#101a33'
+    skyTop: '#18254a'
     skyLow: '#424f74'
-    ground: '#2b2c3a'
-    fill: 2.6
+    ground: '#383a55'
+    fill: 4.4
     exposure: 1.15
     dusk: 1
     fog: 0.3

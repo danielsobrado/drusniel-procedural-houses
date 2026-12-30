@@ -250,6 +250,8 @@ function shutterPair(facade, frame, d, recipe) {
 }
 
 const FOLIAGE_BASE = new THREE.Color(FOLIAGE_BASE_COLOR);
+/** The share of its own colour that a window box has lost to dust. */
+const DUSTY = 0.4;
 
 function flowerBox(kit, facade, frame, d, opening) {
   const width = Math.max(0.45, frame.width * 0.95);
@@ -275,7 +277,10 @@ function flowerBox(kit, facade, frame, d, opening) {
   if (geometry) {
     const color = geometry.attributes.color;
     for (let i = 0; i < color.count; i++) {
-      color.setXYZ(i, color.getX(i) / FOLIAGE_BASE.r, color.getY(i) / FOLIAGE_BASE.g, color.getZ(i) / FOLIAGE_BASE.b);
+      // Dusty leaves and petals: fresh ones outshine a weathered wall.
+      const [r, g, b] = [color.getX(i), color.getY(i), color.getZ(i)];
+      const grey = (r * 0.3 + g * 0.55 + b * 0.15) * DUSTY;
+      color.setXYZ(i, (r * (0.8 - DUSTY) + grey) / FOLIAGE_BASE.r, (g * (0.8 - DUSTY) + grey) / FOLIAGE_BASE.g, (b * (0.8 - DUSTY) + grey) / FOLIAGE_BASE.b);
     }
     pieces.push(['foliage', geometry]);
   }
