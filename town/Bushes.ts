@@ -739,17 +739,17 @@ function collectFoundationLobes(
   const centers: Place[] = [];
 
   const isNearProp = (px: number, pz: number): boolean =>
-    plan.props.some((prop) => Math.hypot(prop.x - px, prop.z - pz) < 2.4);
+    plan.props.some((prop) => Math.hypot(prop.x - px, prop.z - pz) < 3.0);
 
   const isNearHouse = (px: number, pz: number): boolean =>
     plan.houses.some((house) => Math.hypot(house.x - px, house.z - pz) < 7.5);
 
-  // Distinguish a tall central market hall (footprint extends past r > 3.2m) from a small plaza fountain/statue
+  // Distinguish a tall central market hall (footprint extends past r > 4.5m) from a plaza fountain/statue
   let hasTallCentralHall = false;
   for (let i = 0; i < 16; i += 1) {
     const a = (i / 16) * Math.PI * 2;
-    const sx = Math.cos(a) * 3.35;
-    const sz = Math.sin(a) * 3.35;
+    const sx = Math.cos(a) * 4.6;
+    const sz = Math.sin(a) * 4.6;
     if (!isNearProp(sx, sz) && away(sx, sz) <= 0.05) {
       hasTallCentralHall = true;
       break;
@@ -807,8 +807,8 @@ function collectFoundationLobes(
         tint: Math.min(1, Math.max(0, baseTint + (random() - 0.5) * 0.22)),
         shadeBias: 1.0,
         phase: (basePhase + random() * 0.18) % 1,
-        cards: Math.round(54 + radius * 48),
-        cardScale: [0.19, 0.31],
+        cards: Math.round(62 + radius * 52),
+        cardScale: [0.23, 0.37],
         blooms: hasBlooms && (p === 0 || random() < 0.65),
         vineAnchor: p === 0 && growVines && canClimbWall(lx, lz) ? { x: lx, z: lz, groundY } : undefined
       });
@@ -1191,9 +1191,10 @@ export class Bushes {
       const lobe = lobes[li] as Lobe;
       const groundY = order.land.at(lobe.x, lobe.z);
 
-      // Shaded inner core dome tucked inside the bush lobe (0.62x scale) to eliminate see-through holes
+      // Deep shaded inner core dome strictly buried inside foundation bushes (0.46x); disabled on treeline hedges so no bald boulders show
+      const coreFactor = lobe.shadeBias >= 0.9 ? 0.46 : 0;
       corePositions.set([lobe.x, lobe.y, lobe.z, lobe.phase], li * 4);
-      coreScales.set([lobe.rx * 0.62, lobe.ry * 0.62, lobe.rz * 0.62, lobe.tint], li * 4);
+      coreScales.set([lobe.rx * coreFactor, lobe.ry * coreFactor, lobe.rz * coreFactor, lobe.tint], li * 4);
       coreShades[li] = lobe.shadeBias;
 
       // Crisp dark ground contact occlusion disc tucked tightly beneath each lobe
@@ -1210,8 +1211,8 @@ export class Bushes {
         const nx = Math.cos(theta) * ring;
         const nz = Math.sin(theta) * ring;
 
-        // Smooth continuous radial distribution (0.42 inner core -> 1.0 outer surface) with zero abrupt core/shell jump
-        const rFrac = 0.42 + 0.58 * Math.pow(random(), 0.52);
+        // Place leaf cards outside the 0.46x inner core (0.55 -> 1.02) so the foliage shell completely blankets the dome
+        const rFrac = 0.55 + 0.47 * Math.pow(random(), 0.55);
         const px = lobe.x + nx * lobe.rx * rFrac;
         const py = Math.max(groundY + 0.06, lobe.y + ny * lobe.ry * rFrac);
         const pz = lobe.z + nz * lobe.rz * rFrac;
