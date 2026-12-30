@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cos, distance, dot, float, fract, max, mix, normalGeometry, normalize, positionGeometry, pow, sin, smoothstep, step, texture, transformNormalToView, uniform, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, clamp, cos, distance, dot, float, fract, max, mix, normalGeometry, normalize, positionGeometry, pow, sin, smoothstep, step, texture, transformNormalToView, uniform, vec3 } from 'three/tsl';
 import { FLAT_LAND, type Land } from '../app/land';
 import { seededRandom } from '../app/villageLayout';
 import type { Palette } from '../config/labConfig';
@@ -281,6 +281,7 @@ export class Grass {
   private readonly snow = uniform(0);
   private readonly lush = uniform(0);
   private readonly dusk = uniform(0);
+  private readonly time = uniform(0);
   private readonly cells = new GrassCells();
   private readonly kinds: readonly { readonly mesh: THREE.Mesh; readonly geometry: THREE.InstancedBufferGeometry; readonly tufts: THREE.InstancedBufferAttribute }[];
   private readonly flowerLayers: readonly [BloomLayer, BloomLayer];
@@ -326,12 +327,18 @@ export class Grass {
     const size = tuft.w.mul(ends).mul(begins).mul(lodLift);
     const [c, s] = [cos(tone.mul(628)), sin(tone.mul(628))];
     const wide = positionGeometry.xz.mul(2.1);
-    // Gentle directional meadow flow so adjacent tufts comb together into a velvety carpet.
+    // Gentle directional meadow flow + rolling gust-front wind waves along 20° (0.94, 0.34).
     const windAngle = sin(foot.x.mul(0.14).add(foot.z.mul(0.1))).mul(0.65).add(0.45);
     const comb = blade.mul(blade).mul(0.18);
-    const localX = wide.x.mul(c).add(wide.y.mul(s)).add(cos(windAngle).mul(comb));
-    const localZ = wide.y.mul(c).sub(wide.x.mul(s)).add(sin(windAngle).mul(comb));
-    material.positionNode = vec3(localX, positionGeometry.y, localZ).mul(size).add(foot);
+    const along = foot.x.mul(0.94).add(foot.z.mul(0.34));
+    const across = foot.x.mul(-0.34).add(foot.z.mul(0.94));
+    const gustWave = sin(along.mul(0.24).sub(this.time.mul(1.55)).add(sin(across.mul(0.14).sub(this.time.mul(0.52))).mul(1.15))).mul(0.5).add(0.5);
+    const ripple = sin(along.mul(0.62).sub(this.time.mul(2.6)).add(tone.mul(6.283))).mul(0.5).add(0.5);
+    const windBend = float(0.06).add(gustWave.mul(0.28)).add(ripple.mul(0.07)).mul(blade).mul(blade);
+    const localX = wide.x.mul(c).add(wide.y.mul(s)).add(cos(windAngle).mul(comb)).add(windBend.mul(0.94));
+    const localY = positionGeometry.y.sub(windBend.mul(0.20));
+    const localZ = wide.y.mul(c).sub(wide.x.mul(s)).add(sin(windAngle).mul(comb)).add(windBend.mul(0.34));
+    material.positionNode = vec3(localX, localY, localZ).mul(size).add(foot);
     // Grounded mossy root AO warming smoothly into sunlit meadow-gold tips, faithful to Drusniel's active palette.
     const broad = texture(noise, foot.xz.mul(0.011)).r;
     const broad2 = texture(noise, foot.xz.mul(0.024)).g;
@@ -371,7 +378,8 @@ export class Grass {
     const warmBounce = this.first.rgb.mul(vec3(0.048, 0.058, 0.038)).mul(blade.mul(0.82).add(0.18));
     const sssTint = mix(tipColor, vec3(0.98, 0.86, 0.36), 0.54);
     const tipTranslucency = sssTint.mul(backLight.mul(0.68).add(sunFacing.mul(0.14)).add(0.045)).mul(bladeSq);
-    material.emissiveNode = warmBounce.add(tipTranslucency).mul(emissiveScale);
+    const windSheen = sssTint.mul(gustWave.mul(blade).mul(0.065).mul(dayFactor)).mul(float(1).sub(snowMask)).mul(smoothstep(0.0, 0.45, this.lush));
+    material.emissiveNode = warmBounce.add(tipTranslucency).mul(emissiveScale).add(windSheen);
     return material;
   }
 
@@ -391,6 +399,15 @@ export class Grass {
     const nx = normalGeometry.x;
     const ny = normalGeometry.y;
     const nz = normalGeometry.z;
+    const along = foot.x.mul(0.94).add(foot.z.mul(0.34));
+    const across = foot.x.mul(-0.34).add(foot.z.mul(0.94));
+    const gustWave = sin(along.mul(0.24).sub(this.time.mul(1.55)).add(sin(across.mul(0.14).sub(this.time.mul(0.52))).mul(1.15))).mul(0.5).add(0.5);
+    const flutter = sin(this.time.mul(2.7).add(tone.mul(6.283))).mul(0.045);
+    const stemFlex = clamp(y, float(0), float(1.15));
+    const flowerWind = float(0.04).add(gustWave.mul(0.22)).add(flutter).mul(stemFlex.mul(stemFlex));
+    const windX = flowerWind.mul(0.94);
+    const windZ = flowerWind.mul(0.34);
+    const windDip = max(float(0), flowerWind).mul(0.18);
     const computeBloomWorldNormal = () => {
       if (index === 0) {
         // Tilt each camomile blossom at varied 3D pitch (10°..39°) around its head pivot before random yaw rotation.
@@ -402,13 +419,13 @@ export class Grass {
         const ty = hy.mul(cp).sub(z.mul(sp)).add(PETAL_HEAD_Y);
         const tz = hy.mul(sp).add(z.mul(cp));
         const sway = y.mul(tone.sub(0.5)).mul(0.12);
-        material.positionNode = vec3(x.mul(c).add(tz.mul(s)).add(sway), ty, tz.mul(c).sub(x.mul(s))).mul(size).add(foot);
+        material.positionNode = vec3(x.mul(c).add(tz.mul(s)).add(sway).add(windX), ty.sub(windDip), tz.mul(c).sub(x.mul(s)).add(windZ)).mul(size).add(foot);
         const nyp = ny.mul(cp).sub(nz.mul(sp));
         const nzp = ny.mul(sp).add(nz.mul(cp));
         return vec3(nx.mul(c).add(nzp.mul(s)), nyp, nzp.mul(c).sub(nx.mul(s))).normalize();
       }
       const sway = y.mul(tone.sub(0.5)).mul(0.24);
-      material.positionNode = vec3(x.mul(c).add(z.mul(s)).add(sway), y, z.mul(c).sub(x.mul(s))).mul(size).add(foot);
+      material.positionNode = vec3(x.mul(c).add(z.mul(s)).add(sway).add(windX), y.sub(windDip), z.mul(c).sub(x.mul(s)).add(windZ)).mul(size).add(foot);
       // Rotate outward radial floret normals by instance yaw and blend gently upward for silky bell shading.
       const rawSpireNormal = vec3(nx.mul(c).add(nz.mul(s)), ny, nz.mul(c).sub(nx.mul(s))).normalize();
       return mix(rawSpireNormal, vec3(0, 1, 0), 0.28).normalize();
@@ -472,6 +489,12 @@ export class Grass {
 
   public setDusk(dusk: number): void {
     this.dusk.value = Math.max(0, Math.min(1, dusk));
+  }
+
+  public updateWind(seconds: number): boolean {
+    if (this.amount <= 0) return false;
+    this.time.value += seconds;
+    return true;
   }
 
   public setLook(amount: number, snow: number, palette: Palette | null = null): void {

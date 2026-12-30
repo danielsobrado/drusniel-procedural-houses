@@ -1419,12 +1419,15 @@ export class Bushes {
     const s = sin(roll);
     const rx = positionGeometry.x.mul(c).sub(positionGeometry.y.mul(s));
     const ry = positionGeometry.x.mul(s).add(positionGeometry.y.mul(c));
-    const sway = sin(this.time.mul(1.7).add(phase.mul(6.28318)).add(aCenter.x.mul(0.45)))
-      .mul(0.026)
-      .mul(heightAO)
-      .mul(radialDepth);
+    const along = aCenter.x.mul(0.94).add(aCenter.z.mul(0.34));
+    const gust = sin(along.mul(0.24).sub(this.time.mul(1.55))).mul(0.5).add(0.5);
+    const flutter = sin(this.time.mul(3.1).add(phase.mul(6.283))).mul(0.024);
+    const swayMask = heightAO.mul(radialDepth);
+    const sway = gust.mul(0.048).add(flutter).mul(swayMask);
     const billboardOffset = cameraWorldMatrix.mul(vec4(rx, ry, 0, 0)).xyz.mul(aCenter.w);
-    material.positionNode = aCenter.xyz.add(vec3(sway, 0, sway.mul(0.55))).add(billboardOffset);
+    material.positionNode = aCenter.xyz
+      .add(vec3(sway.mul(0.94), flutter.mul(0.35).mul(swayMask), sway.mul(0.34)))
+      .add(billboardOffset);
 
     // Feed a softly upward-biased dome normal into Three.js PBR so hard Lambertian max(0, dot(N, L))
     // never clips to zero at the bush equator; our custom half-Lambert wrapSun + core AO sculpts the 3D volume smoothly
@@ -1540,10 +1543,15 @@ export class Bushes {
     const s = sin(roll);
     const rx = positionGeometry.x.mul(c).sub(positionGeometry.y.mul(s));
     const ry = positionGeometry.x.mul(s).add(positionGeometry.y.mul(c));
-    const sway = sin(this.time.mul(1.7).add(phase.mul(6.28318)).add(aCenter.x.mul(0.45))).mul(0.024).mul(heightAO);
+    const along = aCenter.x.mul(0.94).add(aCenter.z.mul(0.34));
+    const gust = sin(along.mul(0.24).sub(this.time.mul(1.55))).mul(0.5).add(0.5);
+    const flutter = sin(this.time.mul(3.1).add(phase.mul(6.283))).mul(0.024);
+    const sway = gust.mul(0.048).add(flutter).mul(heightAO);
     const snowShrink = smoothstep(0.45, 0.08, this.snow);
     const billboardOffset = cameraWorldMatrix.mul(vec4(rx, ry, 0, 0)).xyz.mul(aCenter.w).mul(snowShrink);
-    material.positionNode = aCenter.xyz.add(vec3(sway, 0, sway.mul(0.55))).add(billboardOffset);
+    material.positionNode = aCenter.xyz
+      .add(vec3(sway.mul(0.94), flutter.mul(0.35).mul(heightAO), sway.mul(0.34)))
+      .add(billboardOffset);
 
     const lobeNormal = normalize(aNormal.xyz);
     const softNormal = normalize(mix(lobeNormal, vec3(0, 1, 0), float(0.68)));

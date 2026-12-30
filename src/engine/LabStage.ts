@@ -395,17 +395,19 @@ export class LabStage {
     if (this.waiting > 0) return;
     const elapsed = this.last === 0 ? 16 : time - this.last;
     this.last = time;
+    const dt = Math.min(0.1, elapsed / 1000);
     let moving = this.controls.autoRotate;
-    for (const task of this.tasks) moving = task(Math.min(0.1, elapsed / 1000)) || moving;
-    if (this.controls.enabled) this.controls.update(Math.min(0.1, elapsed / 1000));
+    for (const task of this.tasks) moving = task(dt) || moving;
+    const wind = !this.still && (this.grass.updateWind(dt) || this.groves.update(dt));
+    if (this.controls.enabled) this.controls.update(dt);
     if (moving) this.wanted = Math.max(this.wanted, 2);
-    if (this.wanted <= 0) {
+    if (this.wanted <= 0 && !wind) {
       this.governor.restart();
       this.statsAt = time;
       this.frames = 0;
       return;
     }
-    this.wanted -= 1;
+    if (this.wanted > 0) this.wanted -= 1;
     const strained = this.governor.sample(elapsed);
     if (strained !== undefined) this.display.pressure(strained);
     // The picture that stays on screen is always a sharp one.

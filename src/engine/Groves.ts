@@ -414,6 +414,7 @@ export class Groves {
   private readonly dusk = uniform(0);
   private readonly snow = uniform(0);
   private readonly spread = uniform(1);
+  private readonly time = uniform(0);
   private readonly material = new THREE.MeshStandardNodeMaterial({
     side: THREE.DoubleSide,
     alphaTest: 0.32,
@@ -441,7 +442,23 @@ export class Groves {
     const [c, s] = [cos(tree.w.mul(628)), sin(tree.w.mul(628))];
     const turned = (v: THREE.Node<'vec3'>) => vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s)));
 
-    const worldPos = turned(positionGeometry).mul(size).add(vec3(foot.x, 0, foot.y));
+    // Rolling 20° wind-gust crown sway (trunk base stays rooted) + outer leaf-sprig flutter.
+    const along = foot.x.mul(0.94).add(foot.y.mul(0.34));
+    const gust = sin(along.mul(0.11).sub(this.time.mul(1.15)).add(tree.w.mul(3.14))).mul(0.5).add(0.5);
+    const crownPin = smoothstep(float(1.2), float(7.2), positionGeometry.y);
+    const crownSway = float(0.06).add(gust.mul(0.24)).mul(crownPin);
+    const leafFlutter = sin(
+      this.time.mul(2.9).add(positionGeometry.x.mul(1.8)).add(positionGeometry.z.mul(1.6)).add(tree.w.mul(6.283))
+    )
+      .mul(0.065)
+      .mul(light.max(0));
+    const windOffset = vec3(
+      crownSway.mul(0.94).add(leafFlutter.mul(0.7)),
+      leafFlutter.mul(0.22),
+      crownSway.mul(0.34).add(leafFlutter.mul(0.5))
+    ).mul(size);
+
+    const worldPos = turned(positionGeometry).mul(size).add(vec3(foot.x, 0, foot.y)).add(windOffset);
     const turnedNormal = normalize(turned(normalGeometry));
     // Upward-biased soft dome normal prevents PBR shadow sides from crushing to black.
     const domeNormal = normalize(mix(turnedNormal, vec3(0, 1, 0), float(0.62)));
@@ -505,6 +522,12 @@ export class Groves {
     this.bloom.value.set(palette?.flowers.colors[0] ?? plain.sun).lerp(this.sun.value, palette ? 0.5 : 0);
     if (sun) this.sunDir.value.copy(sun).normalize();
     if (dusk !== undefined) this.dusk.value = dusk;
+  }
+
+  public update(seconds: number): boolean {
+    if (!this.mesh.visible) return false;
+    this.time.value += seconds;
+    return true;
   }
 
   public dispose(): void {
