@@ -24,7 +24,7 @@ interface TuftKind {
 
 /** From the nearest to the farthest. */
 const KINDS: readonly TuftKind[] = [
-  { blades: 18, half: 0.016, segments: 3 },
+  { blades: 20, half: 0.0155, segments: 3 },
   { blades: 7, half: 0.048, segments: 2 },
   { blades: 3, half: 0.078, segments: 1 }
 ];
@@ -65,7 +65,7 @@ function tuftGeometry({ blades, half, segments }: TuftKind): THREE.InstancedBuff
   const positions: number[] = [];
   const normals: number[] = [];
   const bladeT: number[] = [];
-  const stops = segments === 3 ? [0, 0.36, 0.72, 1] : segments === 2 ? [0, 0.52, 1] : [0, 1];
+  const stops = segments === 3 ? [0, 0.34, 0.68, 1] : segments === 2 ? [0, 0.52, 1] : [0, 1];
   for (let blade = 0; blade < blades; blade += 1) {
     const turn = (blade / blades) * Math.PI * 2 + (random() - 0.5) * 0.75;
     const face = turn + (random() - 0.5) * 1.1;
@@ -74,11 +74,11 @@ function tuftGeometry({ blades, half, segments }: TuftKind): THREE.InstancedBuff
     const [sx, sz] = [-fz, fx];
     const [ox, oz] = [rx * 0.7 + fx * 0.3, rz * 0.7 + fz * 0.3];
     const near = segments === 3;
-    const root = (near ? 0.02 : 0.03) + Math.sqrt(random()) * (near ? 0.50 : 0.4);
-    const lean = (near ? 0.22 : 0.18) + random() * (near ? 0.34 : 0.28);
+    const root = (near ? 0.015 : 0.03) + Math.sqrt(random()) * (near ? 0.54 : 0.4);
+    const lean = (near ? 0.25 : 0.18) + random() * (near ? 0.38 : 0.28);
     const tall = 0.52 + random() * 0.72;
     const widthScale = 0.84 + random() * 0.34;
-    const archDrop = near ? 0.22 : 0.18;
+    const archDrop = near ? 0.26 : 0.18;
     const at = (t: number, side: number): Vec3 => {
       const bend = lean * t * t;
       const archY = tall * (t - archDrop * t * t * t);
@@ -94,7 +94,7 @@ function tuftGeometry({ blades, half, segments }: TuftKind): THREE.InstancedBuff
       normals.push(nx / len, 1 / len, nz / len);
       bladeT.push(t);
     };
-    const taper = near ? 0.80 : 0.54;
+    const taper = near ? 0.84 : 0.54;
     for (let s = 0; s < stops.length - 1; s += 1) {
       const t0 = stops[s] as number;
       const t1 = stops[s + 1] as number;
@@ -342,10 +342,10 @@ export class Grass {
     // Smoothly narrow root-to-tip contrast and per-tuft jitter in the midground to eliminate sub-pixel aliasing static.
     const midSmooth = smoothstep(float(7), float(26), away);
     const farDist = smoothstep(float(28), float(62), away);
-    const nearRoot = groundTone.mul(vec3(0.56, 0.61, 0.52));
+    const nearRoot = groundTone.mul(vec3(0.46, 0.52, 0.44));
     const midRoot = groundTone.mul(0.84);
     const rootColor = mix(nearRoot, midRoot, midSmooth);
-    const nearTip = mix(groundTone, this.second, 0.66).mul(vec3(1.24, 1.21, 0.90)).mul(patchShift);
+    const nearTip = mix(groundTone, this.second, 0.68).mul(vec3(1.22, 1.19, 0.86)).mul(patchShift);
     const midTip = mix(groundTone, this.second, 0.55).mul(1.08).mul(mix(vec3(1.0), patchShift, 0.75));
     const tipColor = mix(nearTip, midTip, midSmooth);
     const toneJitter = mix(mix(float(0.87), float(1.13), tone), mix(float(0.96), float(1.04), tone), midSmooth);
@@ -368,9 +368,9 @@ export class Grass {
     const backLight = pow(max(float(0), dot(viewDir, this.sunDirection.negate())), float(2.0));
     const sunFacing = smoothstep(-0.2, 0.8, dot(grassNormal, this.sunDirection));
     const bladeSq = blade.mul(blade);
-    const warmBounce = this.first.rgb.mul(vec3(0.055, 0.065, 0.045)).mul(blade.mul(0.7).add(0.3));
-    const sssTint = mix(tipColor, vec3(0.99, 0.89, 0.42), 0.48);
-    const tipTranslucency = sssTint.mul(backLight.mul(0.54).add(sunFacing.mul(0.08)).add(0.04)).mul(bladeSq);
+    const warmBounce = this.first.rgb.mul(vec3(0.048, 0.058, 0.038)).mul(blade.mul(0.82).add(0.18));
+    const sssTint = mix(tipColor, vec3(0.98, 0.86, 0.36), 0.54);
+    const tipTranslucency = sssTint.mul(backLight.mul(0.68).add(sunFacing.mul(0.14)).add(0.045)).mul(bladeSq);
     material.emissiveNode = warmBounce.add(tipTranslucency).mul(emissiveScale);
     return material;
   }

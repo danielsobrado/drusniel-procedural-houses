@@ -227,10 +227,10 @@ function paintLeafPath(
     grad.addColorStop(0.50, 'rgb(176, 192, 170)');
     grad.addColorStop(1, 'rgb(216, 228, 204)');
   } else {
-    // Front sunlit layer: crisp base-to-tip gradient rgb(110, 125, 114) -> sunlit tip rgb(238, 248, 224)
+    // Front sunlit layer: crisp base-to-tip gradient rgb(110, 125, 114) -> sunlit tip rgb(242, 250, 228)
     grad.addColorStop(0, 'rgb(110, 125, 114)');
-    grad.addColorStop(0.48, 'rgb(198, 214, 190)');
-    grad.addColorStop(1, 'rgb(238, 248, 224)');
+    grad.addColorStop(0.48, 'rgb(200, 216, 192)');
+    grad.addColorStop(1, 'rgb(242, 250, 228)');
   }
   ctx.fillStyle = grad;
   ctx.fill();
@@ -304,7 +304,7 @@ function sampleBranchletStem(
   return { x, y, angle };
 }
 
-/** Draws a slender curved central stem for a pinnate branchlet. */
+/** Draws a sturdy curved dark woody central stem for a pinnate branchlet. */
 function drawBranchletStem(
   ctx: CanvasRenderingContext2D,
   x0: number,
@@ -318,8 +318,8 @@ function drawBranchletStem(
   ctx.beginPath();
   ctx.moveTo(x0, y0);
   ctx.quadraticCurveTo(cx, cy, x1, y1);
-  ctx.strokeStyle = 'rgba(76, 92, 72, 0.86)';
-  ctx.lineWidth = 3.0;
+  ctx.strokeStyle = 'rgba(54, 66, 50, 0.94)';
+  ctx.lineWidth = 4.2;
   ctx.lineCap = 'round';
   ctx.stroke();
   ctx.restore();
@@ -340,12 +340,12 @@ function drawOvalLeaf(
   ctx.translate(cx, cy);
   ctx.rotate(angle);
 
-  // Subtle short petiole connecting leaf base to the central branchlet stem
+  // Short sturdy woody petiole anchoring the leaf base firmly to the central branchlet stem
   ctx.beginPath();
-  ctx.moveTo(0, 4);
+  ctx.moveTo(0, 5);
   ctx.lineTo(0, -3);
-  ctx.strokeStyle = 'rgba(76, 92, 72, 0.82)';
-  ctx.lineWidth = 2.0;
+  ctx.strokeStyle = 'rgba(56, 68, 52, 0.90)';
+  ctx.lineWidth = 2.4;
   ctx.lineCap = 'round';
   ctx.stroke();
 
@@ -387,7 +387,7 @@ interface PinnateLeafletSpec {
   readonly curve: number;
 }
 
-/** Draws a complete pinnate branchlet with a curved central stem and 5-7 alternating pointed-oval leaves. */
+/** Draws a complete pinnate branchlet with a curved dark woody stem and 8-10 tightly overlapping pointed-oval leaves. */
 function drawPinnateBranchlet(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -397,28 +397,28 @@ function drawPinnateBranchlet(
   leaflets: readonly PinnateLeafletSpec[]
 ): void {
   const x0 = cx;
-  const y0 = cy + 92;
+  const y0 = cy + 94;
   const ctrlX = cx + stemCurveMid;
-  const ctrlY = cy + 8;
+  const ctrlY = cy + 6;
   const x1 = cx + stemCurveEnd;
-  const y1 = cy - 75;
+  const y1 = cy - 72;
 
   drawBranchletStem(ctx, x0, y0, ctrlX, ctrlY, x1, y1);
 
   for (const leaf of leaflets) {
     const pt = sampleBranchletStem(leaf.t, x0, y0, ctrlX, ctrlY, x1, y1);
     const angle = pt.angle + leaf.side * leaf.splay;
-    const offsetX = leaf.side * 2.5;
+    const offsetX = leaf.side * 2.0;
     drawOvalLeaf(ctx, pt.x + offsetX, pt.y, angle, leaf.length, leaf.width, leaf.layer, leaf.curve);
   }
 }
 
 /**
- * Procedural 512x512 2x2 botanical pinnate branchlet atlas (4 distinct 256x256 5-7 oval-leaf branchlets):
- * - (0,0) 5-leaf bay laurel branchlet (2 alternating pairs + 1 terminal oval leaf)
- * - (1,0) 7-leaf privet branchlet (3 alternating pairs + 1 terminal oval leaf)
- * - (0,1) 6-leaf rose / bramble branchlet (alternating plump oval leaflets + 1 terminal leaf)
- * - (1,1) 5-leaf woodland hazel branchlet (2 broad pointed-oval pairs + 1 terminal leaf)
+ * Procedural 512x512 2x2 botanical pinnate branchlet atlas (4 distinct 256x256 8-10 oval-leaf dense shoots):
+ * - (0,0) 9-leaf dense bay laurel shoot (4 tightly overlapping alternating pairs + 1 terminal oval leaf)
+ * - (1,0) 10-leaf dense privet / boxwood shoot (4 alternating pairs + central filler + 1 terminal oval leaf)
+ * - (0,1) 9-leaf dense rose / bramble shoot (plump alternating pointed-oval leaflets + 1 terminal leaf)
+ * - (1,1) 8-leaf dense woodland hazel shoot (3 broad pointed-oval pairs + central crown leaf + 1 terminal leaf)
  */
 function getSprigTexture(): THREE.CanvasTexture {
   if (cachedSprigTexture) return cachedSprigTexture;
@@ -440,50 +440,63 @@ function getSprigTexture(): THREE.CanvasTexture {
       ctx.restore();
     };
 
-    // Quadrant (0, 0): 5-leaf bay laurel branchlet (2 alternating pairs + 1 terminal plump pointed-oval leaf)
+    // Quadrant (0, 0): 9-leaf dense bay laurel shoot (4 alternating pairs + 1 terminal plump pointed-oval leaf)
     drawQuadrant(0, 0, (cx, cy) => {
-      drawPinnateBranchlet(ctx, cx, cy, -12, -16, [
-        { t: 0.24, side: -1, splay: 0.86, length: 78, width: 42, layer: 'back', curve: -0.14 },
-        { t: 0.30, side: 1, splay: 0.82, length: 80, width: 42, layer: 'back', curve: 0.14 },
-        { t: 0.58, side: -1, splay: 0.68, length: 76, width: 40, layer: 'mid', curve: -0.12 },
-        { t: 0.64, side: 1, splay: 0.66, length: 76, width: 40, layer: 'front', curve: 0.12 },
-        { t: 0.84, side: 0, splay: 0.0, length: 68, width: 38, layer: 'front', curve: -0.08 }
+      drawPinnateBranchlet(ctx, cx, cy, -10, -14, [
+        { t: 0.14, side: -1, splay: 0.96, length: 74, width: 42, layer: 'back', curve: -0.14 },
+        { t: 0.19, side: 1, splay: 0.92, length: 76, width: 42, layer: 'back', curve: 0.14 },
+        { t: 0.34, side: -1, splay: 0.82, length: 78, width: 43, layer: 'back', curve: -0.13 },
+        { t: 0.40, side: 1, splay: 0.78, length: 78, width: 43, layer: 'mid', curve: 0.13 },
+        { t: 0.54, side: -1, splay: 0.68, length: 76, width: 41, layer: 'mid', curve: -0.12 },
+        { t: 0.60, side: 1, splay: 0.64, length: 76, width: 41, layer: 'mid', curve: 0.12 },
+        { t: 0.72, side: -1, splay: 0.52, length: 68, width: 38, layer: 'front', curve: -0.10 },
+        { t: 0.77, side: 1, splay: 0.48, length: 68, width: 38, layer: 'front', curve: 0.10 },
+        { t: 0.86, side: 0, splay: 0.0, length: 66, width: 38, layer: 'front', curve: -0.06 }
       ]);
     });
 
-    // Quadrant (1, 0): 7-leaf privet branchlet (3 alternating pairs + 1 terminal slender pointed-oval leaf)
+    // Quadrant (1, 0): 10-leaf dense privet / boxwood shoot (4 alternating pairs + central filler + 1 terminal leaf)
     drawQuadrant(cell, 0, (cx, cy) => {
-      drawPinnateBranchlet(ctx, cx, cy, 14, 10, [
-        { t: 0.18, side: -1, splay: 0.92, length: 68, width: 34, layer: 'back', curve: -0.12 },
-        { t: 0.23, side: 1, splay: 0.90, length: 68, width: 34, layer: 'back', curve: 0.12 },
-        { t: 0.44, side: -1, splay: 0.78, length: 72, width: 35, layer: 'mid', curve: -0.14 },
-        { t: 0.49, side: 1, splay: 0.76, length: 72, width: 35, layer: 'mid', curve: 0.14 },
-        { t: 0.69, side: -1, splay: 0.62, length: 64, width: 32, layer: 'front', curve: -0.10 },
-        { t: 0.74, side: 1, splay: 0.60, length: 64, width: 32, layer: 'front', curve: 0.10 },
-        { t: 0.87, side: 0, splay: 0.0, length: 60, width: 31, layer: 'front', curve: 0.08 }
+      drawPinnateBranchlet(ctx, cx, cy, 12, 10, [
+        { t: 0.12, side: -1, splay: 0.98, length: 66, width: 36, layer: 'back', curve: -0.12 },
+        { t: 0.17, side: 1, splay: 0.95, length: 66, width: 36, layer: 'back', curve: 0.12 },
+        { t: 0.30, side: -1, splay: 0.84, length: 70, width: 37, layer: 'back', curve: -0.14 },
+        { t: 0.36, side: 1, splay: 0.82, length: 70, width: 37, layer: 'mid', curve: 0.14 },
+        { t: 0.49, side: -1, splay: 0.72, length: 70, width: 36, layer: 'mid', curve: -0.12 },
+        { t: 0.55, side: 1, splay: 0.68, length: 70, width: 36, layer: 'mid', curve: 0.12 },
+        { t: 0.67, side: -1, splay: 0.56, length: 66, width: 35, layer: 'front', curve: -0.10 },
+        { t: 0.73, side: 1, splay: 0.52, length: 66, width: 35, layer: 'front', curve: 0.10 },
+        { t: 0.60, side: 0, splay: 0.12, length: 62, width: 34, layer: 'front', curve: -0.06 },
+        { t: 0.86, side: 0, splay: 0.0, length: 62, width: 34, layer: 'front', curve: 0.08 }
       ]);
     });
 
-    // Quadrant (0, 1): 6-leaf rose / bramble branchlet (plump alternating pointed-oval leaflets + terminal leaf)
+    // Quadrant (0, 1): 9-leaf dense rose / bramble shoot (plump alternating pointed-oval leaflets + terminal leaf)
     drawQuadrant(0, cell, (cx, cy) => {
-      drawPinnateBranchlet(ctx, cx, cy, 10, 18, [
-        { t: 0.20, side: -1, splay: 0.90, length: 74, width: 42, layer: 'back', curve: -0.14 },
-        { t: 0.29, side: 1, splay: 0.84, length: 76, width: 42, layer: 'back', curve: 0.14 },
-        { t: 0.48, side: -1, splay: 0.74, length: 74, width: 40, layer: 'mid', curve: -0.12 },
-        { t: 0.58, side: 1, splay: 0.68, length: 72, width: 39, layer: 'mid', curve: 0.12 },
-        { t: 0.72, side: -1, splay: 0.56, length: 64, width: 36, layer: 'front', curve: -0.10 },
-        { t: 0.86, side: 0, splay: 0.0, length: 64, width: 36, layer: 'front', curve: 0.08 }
+      drawPinnateBranchlet(ctx, cx, cy, 10, 16, [
+        { t: 0.14, side: -1, splay: 0.96, length: 72, width: 42, layer: 'back', curve: -0.14 },
+        { t: 0.21, side: 1, splay: 0.90, length: 74, width: 42, layer: 'back', curve: 0.14 },
+        { t: 0.35, side: -1, splay: 0.80, length: 76, width: 42, layer: 'back', curve: -0.12 },
+        { t: 0.43, side: 1, splay: 0.75, length: 74, width: 41, layer: 'mid', curve: 0.12 },
+        { t: 0.55, side: -1, splay: 0.64, length: 72, width: 40, layer: 'mid', curve: -0.12 },
+        { t: 0.63, side: 1, splay: 0.60, length: 70, width: 39, layer: 'mid', curve: 0.10 },
+        { t: 0.73, side: -1, splay: 0.48, length: 66, width: 37, layer: 'front', curve: -0.10 },
+        { t: 0.78, side: 1, splay: 0.44, length: 64, width: 37, layer: 'front', curve: 0.10 },
+        { t: 0.87, side: 0, splay: 0.0, length: 64, width: 38, layer: 'front', curve: 0.06 }
       ]);
     });
 
-    // Quadrant (1, 1): 5-leaf woodland hazel branchlet (2 broad pointed-oval pairs + 1 terminal oval leaf)
+    // Quadrant (1, 1): 8-leaf dense woodland hazel shoot (3 broad pointed-oval pairs + central crown + terminal leaf)
     drawQuadrant(cell, cell, (cx, cy) => {
       drawPinnateBranchlet(ctx, cx, cy, -8, 12, [
-        { t: 0.23, side: -1, splay: 0.88, length: 76, width: 48, layer: 'back', curve: -0.12 },
-        { t: 0.29, side: 1, splay: 0.84, length: 76, width: 48, layer: 'back', curve: 0.12 },
-        { t: 0.56, side: -1, splay: 0.68, length: 74, width: 46, layer: 'mid', curve: -0.10 },
-        { t: 0.62, side: 1, splay: 0.64, length: 74, width: 46, layer: 'front', curve: 0.10 },
-        { t: 0.84, side: 0, splay: 0.0, length: 66, width: 42, layer: 'front', curve: -0.06 }
+        { t: 0.15, side: -1, splay: 0.94, length: 74, width: 48, layer: 'back', curve: -0.12 },
+        { t: 0.22, side: 1, splay: 0.90, length: 74, width: 48, layer: 'back', curve: 0.12 },
+        { t: 0.38, side: -1, splay: 0.78, length: 76, width: 48, layer: 'back', curve: -0.11 },
+        { t: 0.45, side: 1, splay: 0.74, length: 76, width: 48, layer: 'mid', curve: 0.11 },
+        { t: 0.60, side: -1, splay: 0.60, length: 72, width: 45, layer: 'mid', curve: -0.10 },
+        { t: 0.67, side: 1, splay: 0.56, length: 72, width: 45, layer: 'front', curve: 0.10 },
+        { t: 0.54, side: 0, splay: -0.10, length: 66, width: 44, layer: 'front', curve: 0.08 },
+        { t: 0.85, side: 0, splay: 0.0, length: 66, width: 44, layer: 'front', curve: -0.06 }
       ]);
     });
   }
@@ -742,8 +755,8 @@ function collectFoundationLobes(
         tint: Math.min(1, Math.max(0, baseTint + (random() - 0.5) * 0.22)),
         shadeBias: 1.0,
         phase: (basePhase + random() * 0.18) % 1,
-        cards: Math.round(115 + radius * 80),
-        cardScale: [0.15, 0.23],
+        cards: Math.round(135 + radius * 90),
+        cardScale: [0.16, 0.24],
         blooms: hasBlooms && (p === 0 || random() < 0.65),
         vineAnchor: p === 0 && growVines && canClimbWall(lx, lz) ? { x: lx, z: lz, groundY } : undefined
       });
@@ -1156,7 +1169,7 @@ export class Bushes {
       const groundY = order.land.at(lobe.x, lobe.z);
 
       // Crisp dark ground contact occlusion disc tucked tightly beneath each lobe
-      const shadowScale = Math.max(lobe.rx, lobe.rz) * 2.55;
+      const shadowScale = Math.max(lobe.rx, lobe.rz) * 2.7;
       shadowData.set([lobe.x, groundY + 0.022, lobe.z, shadowScale], li * 4);
 
       // Invisible interior shadow-casting core for foundation bushes (casts real directional shadows onto grass & walls)
@@ -1186,8 +1199,8 @@ export class Bushes {
         const nz = Math.sin(theta) * ring;
 
         const rFrac = isInnerCore
-          ? 0.28 + 0.30 * Math.pow(random(), 0.65)
-          : 0.58 + 0.44 * Math.pow(random(), 0.52);
+          ? 0.26 + 0.28 * Math.pow(random(), 0.65)
+          : 0.54 + 0.40 * Math.pow(random(), 0.52);
         const px = lobe.x + nx * lobe.rx * rFrac;
         const py = Math.max(groundY + 0.06, lobe.y + ny * lobe.ry * rFrac);
         const pz = lobe.z + nz * lobe.rz * rFrac;
@@ -1206,9 +1219,9 @@ export class Bushes {
         const scale = (minS + random() * (maxS - minS)) * coreBoost * (0.94 + random() * 0.18);
         const roll = random() * Math.PI * 2;
 
-        // Smooth continuous vertical & radial depth ramp so bottom-25% cards receive deep ground contact AO
+        // Smooth continuous vertical & radial depth ramp so bottom-30% cards receive deep ground contact AO
         const verticalAO = Math.max(0, Math.min(1, (ny + 0.34) / 1.34));
-        const radialDepth = Math.max(0, Math.min(1.0, (rFrac - 0.28) / 0.74));
+        const radialDepth = Math.max(0, Math.min(1.0, (rFrac - 0.26) / 0.68));
         const heightAO = Math.max(0.02, Math.min(1.0, verticalAO));
         const tint = Math.max(0, Math.min(1, lobe.tint + (random() - 0.5) * 0.14));
 
@@ -1236,7 +1249,7 @@ export class Bushes {
             const theta = bTheta + (random() - 0.5) * 0.28;
             const nx = Math.cos(theta) * ring;
             const nz = Math.sin(theta) * ring;
-            const rFrac = 0.95 + random() * 0.08;
+            const rFrac = 0.88 + random() * 0.07;
 
             const px = lobe.x + nx * lobe.rx * rFrac;
             const py = Math.max(groundY + 0.16, lobe.y + ny * lobe.ry * rFrac);
@@ -1434,12 +1447,12 @@ export class Bushes {
     const cardRadGrad = mix(float(0.97), float(1.03), smoothstep(float(0.08), float(0.46), cardRadDist));
     const cardGrad = cardVertGrad.mul(cardRadGrad);
 
-    // Smooth half-Lambert wrapped sun term + deep bottom-25% ground contact AO + continuous core-to-tip AO
-    const wrapSun = pow(clamp(dot(lobeNormal, this.sunDirection).mul(0.5).add(0.5), float(0), float(1)), float(1.3));
+    // Smooth half-Lambert wrapped sun term + deep bottom-30% ground contact trough + continuous core-to-tip cavity AO
+    const wrapSun = pow(clamp(dot(lobeNormal, this.sunDirection).mul(0.5).add(0.5), float(0), float(1)), float(1.45));
     const upperCrown = smoothstep(0.08, 0.92, lobeNormal.y);
     const coreDepth = clamp(radialDepth.mul(0.65).add(heightAO.mul(0.35)), float(0), float(1));
-    const groundContactAO = mix(float(0.26), float(1.0), smoothstep(float(0.02), float(0.36), heightAO));
-    const volumeAO = mix(float(0.30).sub(this.coreDarken), float(1.06), coreDepth).mul(groundContactAO);
+    const groundContactAO = mix(float(0.18), float(1.0), smoothstep(float(0.02), float(0.40), heightAO));
+    const volumeAO = mix(float(0.22).sub(this.coreDarken), float(1.06), coreDepth).mul(groundContactAO);
     const perimeterFactor = smoothstep(float(0.88), float(0.62), shadeBias);
 
     // Living deep woodland moss-emerald & forest-olive ramp (derived from woods[0] & grass[0], gently warmed toward grass[1])
@@ -1456,7 +1469,7 @@ export class Bushes {
       .mul(mix(float(1.0), float(0.24), perimeterFactor));
     const surfaceCol = mix(shadeToMid, sunlitTopCol, topMask);
 
-    const sunShade = mix(float(0.48), float(1.18), wrapSun);
+    const sunShade = mix(float(0.42), float(1.26), wrapSun);
     const sculptedCol = mix(coreShadowCol, surfaceCol, smoothstep(0.04, 0.72, coreDepth)).mul(volumeAO).mul(sunShade);
 
     // Crisp leaf-over-leaf tonal variation tuned so adjacent cards blend smoothly without harsh card-to-card faceting
@@ -1478,7 +1491,7 @@ export class Bushes {
     const hazeCol = mix(this.airCol, this.shadeCol.rgb, float(0.45));
     material.colorNode = mix(weatheredCol, hazeCol, hazeFactor);
 
-    // View/sun-dependent warm backlit & grazing-rim subsurface transmission (SSS) + soft emerald shadow bounce, zero in deep core, damped at dusk
+    // View/sun-dependent warm backlit & grazing-rim subsurface transmission (SSS) + restrained shadow bounce, zero in deep core, damped at dusk
     const viewDir = normalize(cameraPosition.sub(aCenter.xyz));
     const outerShellMask = smoothstep(0.34, 0.94, radialDepth);
     const backlit = pow(max(dot(viewDir.negate(), this.sunDirection), float(0)), float(2.0));
@@ -1488,13 +1501,14 @@ export class Bushes {
     const leafTranslucency = mix(float(0.42), float(1.20), sprig.g);
     const shadowBounce = this.shadeCol.rgb
       .mul(vec3(0.86, 1.08, 0.92))
-      .mul(float(0.16).mul(mix(float(1.0), float(0.30), wrapSun)).mul(shadeBias).mul(mix(float(0.35), float(1.0), groundContactAO)));
+      .mul(float(0.12).mul(mix(float(1.0), float(0.26), wrapSun)).mul(shadeBias).mul(mix(float(0.22), float(1.0), groundContactAO)));
     const warmMossSSS = mix(sunlitTopCol, this.grassLightCol.rgb.mul(vec3(1.14, 1.10, 0.72)), float(0.48));
+    const sssGate = radialDepth.mul(wrapSun).mul(groundContactAO);
     const sssIntensity = clamp(
-      outerSunlit.mul(backlit.mul(0.28).add(rimGrazing.mul(0.15))).add(grazingCrown.mul(0.17)),
+      outerSunlit.mul(backlit.mul(0.34).add(rimGrazing.mul(0.20))).add(grazingCrown.mul(0.22)),
       float(0),
-      float(0.28)
-    ).mul(groundContactAO);
+      float(0.34)
+    ).mul(sssGate);
     const sunlitWrap = warmMossSSS
       .mul(sssIntensity.mul(leafTranslucency).mul(shadeBias))
       .mul(mix(float(1.0), float(0.32), perimeterFactor));
@@ -1536,7 +1550,7 @@ export class Bushes {
     material.normalNode = transformNormalToView(softNormal).normalize();
 
     // Smooth half-Lambert spherical shading matching parent bush lobe without PBR equator cliff
-    const wrapSun = pow(clamp(dot(lobeNormal, this.sunDirection).mul(0.5).add(0.5), float(0), float(1)), float(1.3));
+    const wrapSun = pow(clamp(dot(lobeNormal, this.sunDirection).mul(0.5).add(0.5), float(0), float(1)), float(1.45));
     const sunShade = mix(float(0.58), float(1.06), wrapSun);
     const ao = mix(float(0.58), float(1.0), heightAO);
     const shadeTint = mix(vec3(0.84, 0.86, 0.88), vec3(1.0, 0.99, 0.96), wrapSun);
@@ -1571,7 +1585,7 @@ export class Bushes {
 
     const disc = texture(getShadowTexture(), uv());
     material.colorNode = color('#0b1f14');
-    material.opacityNode = disc.a.mul(0.78).mul(this.snow.mul(0.45).oneMinus());
+    material.opacityNode = disc.a.mul(0.84).mul(this.snow.mul(0.45).oneMinus());
 
     return material;
   }
