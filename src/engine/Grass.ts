@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cos, distance, float, fract, mix, normalGeometry, positionGeometry, sin, smoothstep, step, texture, transformNormalToView, uniform, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, cos, distance, dot, float, fract, max, mix, normalGeometry, normalize, positionGeometry, pow, sin, smoothstep, step, texture, transformNormalToView, uniform, vec3 } from 'three/tsl';
 import { FLAT_LAND, type Land } from '../app/land';
 import { seededRandom } from '../app/villageLayout';
 import type { Palette } from '../config/labConfig';
@@ -7,11 +7,12 @@ import { houseNoiseTexture } from '../kernel/materials/houseNoise.js';
 import { GRASS_BLEND, GRASS_REACHES, GrassCells, TUFT } from './grassCells';
 
 const MOST = 185000;
-const PETAL_MOST = 34000;
+const PETAL_MOST = 30000;
 const SPIKE_MOST = 11500;
 const FLOWER_REACH = 54;
 const OWN_GREENS = ['#4d5433', '#968a50'] as const;
 const OWN_BLOOMS = ['#d8cba6', '#75657a'] as const;
+const HONEY_GOLD = new THREE.Color('#cfa03c');
 
 interface TuftKind {
   readonly blades: number;
@@ -37,18 +38,32 @@ interface BloomModel {
   readonly part: number[];
 }
 
-function pushTri(model: BloomModel, part: number, a: Vec3, b: Vec3, c: Vec3, na?: Vec3, nb?: Vec3, nc?: Vec3): void {
+function pushTri(
+  model: BloomModel,
+  part: number | readonly [number, number, number],
+  a: Vec3,
+  b: Vec3,
+  c: Vec3,
+  na?: Vec3,
+  nb?: Vec3,
+  nc?: Vec3
+): void {
   model.positions.push(...a, ...b, ...c);
   if (model.normals) {
     model.normals.push(...(na ?? [0, 1, 0]), ...(nb ?? [0, 1, 0]), ...(nc ?? [0, 1, 0]));
   }
-  model.part.push(part, part, part);
+  if (typeof part === 'number') {
+    model.part.push(part, part, part);
+  } else {
+    model.part.push(part[0], part[1], part[2]);
+  }
 }
 
 /** One tuft: lush clusters of slender arching blades spread over an organic patch. */
 function tuftGeometry({ blades, half, segments }: TuftKind): THREE.InstancedBufferGeometry {
   const random = seededRandom(5 + blades);
   const positions: number[] = [];
+  const normals: number[] = [];
   const bladeT: number[] = [];
   const stops = segments === 3 ? [0, 0.36, 0.72, 1] : segments === 2 ? [0, 0.52, 1] : [0, 1];
   for (let blade = 0; blade < blades; blade += 1) {
@@ -57,6 +72,7 @@ function tuftGeometry({ blades, half, segments }: TuftKind): THREE.InstancedBuff
     const [rx, rz] = [Math.cos(turn), Math.sin(turn)];
     const [fx, fz] = [Math.cos(face), Math.sin(face)];
     const [sx, sz] = [-fz, fx];
+    const [ox, oz] = [rx * 0.7 + fx * 0.3, rz * 0.7 + fz * 0.3];
     const root = 0.03 + Math.sqrt(random()) * 0.4;
     const lean = 0.18 + random() * 0.28;
     const tall = 0.52 + random() * 0.72;
@@ -68,6 +84,12 @@ function tuftGeometry({ blades, half, segments }: TuftKind): THREE.InstancedBuff
     };
     const push = (p: Vec3, t: number): void => {
       positions.push(...p);
+      // Soft clump-center radial normal blend for silky directional sunlight sheen without spiky faceting.
+      const tilt = 0.14 + 0.24 * t;
+      const nx = ox * tilt;
+      const nz = oz * tilt;
+      const len = Math.hypot(nx, 1, nz);
+      normals.push(nx / len, 1 / len, nz / len);
       bladeT.push(t);
     };
     for (let s = 0; s < stops.length - 1; s += 1) {
@@ -92,44 +114,47 @@ function tuftGeometry({ blades, half, segments }: TuftKind): THREE.InstancedBuff
   }
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geometry.setAttribute('blade', new THREE.Float32BufferAttribute(bladeT, 1));
   geometry.instanceCount = 0;
   return geometry;
 }
 
-const PETAL_HEAD_Y = 0.68;
+const PETAL_HEAD_Y = 0.54;
 
-/** Single plump cupped 5-petal rosette blossom (15 tris: 5-tri warm center cup + 5 broad 2-tri overlapping obovate petals). */
+/** Delicate wild camomile / meadow daisy head (18 tris: 6-tri raised honey-gold pollen dome + 6 softly rounded petite petals). */
 function petalDriftGeometry(): THREE.InstancedBufferGeometry {
   const model: BloomModel = { positions: [], normals: [], part: [] };
   const y = PETAL_HEAD_Y;
-  const baseR = 0.32;
-  const center: Vec3 = [0, y, 0];
+  const baseR = 0.17;
+  const coreR = baseR * 0.40;
+  const apex: Vec3 = [0, y + 0.035, 0];
   const up: Vec3 = [0, 1, 0];
-  // Warm cream-gold center cup (5-sided disc).
-  const coreR = baseR * 0.27;
-  for (let p = 0; p < 5; p += 1) {
-    const a0 = 0.18 + (p / 5) * Math.PI * 2;
-    const a1 = 0.18 + ((p + 1) / 5) * Math.PI * 2;
-    const c0: Vec3 = [Math.cos(a0) * coreR, y + 0.022, Math.sin(a0) * coreR];
-    const c1: Vec3 = [Math.cos(a1) * coreR, y + 0.022, Math.sin(a1) * coreR];
-    pushTri(model, 0.42, center, c1, c0, up, up, up);
+  // Prominent warm golden-ochre raised pollen dome center (6 tris).
+  for (let p = 0; p < 6; p += 1) {
+    const a0 = 0.15 + (p / 6) * Math.PI * 2;
+    const a1 = 0.15 + ((p + 1) / 6) * Math.PI * 2;
+    const c0: Vec3 = [Math.cos(a0) * coreR, y + 0.006, Math.sin(a0) * coreR];
+    const c1: Vec3 = [Math.cos(a1) * coreR, y + 0.006, Math.sin(a1) * coreR];
+    const nc0 = radialNormal(c0[0], c0[2], 0, 1.35);
+    const nc1 = radialNormal(c1[0], c1[2], 0, 1.35);
+    pushTri(model, [0.36, 0.48, 0.48], apex, c1, c0, up, nc1, nc0);
   }
-  // 5 broad, overlapping, cupped obovate petals of 2 tris each (half-angle ±0.68 rad > π/5 so adjacent petals overlap with zero star gaps).
-  for (let p = 0; p < 5; p += 1) {
-    const a = 0.18 + (p / 5) * Math.PI * 2;
-    const r = baseR * (0.93 + ((p * 37) % 11) * 0.014);
-    const yOff = y + p * 0.003;
-    const base: Vec3 = [Math.cos(a) * r * 0.14, yOff + 0.012, Math.sin(a) * r * 0.14];
-    const left: Vec3 = [Math.cos(a - 0.68) * r * 0.78, yOff + r * 0.25, Math.sin(a - 0.68) * r * 0.78];
-    const right: Vec3 = [Math.cos(a + 0.68) * r * 0.78, yOff + r * 0.25, Math.sin(a + 0.68) * r * 0.78];
-    const tip: Vec3 = [Math.cos(a) * r * 1.02, yOff + r * 0.35, Math.sin(a) * r * 1.02];
-    const nLeft = radialNormal(left[0], left[2], 0, 2.2);
-    const nRight = radialNormal(right[0], right[2], 0, 2.2);
-    const nTip = radialNormal(tip[0], tip[2], 0, 2.0);
-    pushTri(model, 0.78, base, right, left, up, nRight, nLeft);
-    pushTri(model, 0.96, left, right, tip, nLeft, nRight, nTip);
+  // 6 softly rounded petite petals curving gently outward and slightly downward (12 tris).
+  for (let p = 0; p < 6; p += 1) {
+    const a = 0.15 + (p / 6) * Math.PI * 2;
+    const r = baseR * (0.93 + ((p * 37) % 11) * 0.013);
+    const yOff = y + (p % 2) * 0.002;
+    const base: Vec3 = [Math.cos(a) * coreR * 0.90, yOff + 0.006, Math.sin(a) * coreR * 0.90];
+    const left: Vec3 = [Math.cos(a - 0.31) * r * 0.74, yOff + 0.003, Math.sin(a - 0.31) * r * 0.74];
+    const right: Vec3 = [Math.cos(a + 0.31) * r * 0.74, yOff + 0.003, Math.sin(a + 0.31) * r * 0.74];
+    const tip: Vec3 = [Math.cos(a) * r, yOff - 0.018, Math.sin(a) * r];
+    const nBase = radialNormal(base[0], base[2], 0, 2.4);
+    const nLeft = radialNormal(left[0], left[2], 0, 1.75);
+    const nRight = radialNormal(right[0], right[2], 0, 1.75);
+    const nTip = radialNormal(tip[0], tip[2], 0, 1.05);
+    pushTri(model, [0.56, 0.80, 0.80], base, right, left, nBase, nRight, nLeft);
+    pushTri(model, [0.80, 0.80, 0.98], left, right, tip, nLeft, nRight, nTip);
   }
   return bloomBuffer(model);
 }
@@ -153,9 +178,9 @@ function spikeGeometry(): THREE.InstancedBufferGeometry {
     const t = tier / (tiers - 1);
     const y = 0.36 + t * 0.80;
     const stemR = 0.026 * (1 - t * 0.45);
-    const reach = 0.135 * (1 - t * 0.48);
-    const budH = 0.086 * (1 - t * 0.24);
-    const budW = 0.044 * (1 - t * 0.34);
+    const reach = 0.145 * (1 - t * 0.46);
+    const budH = 0.103 * (1 - t * 0.22);
+    const budW = 0.057 * (1 - t * 0.32);
     const shade = 0.52 + t * 0.48;
     const swayX = Math.sin(t * 1.7) * 0.032;
     const buds = tier >= 5 ? 3 : 4;
@@ -184,9 +209,9 @@ function spikeGeometry(): THREE.InstancedBufferGeometry {
   }
   // Delicate pointed crown bud at the raceme tip.
   const topSwayX = Math.sin(1.7) * 0.032;
-  const crownTop: Vec3 = [topSwayX, 1.33, 0];
-  pushTri(model, 0.98, [topSwayX - 0.028, 1.21, 0], [topSwayX + 0.028, 1.21, 0], crownTop, [-0.55, 0.84, 0], [0.55, 0.84, 0], [0, 1, 0]);
-  pushTri(model, 0.98, [topSwayX, 1.21, -0.028], [topSwayX, 1.21, 0.028], crownTop, [0, 0.84, -0.55], [0, 0.84, 0.55], [0, 1, 0]);
+  const crownTop: Vec3 = [topSwayX, 1.35, 0];
+  pushTri(model, 0.98, [topSwayX - 0.035, 1.21, 0], [topSwayX + 0.035, 1.21, 0], crownTop, [-0.55, 0.84, 0], [0.55, 0.84, 0], [0, 1, 0]);
+  pushTri(model, 0.98, [topSwayX, 1.21, -0.035], [topSwayX, 1.21, 0.035], crownTop, [0, 0.84, -0.55], [0, 0.84, 0.55], [0, 1, 0]);
   // Slender visible green stem running through the raceme + two fine basal leaves.
   pushTri(model, 0, [-0.016, 0, 0], [0.016, 0, 0], [topSwayX, 1.18, 0]);
   pushTri(model, 0, [0, 0, -0.016], [0, 0, 0.016], [topSwayX, 1.18, 0]);
@@ -226,6 +251,7 @@ export class Grass {
   private readonly first = uniform(new THREE.Color(OWN_GREENS[0]));
   private readonly second = uniform(new THREE.Color(OWN_GREENS[1]));
   private readonly blooms = [uniform(new THREE.Color(OWN_BLOOMS[0])), uniform(new THREE.Color(OWN_BLOOMS[1]))] as const;
+  private readonly sunDirection = uniform(new THREE.Vector3(-0.4, 0.53, 0.74).normalize());
   private blooming: Palette['flowers'] | undefined;
   private readonly snow = uniform(0);
   private readonly lush = uniform(0);
@@ -287,7 +313,7 @@ export class Grass {
     const patchMix = smoothstep(0.24, 0.78, broad.mul(0.42).add(broad2.mul(0.38)).add(middle.mul(0.20)));
     const groundTone = mix(this.first, this.second, patchMix);
     const patchShift = mix(vec3(0.88, 0.93, 0.86), vec3(1.10, 1.06, 0.92), smoothstep(0.25, 0.75, broad2));
-    const rootColor = groundTone.mul(vec3(0.54, 0.60, 0.50));
+    const rootColor = groundTone.mul(vec3(0.46, 0.52, 0.42));
     const tipColor = mix(groundTone, this.second, 0.64).mul(vec3(1.18, 1.16, 0.90)).mul(patchShift);
     const midDist = smoothstep(float(8), float(34), away);
     const farDist = smoothstep(float(28), float(62), away);
@@ -296,13 +322,21 @@ export class Grass {
     const green = mix(warmMidGreen, groundTone.mul(0.88), farDist.mul(0.16));
     const snowMask = smoothstep(0.34, 0.94, blade.mul(0.55).add(this.snow.mul(0.78))).mul(smoothstep(0, 0.12, this.snow));
     material.colorNode = mix(green, vec3(0.82, 0.86, 0.92), snowMask);
-    // Subtle warm bounce and soft tip translucency scaled by meadow lushness so shadows remain crisp and atmospheric.
+    // Sun/view-dependent subsurface scattering (SSS) + warm bounce so sunlit grass tips glow with velvet transmission.
     const emissiveScale = smoothstep(0.0, 0.45, this.lush).mul(float(1).sub(snowMask.mul(0.9)));
-    const warmBounce = this.first.rgb.mul(vec3(0.10, 0.11, 0.075)).mul(blade.mul(0.5).add(0.5));
-    const tipTranslucency = tipColor.mul(vec3(0.036, 0.034, 0.018)).mul(smoothstep(0.52, 1.0, blade));
+    const viewDir = normalize(cameraPosition.sub(foot));
+    const backLight = pow(max(float(0), dot(viewDir, this.sunDirection.negate())), float(2.5));
+    const bladeSq = blade.mul(blade);
+    const warmBounce = this.first.rgb.mul(vec3(0.095, 0.105, 0.07)).mul(blade.mul(0.5).add(0.5));
+    const sssTint = mix(tipColor, vec3(0.95, 0.84, 0.36), 0.42);
+    const tipTranslucency = sssTint.mul(backLight.mul(0.28).add(0.045)).mul(bladeSq);
     material.emissiveNode = warmBounce.add(tipTranslucency).mul(emissiveScale);
-    // Upward normal so shadows drape smoothly across the meadow carpet without spiky faceting.
-    material.normalNode = transformNormalToView(vec3(0, 1, 0)).normalize();
+    // Rotate soft clump-center radial normal by instance yaw for silky directional sheen without harsh faceting.
+    const gnx = normalGeometry.x;
+    const gny = normalGeometry.y;
+    const gnz = normalGeometry.z;
+    const grassNormal = vec3(gnx.mul(c).add(gnz.mul(s)), gny, gnz.mul(c).sub(gnx.mul(s)));
+    material.normalNode = transformNormalToView(grassNormal).normalize();
     return material;
   }
 
@@ -320,20 +354,22 @@ export class Grass {
     const fade = smoothstep(FLOWER_REACH, FLOWER_REACH * 0.62, distance(cameraPosition, foot));
     const size = place.w.mul(fade);
     if (index === 0) {
-      // Tilt each single blossom at varied 3D pitch (18°..45°) around its head pivot before random yaw rotation.
+      // Tilt each camomile blossom at varied 3D pitch (10°..39°) around its head pivot before random yaw rotation.
       const isHead = step(0.1, part);
-      const pitch = mix(float(0.314), float(0.785), tone2).mul(isHead);
+      const pitch = mix(float(0.18), float(0.68), tone2).mul(isHead);
       const cp = cos(pitch);
       const sp = sin(pitch);
       const hy = y.sub(PETAL_HEAD_Y);
       const ty = hy.mul(cp).sub(z.mul(sp)).add(PETAL_HEAD_Y);
       const tz = hy.mul(sp).add(z.mul(cp));
-      const sway = y.mul(tone.sub(0.5)).mul(0.14);
+      const sway = y.mul(tone.sub(0.5)).mul(0.12);
       material.positionNode = vec3(x.mul(c).add(tz.mul(s)).add(sway), ty, tz.mul(c).sub(x.mul(s))).mul(size).add(foot);
       const nx = normalGeometry.x;
       const ny = normalGeometry.y;
       const nz = normalGeometry.z;
-      const petalNormal = vec3(nx.mul(c).add(nz.mul(s)), ny, nz.mul(c).sub(nx.mul(s)));
+      const nyp = ny.mul(cp).sub(nz.mul(sp));
+      const nzp = ny.mul(sp).add(nz.mul(cp));
+      const petalNormal = vec3(nx.mul(c).add(nzp.mul(s)), nyp, nzp.mul(c).sub(nx.mul(s)));
       material.normalNode = transformNormalToView(petalNormal).normalize();
     } else {
       const sway = y.mul(tone.sub(0.5)).mul(0.24);
@@ -347,14 +383,12 @@ export class Grass {
     }
     const stemGreen = mix(this.first, this.second, 0.25).mul(0.62);
     const bloomColor = this.blooms[index];
-    const petalTint = bloomColor.rgb.mul(mix(vec3(0.91, 0.88, 0.84), vec3(1.1, 1.06, 1.0), tone2));
-    const warmCenter = mix(vec3(0.78, 0.62, 0.34), bloomColor.rgb.mul(1.08), 0.35);
-    const innerPetal = mix(warmCenter, petalTint, 0.65);
-    const petalGrad = mix(
-      warmCenter,
-      mix(innerPetal, petalTint, smoothstep(0.64, 0.96, part)),
-      smoothstep(0.42, 0.72, part)
-    );
+    const goldCore = vec3(HONEY_GOLD.r, HONEY_GOLD.g, HONEY_GOLD.b);
+    const domeColor = mix(goldCore.mul(1.16), goldCore.mul(0.84), smoothstep(0.36, 0.49, part));
+    const petalTint = bloomColor.rgb.mul(mix(vec3(0.92, 0.89, 0.85), vec3(1.06, 1.03, 0.98), tone2));
+    const petalBase = mix(goldCore.mul(0.95), petalTint, 0.58);
+    const petalBody = mix(petalBase, petalTint, smoothstep(0.56, 0.88, part));
+    const petalGrad = mix(domeColor, petalBody, smoothstep(0.47, 0.57, part));
     // Grounded palette-driven spire gradient: deeper moody base rising into sunlit upper florets.
     const tipGrad = smoothstep(0.34, 1.22, y);
     const budShade = smoothstep(0.46, 0.98, part);
@@ -362,12 +396,12 @@ export class Grass {
     const spireCol = bloomColor.rgb.mul(spireLift).mul(mix(vec3(0.90, 0.88, 0.94), vec3(1.08, 1.05, 1.1), tone));
     const spikeAo = tipGrad.mul(0.42).add(0.64);
     const flowerColor = index === 0 ? petalGrad : spireCol.mul(spikeAo);
-    const petalMask = smoothstep(0.05, 0.35, part);
+    const petalMask = smoothstep(0.05, 0.32, part);
     material.colorNode = mix(stemGreen, flowerColor, petalMask);
     const emissiveScale = smoothstep(0.0, 0.45, this.lush);
     material.emissiveNode =
       index === 0
-        ? bloomColor.rgb.mul(0.052).mul(petalMask).mul(emissiveScale)
+        ? petalGrad.mul(0.044).mul(petalMask).mul(emissiveScale)
         : bloomColor.rgb.mul(0.062).mul(petalMask).mul(tipGrad.mul(0.55).add(0.45)).mul(emissiveScale);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
@@ -391,6 +425,10 @@ export class Grass {
         bloom.value.set(hex);
       }
     });
+  }
+
+  public setSun(dir: THREE.Vector3): void {
+    this.sunDirection.value.copy(dir).normalize();
   }
 
   public setLook(amount: number, snow: number, palette: Palette | null = null): void {
@@ -462,26 +500,32 @@ export class Grass {
       const x = tufts[i * TUFT] as number;
       const z = tufts[i * TUFT + 1] as number;
       const wave = driftWave(x, z);
-      // Organic continuous scatter of lush blush-pink blossoms woven densely through the upper grass tips.
-      if (petals.planted < PETAL_MOST) {
-        const chance = Math.min(0.46, 0.11 + Math.max(0, wave + 0.76) * 0.26);
+      // Tiny organic 2–3 head camomile meadow drifts nestled into the grass tips.
+      if (petals.planted < PETAL_MOST - 3) {
+        const chance = Math.min(0.20, 0.048 + Math.max(0, wave + 0.76) * 0.115);
         if (random() < chance) {
-          const px = x + (random() - 0.5) * 0.55;
-          const pz = z + (random() - 0.5) * 0.55;
-          if (!clear(px, pz)) {
-            const size = 0.29 + random() * 0.26;
+          const heads = 2 + (random() < 0.48 ? 1 : 0);
+          for (let h = 0; h < heads && petals.planted < PETAL_MOST; h += 1) {
+            const a = random() * Math.PI * 2;
+            const r = h === 0 ? random() * 0.14 : 0.06 + Math.sqrt(random()) * 0.22;
+            const px = x + Math.cos(a) * r;
+            const pz = z + Math.sin(a) * r;
+            if (clear(px, pz)) continue;
+            const size = 0.24 + random() * 0.20;
             petals.places.array.set([px, pz, land.at(px, pz), size], petals.planted * TUFT);
             petals.planted += 1;
           }
         }
       }
-      // Upright shaded lavender lupine spires in natural 5–9 stem drifts of varied heights.
-      if (spikes.planted < SPIKE_MOST - 9 && (wave < -0.26 || (wave > -0.02 && wave < 0.28))) {
-        if (random() < 0.042) {
-          const clump = 5 + Math.floor(random() * 5);
+      // Fuller Drusniel heather-plum spires in cozy 5–8 stem groups in the foreground & midground.
+      if (spikes.planted < SPIKE_MOST - 8 && (wave < -0.26 || (wave > -0.02 && wave < 0.28))) {
+        const distSq = x * x + z * z;
+        const nearBoost = distSq < 900 ? 1.35 : 1.0;
+        if (random() < 0.046 * nearBoost) {
+          const clump = 5 + Math.floor(random() * 4);
           for (let k = 0; k < clump && spikes.planted < SPIKE_MOST; k += 1) {
             const a = random() * Math.PI * 2;
-            const r = 0.06 + Math.sqrt(random()) * 0.48;
+            const r = 0.05 + Math.sqrt(random()) * 0.42;
             const sx = x + Math.cos(a) * r;
             const sz = z + Math.sin(a) * r;
             if (clear(sx, sz)) continue;
