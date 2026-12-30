@@ -31,7 +31,8 @@ function slopeDrop(a, b, deck, size) {
 function eavesTrim(kit, face, surface, deck) {
   const span = face.span(1);
   const segments = Math.max(2, Math.ceil(span / 1.6));
-  const edge = Array.from({ length: segments + 1 }, (_, index) => lowered(face.point(index / segments, 1), deck + FASCIA_HEIGHT / 2 - 0.02 + (kit.random() * 2 - 1) * craft.character.jointDrift));
+  const drift = Math.min(0.015, craft.character.jointDrift);
+  const edge = Array.from({ length: segments + 1 }, (_, index) => lowered(face.point(index / segments, 1), deck + FASCIA_HEIGHT / 2 - 0.06 + (kit.random() * 2 - 1) * drift));
   kit.add('wood', beamBetween(edge[0], edge.at(-1), FASCIA_THICKNESS, { depth: FASCIA_HEIGHT, side: face.outward, via: edge.slice(1, -1) }));
   const inner = Math.max(0, surface.wallRatio - 0.03);
   const count = Math.max(2, Math.round(span / RAFTER_SPACING));
@@ -51,7 +52,7 @@ function vergeTrim(kit, face, deck) {
   for (const s of [0, 1]) {
     const edge = Array.from({ length: steps + 1 }, (_, step) => face.point(s, step / steps));
     // One board, bent as the roof is: it hangs as low as its steepest stretch asks.
-    const drop = Math.max(...edge.slice(1).map((point, step) => slopeDrop(edge[step], point, deck, FASCIA_HEIGHT))) - 0.03;
+    const drop = Math.max(...edge.slice(1).map((point, step) => slopeDrop(edge[step], point, deck, FASCIA_HEIGHT))) - 0.05;
     const line = edge.map((point) => lowered(point, drop));
     kit.add('wood', beamBetween(line[0], line.at(-1), FASCIA_THICKNESS, {
       depth: FASCIA_HEIGHT,
