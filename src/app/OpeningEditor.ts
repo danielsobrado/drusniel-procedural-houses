@@ -102,6 +102,9 @@ export class OpeningEditor {
       this.clickFrom = null;
       this.cancel();
     });
+    this.canvas.addEventListener('lostpointercapture', (event) => {
+      if (event.pointerId === this.drag?.pointerId) this.cancel();
+    });
     // Once a frame: build the next drag step and update hover at most once per frame (never per mousemove).
     stage.tasks.add(() => {
       if (this.hoverDirty && !this.drag) {
@@ -253,6 +256,11 @@ export class OpeningEditor {
     if (!opening || !spot) return;
     const base = this.host.project();
     this.drag = { pointerId: event.pointerId, grip, opening, base, from: [spot.along, spot.up], asked: base, moved: false };
+    try {
+      this.canvas.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic or non-capturable pointer events still end on window pointerup.
+    }
     this.stage.controls.enabled = false;
     this.start = [event.clientX, event.clientY];
     this.point(null);
@@ -299,7 +307,9 @@ export class OpeningEditor {
   }
 
   private end(): void {
+    const id = this.drag?.pointerId;
     this.drag = null;
+    if (id !== undefined && this.canvas.hasPointerCapture(id)) this.canvas.releasePointerCapture(id);
     this.stage.controls.enabled = true;
   }
 

@@ -113,6 +113,17 @@ export class LabStage {
     this.controls.maxDistance = 260;
     this.controls.autoRotateSpeed = TURN_SPEED;
     this.controls.addEventListener('change', () => this.look());
+    // Forward wheel events over stage handles/overlays (not scrollable panels/bars) so scroll-to-zoom never goes dead.
+    host.addEventListener('wheel', (event) => {
+      if (event.target === canvas || !this.controls.enabled) return;
+      if (event.target instanceof Element && event.target.closest('.sheet, .popover, .dialog, .paint-bar, .wall-bar, .quick-bar, .compare-bar, .topbar')) return;
+      event.preventDefault();
+      canvas.dispatchEvent(new WheelEvent('wheel', {
+        deltaX: event.deltaX, deltaY: event.deltaY, deltaZ: event.deltaZ, deltaMode: event.deltaMode,
+        clientX: event.clientX, clientY: event.clientY, ctrlKey: event.ctrlKey, shiftKey: event.shiftKey, altKey: event.altKey, metaKey: event.metaKey,
+        bubbles: false, cancelable: true
+      }));
+    }, { passive: false });
     this.rig = new CameraRig(this.camera, this.controls, () => this.look());
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
