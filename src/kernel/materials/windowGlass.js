@@ -1,3 +1,4 @@
+import { craft } from '../craft/settings.generated.js';
 import {
   Fn, attribute, abs, cameraPosition, color, dot, float, floor, fract, fwidth, max, min, mix, normalGeometry, normalWorld, normalize,
   positionGeometry, positionWorld, reflect, sin, smoothstep, step, uv, vec2, vec3,
@@ -71,8 +72,12 @@ export function glazeWindowRecess(recess, weather, shafts = null) {
   const glass = lead.oneMinus().mul(piece.mul(0.6).add(0.7)).mul(water.oneMinus());
   const lamp = Fn((builder) => builder.hasGeometryAttribute('houseLamp') ? attribute('houseLamp','float') : float(1))();
   const sky = PANE_DAY_GLOW.add(skyInPanes(piece, dusk));
-  const lit = WINDOW_GLOW.mul(roomBehind()).mul(lamp);
-  const warmth = max(dusk.mul(dusk), weather.amber.mul(fireByDay()));
+  // Reuse the daytime fire field so the same bays stay occupied through dusk.
+  const fire = fireByDay();
+  const occupied = mix(float(craft.character.roomFloor), float(1), fire);
+  const evening = mix(float(1), occupied, dusk.mul(weather.heraldry));
+  const lit = WINDOW_GLOW.mul(roomBehind()).mul(lamp).mul(evening);
+  const warmth = max(dusk.mul(dusk), weather.amber.mul(fire));
   const light = mix(sky, lit, warmth);
   recess.emissiveNode = light.mul(mix(vec3(1), vec3(0.32, 0.89, 1.26), enamel)).mul(glass);
   if (shafts) clearGlass(recess, { weather, shafts, lead, water });

@@ -1,3 +1,5 @@
+import { distanceBake } from '../WorkshopGeometryMode.js';
+import { craft } from '../../craft/settings.generated.js';
 import { shapeChoice } from './ShapeValidation.js';
 import { shapeRandom } from './ShapeMesh.js';
 
@@ -35,32 +37,46 @@ export function shapeBoardTone(recipe, plan, key) {
 }
 
 /** One log between two places on a wall: a rounded front that keeps to the wall's curve. */
-export function addShapeLog(mesh, surface, { u0, u1, low, high, offset, color, thick = 1, ends = [false, false], shift = 0 }) {
-  const across = (u, side, step) => {
-    const angle = (Math.PI * step) / ROUND, middle = (low[side] + high[side]) / 2, half = (high[side] - low[side]) / 2;
-    const sine = Math.sin(angle), cosine = -Math.cos(angle);
-    const place = surface.point(u, middle + half * cosine, offset + LOG_BELLY * thick * sine);
+export function addShapeLog(mesh, surface, { u0, u1, low, high, offset, color, thick = 1, ends = [false, false], shift = 0, detail = 2 }) {
+  if (distanceBake()) {
+    const depth = offset + craft.bake.logDepth * thick * 0.64;
+    const corners = [[u0, low[0], 0], [u1, low[1], 0], [u1, high[1], 1], [u0, high[0], 1]];
+    if (!surface.clockwise) corners.reverse();
+    mesh.quad(...corners.map(([u,y]) => surface.point(u,y,depth)), color,
+      corners.map(([u,,t]) => [u / craft.bake.logLength + shift, t]));
+    return;
+  }
+  const sides = detail >= 2 ? ROUND : craft.distance.logSides;
+  const ring = (u, side) => {
+    const middle = (low[side] + high[side]) / 2, half = (high[side] - low[side]) / 2;
     const foot = surface.point(u, middle, offset), out = surface.point(u, middle, offset + 1);
     const flat = Math.hypot(out[0] - foot[0], out[2] - foot[2]) || 1;
-    return {
-      place, normal: [((out[0] - foot[0]) / flat) * sine, cosine, ((out[2] - foot[2]) / flat) * sine],
-      uv: [((angle * half) / Math.PI) * 3 + shift, u + shift * 7],
-    };
+    const nx = (out[0] - foot[0]) / flat, nz = (out[2] - foot[2]) / flat;
+    return Array.from({ length: sides + 1 }, (_, step) => {
+      const angle = Math.PI * step / sides;
+      const sine = Math.sin(angle), cosine = -Math.cos(angle);
+      return {
+        place: surface.point(u, middle + half * cosine, offset + LOG_BELLY * thick * sine),
+        normal: [nx * sine, cosine, nz * sine],
+        uv: [((angle * half) / Math.PI) * 3 + shift, u + shift * 7],
+      };
+    });
   };
+  const rings = [ring(u0, 0), ring(u1, 1)];
   const wind = (points) => (surface.clockwise ? points : points.toReversed());
   const quad = (points, tone, smooth = true) => {
     const turned = wind(points);
     mesh.quad(...turned.map((v) => v.place), tone, turned.map((v) => v.uv), smooth ? turned.map((v) => v.normal) : undefined);
   };
-  for (let step = 0; step < ROUND; step++) {
+  for (let step = 0; step < sides; step++) {
     // Rain and light reach the belly of a log; the seam between two stays dark.
-    const shade = 0.62 + 0.38 * Math.sin((Math.PI * (step + 0.5)) / ROUND);
-    quad([across(u0, 0, step), across(u1, 1, step), across(u1, 1, step + 1), across(u0, 0, step + 1)], color.map((v) => v * shade));
+    const shade = 0.62 + 0.38 * Math.sin((Math.PI * (step + 0.5)) / sides);
+    quad([rings[0][step], rings[1][step], rings[1][step + 1], rings[0][step + 1]], color.map((v) => v * shade));
   }
-  for (const [side, u] of [[0, u0], [1, u1]]) {
+  for (const side of [0, 1]) {
     if (!ends[side]) continue;
-    const rim = Array.from({ length: ROUND + 1 }, (_, step) => across(u, side, step).place);
-    for (let step = 1; step < ROUND; step++) {
+    const rim = rings[side].map(v => v.place);
+    for (let step = 1; step < sides; step++) {
       const points = side ? [rim[0], rim[step], rim[step + 1]] : [rim[0], rim[step + 1], rim[step]];
       mesh.triangle(...wind(points), color.map((v) => v * 0.9));
     }

@@ -1,25 +1,27 @@
+import { distanceBake } from '../WorkshopGeometryMode.js';
+import { mapRoofCourses, roofRelief } from './RoofRelief.js';
+import { repairField, ridgeCrest } from '../../craft/RoofCharacter.js';
+import { ShapeMesh } from '../shapes/ShapeMesh.js';
 import { detailedEnvelope, runoff, shadeVertices } from '../../craft/Weathering.js';
 import { craft } from '../../craft/settings.generated.js';
 import * as THREE from 'three/webgpu';
 import {
   applyWorkshopProjectedUv,
-  beveledBox,
   normalizeGeometry,
   quarterTurnUv,
 } from '../ProceduralWorkshopGeometry.js';
 import { hasLaidTiles } from '../ProceduralWorkshopMaterials.js';
 import { beamBetween, facadeBeam, facadeAt } from './HouseFacade.js';
 import { createRoofSurface } from './HouseRoofSurface.js';
+import { roofCourses } from './RoofCourses.js';
+export { TILES_PER_ROOF } from './RoofCourses.js';
 import { addRoofTrim } from './HouseRoofTrim.js';
 
 const DECK_THICKNESS = 0.12;
-export const TILES_PER_ROOF = 900;
-const TILE_WIDTH = 0.3;
-const TILE_COURSE = 0.3;
 const TILE_THICKNESS = 0.07;
 /** Metres between two tiles, and how unevenly a tiler lays them: the joint and the lower edge as shares of a tile, and the turn.
  * One in so many has slipped. */
-const TILE_GAP = 0.013, TILE_JOINT = 0.13, TILE_DROP = 0.17, TILE_SKEW = 0.07, TILE_SLIPS = 16;
+const TILE_GAP = 0.006, TILE_JOINT = 0.13, TILE_DROP = 0.17, TILE_SKEW = 0.055, TILE_SLIPS = 16;
 
 /**
  * Triangulate a (columns+1) × (rows+1) point grid, wound so its normals face
@@ -44,7 +46,7 @@ function gridGeometry(points, columns, rows, outward) {
     a.fromArray(positions, indices[index] * 3);
     b.fromArray(positions, indices[index + 1] * 3);
     c.fromArray(positions, indices[index + 2] * 3);
-    total.add(new THREE.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a)));
+    total.add(b.sub(a).cross(c.sub(a)));
   }
   if (total.dot(new THREE.Vector3(...outward)) < 0) {
     for (let index = 0; index < indices.length; index += 3) {
@@ -123,6 +125,7 @@ function deckGeometries(face, rows, columns, gabled) {
     gridGeometry(bottom, columns, rows, [0, -1, 0]),
     rimGeometry(eaveEdge, face.outward),
   ];
+  if (distanceBake()) mapRoofCourses(result[0], face);
   if (face.shed) result.push(rimGeometry(top.slice(0, columns + 1), face.outward.map((v) => -v)));
   if ((gabled || face.shed) && face.kind === 'side') {
     for (const column of [0, columns]) {
@@ -151,12 +154,11 @@ function faceBasis(face, s, r, span) {
   return { position: p, basis: new THREE.Matrix4().makeBasis(x, y, z), normal: y };
 }
 
-/** One tile a metre wide, its lower corners worn round and its lip a little bowed. It lies on y with the lip toward +z. */
+/** One tile a metre wide, its lower corners worn off. It lies on y with the lip toward +z. */
 function tileBlank(depth) {
   const bevel = 0.02, half = depth / 2 - bevel, wide = 0.5 - bevel;
   const shape = new THREE.Shape([
-    [-wide, half], [-wide, -half + 0.03], [-wide + 0.055, -half + 0.008], [-0.12, -half - 0.004],
-    [0.16, -half - 0.006], [wide - 0.075, -half + 0.004], [wide, -half + 0.024], [wide, half],
+    [-wide, half], [-wide, -half + 0.02], [-wide + 0.026, -half + 0.002], [wide - 0.034, -half - 0.003], [wide, -half + 0.017], [wide, half],
   ].map(([x, y]) => new THREE.Vector2(x, y)));
   const geometry = new THREE.ExtrudeGeometry(shape, { depth: TILE_THICKNESS - bevel * 2, steps: 1, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1 });
   geometry.translate(0, 0, bevel - TILE_THICKNESS / 2).rotateX(-Math.PI / 2);
@@ -164,15 +166,17 @@ function tileBlank(depth) {
 }
 
 /** Individual overlapping tiles, sized so each roof stays inside its budget. */
-function addTiles(kit, faces, slantLength) {
-  const estimate = faces.reduce((sum, face) => (
-    sum + Math.ceil(slantLength / TILE_COURSE) * Math.ceil(face.span(0.5) / TILE_WIDTH)
-  ), 0);
-  const scale = Math.max(1, Math.sqrt(estimate / TILES_PER_ROOF));
-  const course = TILE_COURSE * scale;
-  const width = TILE_WIDTH * scale;
-  const rows = Math.max(3, Math.round(slantLength / course));
+function addTiles(kit, faces, slantLength, { rows, width }) {
+  const wobble = new THREE.Matrix4();
+  const angles = new THREE.Euler();
+  const size = new THREE.Vector3(1, 1, 1);
+  const offset = new THREE.Vector3();
+  // All tiles on a roof come from one mould. Copy only its buffers before laying and tinting.
+  const blank = tileBlank(slantLength / rows * 1.55);
+  const detailed = detailedEnvelope(kit.recipe);
+  const age = kit.recipe.age ?? kit.recipe.weathering ?? 0.4;
   for (const face of faces) {
+    const repair = repairField(kit.recipe, [kit.path, face.kind, face.sign], age);
     for (let row = 0; row < rows; row += 1) {
       const r = (row + 0.5) / rows;
       const span = face.span(r);
@@ -181,49 +185,37 @@ function addTiles(kit, faces, slantLength) {
       const joints = [0];
       for (let joint = row % 2 === 0 ? 1 : 0.5; joint < count - 0.25; joint += 1) joints.push((joint + (kit.random() - 0.5) * TILE_JOINT) / count);
       joints.push(1);
-      // All tiles in a course come from one mould. Copy only its buffers before laying and tinting.
-      const blank = tileBlank(slantLength / rows * 1.55);
       for (let column = 0; column + 1 < joints.length; column += 1) {
         const s = (joints[column] + joints[column + 1]) / 2;
         const wide = Math.max(0.05, (joints[column + 1] - joints[column]) * span - TILE_GAP);
         const { position, basis, normal } = faceBasis(face, s, r, span);
         const tile = new THREE.BufferGeometry().copy(blank);
         const slipped = row + 1 < rows && kit.random() * TILE_SLIPS < 1 ? 0.16 : 0;
-        tile.scale(wide, 1, 1).translate(0, 0, ((kit.random() - 0.5) * TILE_DROP + slipped) * slantLength / rows);
-        const wobble = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(
+        const drop = ((kit.random() - 0.5) * TILE_DROP + slipped) * slantLength / rows;
+        wobble.makeRotationFromEuler(angles.set(
           -0.055 - kit.random() * 0.075,
           (kit.random() - 0.5) * TILE_SKEW + slipped * 0.4,
           (kit.random() - 0.5) * 0.045,
         ));
-        tile.applyMatrix4(basis.multiply(wobble));
-        const damp = detailedEnvelope(kit.recipe) ? runoff(kit.recipe.seed,s*span,r,kit.recipe.age ?? 0.4) : 0;
-        tile.translate(...position.addScaledVector(normal, TILE_THICKNESS / 2 + 0.012 + damp*craft.wear.tileLift).toArray());
+        basis.multiply(wobble);
+        const fresh = repair((s - 0.5) * span, rows - 1 - row);
+        const damp = detailed && !fresh ? runoff(kit.recipe.seed, s * span, r, age) : 0;
+        offset.set(0, 0, drop).applyMatrix4(basis);
+        position.add(offset).addScaledVector(normal, TILE_THICKNESS / 2 + 0.012 + damp * craft.wear.tileLift);
+        tile.applyMatrix4(basis.scale(size.set(wide, 1, 1)).setPosition(position));
         kit.shade(tile,'roof',1-r);
-        if (damp) shadeVertices(tile,() => damp);
+        if (fresh) {
+          const color = tile.attributes.color;
+          if (color) for (let i = 0; i < color.count; i++) {
+            color.setXYZ(i, color.getX(i) * (1 + fresh), color.getY(i) * (1 + fresh * 0.72), color.getZ(i) * (1 + fresh * 0.38));
+          }
+        } else if (damp) shadeVertices(tile, () => damp);
         kit.add('roof',tile);
         kit.stats.roofTiles += 1;
       }
-      blank.dispose();
     }
   }
-}
-
-/** Thin battens across each face, standing in for tile courses at the plainest detail. */
-function addBattens(kit, faces, slantLength) {
-  const rows = Math.max(4, Math.round(slantLength / 0.34));
-  for (const face of faces) {
-    for (let row = 1; row < rows; row += 1) {
-      const r = row / rows;
-      const segments = 4;
-      for (let index = 0; index < segments; index += 1) {
-        const lift = (s) => {
-          const { position, normal } = faceBasis(face, s, r, face.span(r));
-          return position.addScaledVector(normal, 0.025).toArray();
-        };
-        kit.add('roof', beamBetween(lift(index / segments), lift((index + 1) / segments), 0.1, { depth: 0.045 }));
-      }
-    }
-  }
+  blank.dispose();
 }
 
 function ridgeCaps(kit, surface) {
@@ -239,6 +231,11 @@ function ridgeCaps(kit, surface) {
     kit.add('roof', beamBetween(points[index - 1], points[index], 0.2, { depth: 0.16 }));
   }
   if (hipRun <= 1e-3) return;
+  if (detailedEnvelope(kit.recipe) && ridgeHalf * 2 >= craft.character.ridgeMin) {
+    const crest = new ShapeMesh();
+    ridgeCrest(crest, kit.recipe, kit.path, points[0], points.at(-1));
+    kit.add('metal', crest.geometry());
+  }
   for (const end of [-1, 1]) {
     for (const side of [-1, 1]) {
       let previous = null;
@@ -366,7 +363,9 @@ export function buildRoof(kit, spec, options = {}) {
 function layRoof(kit, spec, { gableEnds = { start: 'plaster', end: 'plaster' }, gableFrame = false } = {}) {
   // A hand-built ridge is never quite straight: a few centimetres of settle
   // unless the design asks for its own sag.
-  const sag = spec.sag ?? (0.04 + kit.random() * 0.08) * Math.min(1.5, (spec.x1 - spec.x0 + spec.z1 - spec.z0) / 12);
+  const span = Math.min(1.5, (spec.x1 - spec.x0 + spec.z1 - spec.z0) / 12);
+  const settle = craft.groups.envelope ? craft.character.settle * (kit.recipe.age ?? kit.recipe.weathering ?? 0.4) : 0;
+  const sag = spec.sag ?? Math.min(spec.rise * 0.15, (0.04 + kit.random() * 0.08 + settle) * span);
   const surface = createRoofSurface({ ...spec, sag });
   kit.roofs.push(surface);
   const { faces, gabled } = roofFaces(surface);
@@ -397,7 +396,8 @@ function dressRoof(kit, surface, faces, { gabled, gableEnds }) {
     ? Math.hypot(surface.run, surface.rise * surface.run / (2 * surface.halfDepth))
     : Math.hypot(surface.eaves, surface.rise * surface.eaves / surface.halfDepth);
   // Wings and dormers share the house's budget: past it, a roof is laid in battens.
-  if (hasLaidTiles(kit.recipe) && kit.stats.roofTiles < TILES_PER_ROOF * 2) addTiles(kit, faces, slantLength);
-  else addBattens(kit, faces, slantLength);
+  const courses = hasLaidTiles(kit.recipe) && roofCourses(faces, slantLength, kit.stats.roofTiles);
+  if (courses) addTiles(kit, faces, slantLength, courses);
+  else if (!distanceBake()) kit.add('roof', roofRelief(faces, slantLength, faceBasis));
   addRoofTrim(kit, surface, faces, { gabled, gableEnds, deck: DECK_THICKNESS });
 }

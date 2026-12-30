@@ -30,6 +30,7 @@ const WALL_TURN = Math.PI / 32;
 /** Colour, against the face: fresh stone in the cuts, shade in the joint, and one dressed plane against the next. */
 const FRESH = 0.16, JOINT_SHADE = 0.42, PLANE_TONE = 0.07;
 
+const EMPTY = Object.freeze([]);
 const FACE = 0, CUT = 1;
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -52,6 +53,11 @@ function behind(polygon, plane) {
   let cut = 0;
   while (cut < count && nx * polygon[cut][0] + ny * polygon[cut][1] + nz * polygon[cut][2] <= offset) cut += 1;
   if (cut === count) return polygon;
+  if (!cut) {
+    let inside = 1;
+    while (inside < count && nx * polygon[inside][0] + ny * polygon[inside][1] + nz * polygon[inside][2] > offset) inside++;
+    if (inside === count) return EMPTY;
+  }
   const kept = [];
   let from = polygon[count - 1], before = nx * from[0] + ny * from[1] + nz * from[2] - offset;
   for (let index = 0; index < count; index += 1) {
@@ -148,9 +154,11 @@ function cutsOf(half, { random, wear, closedBack }) {
  * @param {{ x?: boolean, up?: boolean, down?: boolean }} [stone.joints] sides that lie against a neighbour; one with
  *   neighbours left and right has its back in the wall, and no work is spent on that
  * @param {boolean} [stone.frayed] whether the borders of its cuts are broken up, which doubles its triangles
+ * @param {number} [stone.edgeStep] maximum spacing along exposed cuts in metres
  * @returns {{ geometry: THREE.BufferGeometry, shade: Float32Array }} `shade` is one factor a vertex, for its colour
  */
-export function wornStone({ corners, depth, position, rotation, seed, index, wear = 1, joints = {}, frayed = true }) {
+export function wornStone({ corners, depth, position, rotation, seed, index, wear = 1, joints = {}, frayed = true, edgeStep = FRAY.step }) {
+  const step = Number.isFinite(edgeStep) ? Math.max(FRAY.step, edgeStep) : FRAY.step;
   const width = (corners[1][0] - corners[0][0] + corners[2][0] - corners[3][0]) / 2;
   const height = (corners[3][1] - corners[0][1] + corners[2][1] - corners[1][1]) / 2;
   const half = [width / 2, height / 2, depth / 2];
@@ -177,7 +185,7 @@ export function wornStone({ corners, depth, position, rotation, seed, index, wea
     for (let at = 0; at < border.length; at += 1) {
       const from = border[at], to = border[(at + 1) % border.length], [dx, dy, dz] = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
       points.push(from);
-      const parts = shown(from) && shown(to) ? Math.ceil(Math.sqrt(dx * dx + dy * dy + dz * dz) / FRAY.step) : 1;
+      const parts = shown(from) && shown(to) ? Math.ceil(Math.sqrt(dx * dx + dy * dy + dz * dz) / step) : 1;
       for (let part = 1; part < parts; part += 1) points.push([from[0] + dx * part / parts, from[1] + dy * part / parts, from[2] + dz * part / parts]);
     }
     return points;

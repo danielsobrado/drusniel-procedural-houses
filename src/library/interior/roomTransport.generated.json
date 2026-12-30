@@ -9,5 +9,10 @@
   "rays": 16,
   "maxLinks": 8,
   "rangeM": 8,
-  "glassTransmission": 0.7
+  "glassTransmission": 0.7,
+  "probes": {
+    "enabled": true,
+    "directionality": 0.35,
+    "secondaryBounce": 0.75
+  }
 }

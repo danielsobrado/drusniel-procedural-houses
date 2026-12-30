@@ -35,11 +35,16 @@ function faceOf(part: OpenPart, offset: number): Face {
 
 /** The three square directions of a block, from its largest faces, or undefined when it has none. */
 function axesOf(faces: readonly Face[]): readonly [Vector, Vector, Vector] | undefined {
-  const largest = [...faces].sort((a, b) => b.area - a.area);
-  const first = largest[0]?.normal;
-  if (!first) return undefined;
-  const second = largest.find(({ normal }) => Math.abs(dot(normal, first)) < SQUARE)?.normal;
-  if (!second) return undefined;
+  let largest: Face | undefined;
+  for (const face of faces) if (!largest || face.area > largest.area) largest = face;
+  if (!largest || !largest.area) return undefined;
+  const first = largest.normal;
+  let perpendicular: Face | undefined;
+  for (const face of faces) {
+    if (face.area > (perpendicular?.area ?? 0) && Math.abs(dot(face.normal, first)) < SQUARE) perpendicular = face;
+  }
+  if (!perpendicular) return undefined;
+  const second = perpendicular.normal;
   const third = unit(cross(first, second));
   return [first, unit(cross(third, first)), third];
 }
@@ -53,7 +58,9 @@ export function writeAsBox(part: OpenPart, piece: readonly number[], writer: Par
   const faces = piece.map((offset) => faceOf(part, offset));
   const axes = axesOf(faces);
   if (!axes) return false;
-  const vertices = [...new Set(piece.flatMap((offset) => [0, 1, 2].map((k) => part.indices[offset + k] as number)))];
+  const unique = new Set<number>();
+  for (const offset of piece) for (let i = 0; i < 3; i++) unique.add(part.indices[offset + i] as number);
+  const vertices = [...unique];
   const place = (vertex: number, from: Float32Array): Vector =>
     [from[vertex * 3] as number, from[vertex * 3 + 1] as number, from[vertex * 3 + 2] as number];
   const low = [Infinity, Infinity, Infinity];
@@ -84,9 +91,13 @@ export function writeAsBox(part: OpenPart, piece: readonly number[], writer: Par
         let like = vertices[0] as number;
         let best = Infinity;
         for (const vertex of vertices) {
-          const at = place(vertex, part.positions);
-          const off = Math.hypot(at[0] - position[0], at[1] - position[1], at[2] - position[2])
-            + (1 - dot(place(vertex, part.normals), normal)) * 100;
+          const at = vertex * 3;
+          const { normals, positions } = part;
+          const penalty = (1 - ((normals[at] as number) * normal[0] + (normals[at + 1] as number) * normal[1]
+            + (normals[at + 2] as number) * normal[2])) * 100;
+          if (penalty >= best) continue;
+          const off = penalty + Math.hypot((positions[at] as number) - position[0],
+            (positions[at + 1] as number) - position[1], (positions[at + 2] as number) - position[2]);
           if (off < best) {
             best = off;
             like = vertex;

@@ -27,10 +27,26 @@ function lengthOf(part: OpenPart, piece: readonly number[]): number {
   return Math.max(...low.map((value, k) => (high[k] as number) - value));
 }
 
-function lighterPart(part: OpenPart, shortest: number): OpenPart {
+interface Piece {
+  readonly triangles: readonly number[];
+  readonly length: number;
+}
+
+/** Private to one generation request. No topology is retained by the mesh cache. */
+export type PieceCache = Map<OpenPart, readonly Piece[]>;
+
+function lighterPart(part: OpenPart, shortest: number, cache: PieceCache): OpenPart {
+  // Preserve the outline and UVs of arched glass. Each level owns transferable buffers.
+  if (part.relief || part.slot === 'recess') return { ...part, positions: part.positions.slice(), normals: part.normals.slice(),
+    indices: part.indices.slice(), uvs: part.uvs && part.uvs.slice(), colors: part.colors && part.colors.slice() };
+  let pieces = cache.get(part);
+  if (!pieces) {
+    pieces = loosePieces(part).map(triangles => ({ triangles, length: lengthOf(part, triangles) }));
+    cache.set(part, pieces);
+  }
   const writer = new PartWriter(part);
-  for (const piece of loosePieces(part)) {
-    if (lengthOf(part, piece) < shortest) continue;
+  for (const { triangles: piece, length } of pieces) {
+    if (length < shortest) continue;
     if (!writeAsBox(part, piece, writer)) for (const offset of piece) writer.keep(offset);
   }
   return writer.finish();
@@ -40,21 +56,27 @@ function lighterPart(part: OpenPart, shortest: number): OpenPart {
  * A house for the middle distance or beyond: blocks lose their bevels, and small loose pieces go.
  * Where the walls are the pieces, as on a castle, the outline would shrink, so there the stones stay.
  */
-export function lighterHouse(parts: readonly OpenPart[], recipe: HouseRecipe, level: Exclude<HouseLevel, 'near'>): readonly OpenPart[] {
+export function lighterHouse(parts: readonly OpenPart[], recipe: HouseRecipe, level: Exclude<HouseLevel, 'near'>, cache: PieceCache = new Map()): readonly OpenPart[] {
   const whole = boundsOf(parts);
   const size = whole.max.map((value, k) => value - (whole.min[k] as number));
   const largest = Math.max(...size);
   const solidWalls = recipe.composition.primitives.length > 0 || recipe.archetype === 'house' || recipe.archetype === 'manor';
   const lighten = (share: number): OpenPart[] => parts
     .filter(({ slot }) => level === 'middle' || !FAR_DROPPED.has(slot))
-    .map((part) => lighterPart(part, part.slot === 'stone' && !solidWalls ? 0 : largest * share))
+    .map((part) => {
+      const keep = part.slot === 'stone' && !solidWalls;
+      return lighterPart(part, keep ? 0 : largest * share, cache);
+    })
     .filter(({ indices }) => indices.length > 0);
   const lighter = lighten(SHORTEST[level]);
-  if (lighter.length === 0) return lighten(0).length > 0 ? lighten(0) : parts;
+  if (lighter.length === 0) {
+    const fallback = lighten(0);
+    return fallback.length ? fallback : parts;
+  }
   const left = boundsOf(lighter);
   const shrunk = [0, 2].some((k) => {
     const lost = Math.max((left.min[k] as number) - (whole.min[k] as number), (whole.max[k] as number) - (left.max[k] as number));
     return lost > Math.max(TOLERANCE_METRES, (size[k] as number) * TOLERANCE);
   });
-  return shrunk ? lighten(SHORTEST.middle) : lighter;
+  return shrunk && level === 'far' ? lighten(SHORTEST.middle) : lighter;
 }

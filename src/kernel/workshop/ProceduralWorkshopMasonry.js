@@ -11,6 +11,7 @@ import {
 import { applyUnitShading, hasImportedAlbedoFamily } from './ProceduralWorkshopMaterials.js';
 import { createRandom, mixSeed } from './ProceduralRandom.js';
 import { shadeVertices } from '../craft/Weathering.js';
+import { craft } from '../craft/settings.generated.js';
 import { wornStone } from './WornStoneGeometry.js';
 import { chippedCorners, toneStone } from './ProceduralWorkshopStoneAgeing.js';
 import { bedAtOpenings, fittedRuns, jointsWithin, ringLength, runEdge } from './ProceduralWorkshopCourseRuns.js';
@@ -85,7 +86,8 @@ export function addStone(target, recipe, params, stableIndex, heightRatio, categ
   const corners = chippedCorners(stoneQuadCorners(recipe, cut, shaped, stableIndex, category), aged?.chip, [params.width, params.height]);
   if (aged?.recess) setBack(shaped, aged.recess);
   const worn = recipe.detail >= WORN_DETAIL
-    ? wornStone({ ...shaped, corners, seed: recipe.seed, index: stableIndex, wear: WEAR_OF[category] ?? 1, joints: params.joints, frayed: recipe.archetype === 'house' })
+    ? wornStone({ ...shaped, corners, seed: recipe.seed, index: stableIndex, wear: WEAR_OF[category] ?? 1, joints: params.joints, frayed: recipe.archetype === 'house',
+      edgeStep: recipe.detail === WORN_DETAIL && params.joints?.x ? craft.character.stoneEdgeStep : undefined })
     : null;
   const stone = applyUnitShading(
     worn?.geometry ?? beveledQuadPrism({

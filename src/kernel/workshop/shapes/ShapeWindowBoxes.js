@@ -33,6 +33,6 @@ export function buildShapeWindowBoxes(plan, meshes, recipe, surface) {
       meshes.inserts.beam(surface.point(u, bottom + 0.015, offset + 0.025), surface.point(u, top - 0.015, offset + 0.025),
         0.03, 0.025, [0.25, 0.27, 0.24]);
     if (recipe.detail < 2) continue;
-    buildShapeWindowGarden(meshes.foliage, surface, { seed: recipe.seed, id: p.id, opening, a, width, top, offset });
+    buildShapeWindowGarden(meshes.foliage, surface, { seed: recipe.seed, variant: recipe.context?.use ?? recipe.variant, id: p.id, opening, a, width, top, offset });
   }
 }

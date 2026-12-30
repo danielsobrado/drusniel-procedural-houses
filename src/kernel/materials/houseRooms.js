@@ -103,7 +103,7 @@ function shaftLight({ beams, count, direction, color, density }) {
 /** Weather that stays out of the rooms. */
 export function sheltered(weather) {
   const out = outdoors();
-  return { ...weather, paint: weather.paint.mul(out), soil: weather.soil.mul(out), snow: weather.snow.mul(out), wet: weather.wet.mul(out), moss: weather.moss.mul(out), grime: weather.grime.mul(out.mul(0.7).add(0.3)) };
+  return { ...weather, exterior: out, paint: weather.paint.mul(out), soil: weather.soil.mul(out), snow: weather.snow.mul(out), wet: weather.wet.mul(out), moss: weather.moss.mul(out), grime: weather.grime.mul(out.mul(0.7).add(0.3)) };
 }
 
 /**

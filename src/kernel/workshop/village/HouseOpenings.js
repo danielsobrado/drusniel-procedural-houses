@@ -46,6 +46,7 @@ function panel(facade, frame, d, depth, { inset = 0, glass = null, leaded = fals
     ? archedPanel({
       width,
       springHeight: Math.max(0.05, frame.springY - frame.bottom - inset),
+      plainGlass: leaded && !glass,
       radius: Math.max(0.05, frame.radius - inset),
       depth,
       position: [frame.u, frame.bottom + inset, d],
@@ -266,7 +267,7 @@ function flowerBox(kit, facade, frame, d, opening) {
   const garden = new ShapeMesh();
   const surface = { point: (u, height, depth) => facadePoint(facade, u, height, depth) };
   buildShapeWindowGarden(garden, surface, {
-    seed: kit.recipe.seed, id: kit.path, opening: { id: opening.key ?? opening.componentId ?? frame.u },
+    seed: kit.recipe.seed, variant: kit.recipe.context?.use ?? kit.recipe.variant, id: kit.path, opening: { id: opening.key ?? opening.componentId ?? frame.u },
     a: frame.u - width / 2, width, top: y + 0.08, offset: d + 0.24,
   });
   // Village foliage has a green multiplier. Compositions use the same planting in linear white.

@@ -489,6 +489,7 @@ export function archedPanel({
   depth,
   position = [0, 0, 0],
   detail = 2,
+  plainGlass = false,
 }) {
   const shape = new THREE.Shape();
   shape.moveTo(-width / 2, 0);
@@ -500,7 +501,8 @@ export function archedPanel({
   const geometry = new THREE.ExtrudeGeometry(shape, {
     depth,
     steps: 1,
-    bevelEnabled: true,
+    bevelEnabled: !plainGlass,
+    curveSegments: plainGlass ? 5 : 12,
     bevelThickness: Math.min(0.035, depth * 0.18),
     bevelSize: Math.min(0.025, width * 0.015),
     bevelSegments: detail >= 3 ? 2 : 1,

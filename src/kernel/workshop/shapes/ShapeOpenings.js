@@ -1,3 +1,4 @@
+import { craft } from '../../craft/settings.generated.js';
 import { shapeChoice, shapeId, shapeNumber, shapeRecord } from './ShapeValidation.js';
 
 export const SHAPE_OPENING_ROLES = Object.freeze(['door', 'window', 'arch', 'slit']);
@@ -98,5 +99,18 @@ export function resolveShapeOpenings(primitive, curve, ceilingAt = () => primiti
       bottom,
       height: Math.max(0.25, Math.min(opening.height, ceiling - bottom)),
     };
+  });
+}
+
+/** Share the reveal, glass and wall stations. Arches need samples close to the springing points. */
+export function openingStations(opening, detail, fullSteps) {
+  const { straightStep, archStep, archMinPairs, maxPairs } = craft.distance;
+  const curved = opening.profile !== 'square';
+  const pairs = Math.ceil(opening.width / (2 * (curved ? archStep : straightStep)));
+  const steps = detail >= 2 ? fullSteps : 2 * Math.min(maxPairs, Math.max(curved ? archMinPairs : 1, pairs));
+  const arc = detail < 2 && curved;
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    if (!arc || !i || i === steps || i * 2 === steps) return opening.width * i / steps;
+    return opening.width * (1 - Math.cos(Math.PI * i / steps)) / 2;
   });
 }

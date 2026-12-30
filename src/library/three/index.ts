@@ -14,3 +14,4 @@ export { createWallBuilder, type WallBuilder, type WallBuilderOptions, type Wall
 export { createWallObject, wallIdOf, wallTriangles, type WallObject, type WallObjectOptions } from './wallObject';
 export { exportHouseGlb, exportWallsGlb, type ExportGlbOptions } from './exportHouse';
 export { setHouseTextureBase } from './textures';
+export { createSettlement, type SettlementDesign, type SettlementOptions } from './settlement';

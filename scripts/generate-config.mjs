@@ -24,6 +24,38 @@ const policies = {
     }).refine(({ layers }) => layers.reduce((sum, layer) => sum + layer.segments * 4, 0) < 8000)
   }),
   'config/craftsmanship.yaml': z.object({
+    settlement: z.strictObject({
+      enabled: z.boolean(), minimumCopies: count, gridSteps: count.min(8).max(128), minStepM: positive, maxStepM: positive,
+      pixelBudget: positive, maxBytes: count, minimumTriangles: count, maxRatio: positive.max(1)
+    }).refine(v => v.minStepM <= v.maxStepM),
+    crowd: z.strictObject({ gpuMinimum: count, indirect: z.boolean() }),
+    projection: z.strictObject({
+      referenceHeight: count, errorPixels: positive, middleError: positive, farError: positive,
+      hysteresis: z.number().min(0).max(0.4), minimumSize: positive
+    }).refine(v => v.middleError < v.farError),
+    bake: z.strictObject({
+      enabled: z.boolean(), resolution: z.literal([64,128,256]), tileColumns: count.max(8), tileRows: count.max(8),
+      logLength: positive, logDepth: positive.max(0.2), tileDepth: positive.max(0.1)
+    }),
+    distance: z.strictObject({
+      straightStep: positive, archStep: positive, archMinPairs: count.min(2).max(12),
+      maxPairs: count.max(24), logSides: count.min(3).max(7), roofRings: count.min(5).max(10),
+      course: positive.min(0.15), lip: positive.max(0.15), relief: positive.max(0.06)
+    }).refine(v => v.archMinPairs <= v.maxPairs),
+    courses: z.strictObject({
+      width: positive.min(0.1), exposure: positive.min(0.1), perRoof: count, perHouse: count, maxScale: positive.min(1).max(6)
+    }),
+    character: z.strictObject({
+      stoneEdgeStep: positive.min(0.06).max(0.18),
+      jointDrift: positive.max(0.025), pantryChance: z.number().min(0).max(1), homeChance: z.number().min(0).max(1),
+      fruit: z.array(z.array(z.number().min(0).max(1)).length(3)).min(1),
+      ridgeMin: positive, finialHeight: positive.max(1), finialGauge: positive.max(0.1),
+      hornReach: positive.max(1), settle: positive.max(0.1),
+      repairWidth: positive, repairRows: count, repairGain: positive.max(0.5),
+      harvestWidth: positive, harvestDrop: positive.max(0.5), kitchenTrades: z.array(z.string().min(1)),
+      skyTint: z.array(positive.max(2)).length(3), earthTint: z.array(positive.max(2)).length(3),
+      nightTint: z.array(positive.max(2)).length(3), roomFloor: positive.max(1)
+    }),
     planter: z.strictObject({
       flowers: z.array(z.array(z.number().min(0).max(1)).length(3)).min(1), spacing: positive,
       trailLength: positive, leafSize: positive, petalReach: positive, maxPlants: count.min(4).max(24)
@@ -36,6 +68,7 @@ const policies = {
   }).refine(p => p.stableFrames <= p.settleFrames &&
     p.scales[0] === 1 && p.scales.every((v,i) => !i || v < p.scales[i-1])),
   'config/room-transport.yaml': z.strictObject({
+    probes: z.strictObject({ enabled: z.boolean(), directionality: z.number().min(0).max(1), secondaryBounce: z.number().min(0).max(1) }),
     schema: count, epsilonM: positive, cellM: positive, retryCellM: positive, retryPlaneM: positive, maxSamples: count.max(65535),
     maxNormalDegrees: positive.max(90), rays: count.max(256), maxLinks: count, rangeM: positive, glassTransmission: z.number().min(0).max(1)
   }).refine(p => p.retryCellM >= p.cellM && p.maxLinks <= p.rays)

@@ -54,10 +54,12 @@ test('lamp attributes follow visible matrices after closing and reopening a copy
     expect(window.count).toBe(1);
     expect(levels.getX(0)).toBe(1);
     expect(window.instanceMatrix.getX(0)).toBeCloseTo(-1);
+    const revision = window.instanceMatrix.version;
     gain=0.5;
     crowd.refreshWindows();
     crowd.update(camera);
     expect(levels.getX(0)).toBe(0.5);
+    expect(window.instanceMatrix.version).toBe(revision);
     crowd.show(0,true);
     crowd.update(camera);
     expect([levels.getX(0),levels.getX(1)]).toEqual([0.25,0.5]);
@@ -65,4 +67,51 @@ test('lamp attributes follow visible matrices after closing and reopening a copy
     crowd.dispose();
     cottage.dispose();
   }
+});
+
+test('screen height and parent scale change the chosen level of a stationary copy', () => {
+  const crowd = createHouseCrowd(house,[{x:0,z:0,yaw:0}]);
+  const camera = new PerspectiveCamera(50,1.5,0.1,1000);
+  camera.position.set(0,3,70);
+  const count = (height: number) => {
+    crowd.update(camera,height);
+    return drawn(crowd.object,false).reduce((sum,mesh) => sum + (mesh.geometry.index?.count ?? mesh.geometry.getAttribute("position").count),0);
+  };
+  try {
+    const coarse = count(240);
+    const fine = count(4320);
+    expect(fine).toBeGreaterThan(coarse);
+    crowd.object.scale.setScalar(0.05);
+    expect(count(4320)).toBe(coarse);
+    crowd.object.position.x = 500;
+    expect(count(4320)).toBe(0);
+  } finally { crowd.dispose(); }
+});
+
+test('indirect draws are isolated from source geometry and skip unchanged views', () => {
+  const camera = new PerspectiveCamera(50, 1.5, 0.1, 2000);
+  let dispatches = 0;
+  const renderer = { initialized: true, backend: { isWebGPUBackend: true }, compute() { dispatches++; } } as unknown as import('three/webgpu').WebGPURenderer;
+  const copies = [{x:0,z:0,yaw:0}];
+  const small = createHouseCrowd(house,copies,{renderer});
+  expect(small.indirect).toBe(false);
+  small.dispose();
+  const crowd = createHouseCrowd(house,copies,{renderer,gpuMinimum:1,windowLevel:()=>1});
+  const mesh = crowd.object.children[0] as InstancedMesh;
+  const source = house.levels[0]!.children[0] as InstancedMesh;
+  expect(crowd.indirect).toBe(true);
+  expect(mesh.geometry.index).toBe(source.geometry.index);
+  expect(mesh.geometry.indirect).toBeTruthy();
+  expect(source.geometry.indirect).toBeNull();
+  crowd.update(camera,1080);
+  crowd.update(camera,1080);
+  expect(dispatches).toBe(1);
+  crowd.refreshWindows();
+  crowd.update(camera,1080);
+  crowd.object.position.x = 10;
+  crowd.update(camera,1080);
+  crowd.update(camera,720);
+  expect(dispatches).toBe(4);
+  crowd.dispose();
+  expect(source.geometry.index).toBeTruthy();
 });

@@ -6,6 +6,8 @@ mouse and on a phone.
 
 New scenes start with **Look → Finish → Drusniel**. Look for enamel diamonds in the glass, warm rooms behind the leading and cool colour in sheltered joints. On grass, a distant tree line frames the house. Select **As designed** to remove the finish and tree line, or set **Scene → Grass** to zero to clear the meadow. Existing projects keep their selected finish.
 
+See the [architecture, materials and performance QA guide](docs/House-Character-Visual-QA.md) for the native GPU comparison and reproducible geometry checks.
+
 Open **Light → Lighting quality** to switch between Legacy, Performance, Balanced, High and Ultra. The Lab remembers your choice on this device. Start with Balanced for room bounce on WebGPU. WebGL 2 uses Performance for higher requests. See [lighting settings and visual checks](docs/House-Lighting-Visual-QA.md).
 
 **Live demo:** [danielsobrado.github.io/drusniel-procedural-houses](https://danielsobrado.github.io/drusniel-procedural-houses/)
@@ -175,4 +177,4 @@ Tiny Glade; no code or art of that game is used.
 | NPCs | Medieval townsfolk of six races, plus animals and monsters | [Code](https://github.com/danielsobrado/drusniel-npcs) |
 | Population Simulator | Deterministic town simulation of people, trade, rumours and plots | [Lab](https://danielsobrado.github.io/drusniel-population-simulator/) · [Code](https://github.com/danielsobrado/drusniel-population-simulator) |
 
-MIT. Textures are CC0: see [which licence covers what](LICENSE-LAB.md) and the [third-party notices](THIRD_PARTY_NOTICES.md).
+CC BY-NC-ND 4.0. Textures are CC0: see [which licence covers what](LICENSE-LAB.md) and the [third-party notices](THIRD_PARTY_NOTICES.md).

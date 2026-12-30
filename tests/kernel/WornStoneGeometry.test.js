@@ -42,3 +42,13 @@ test('courses on a footing fill the wall, the first showing most of a course ove
   }
   assert.ok(Math.abs(top - 2.6) < 1e-9);
 });
+
+test('a bedded block can thin edge samples while keeping its dressed faces', () => {
+  const joints = { x: true, up: true, down: true };
+  const fine = stone({ joints }), normal = stone({ joints, edgeStep: 0.11 });
+  assert.ok(normal.shade.length < fine.shade.length);
+  assert.ok(normal.geometry.attributes.position.array.every(Number.isFinite));
+  for (const block of [normal, fine]) block.geometry.computeBoundingBox();
+  assert.ok(normal.geometry.boundingBox.min.distanceTo(fine.geometry.boundingBox.min) < 0.012);
+  assert.ok(normal.geometry.boundingBox.max.distanceTo(fine.geometry.boundingBox.max) < 0.012);
+});

@@ -185,5 +185,110 @@ export const craft = {
     "leafSize": 0.118,
     "petalReach": 0.063,
     "maxPlants": 18
+  },
+  "character": {
+    "ridgeMin": 0.7,
+    "stoneEdgeStep": 0.11,
+    "jointDrift": 0.014,
+    "pantryChance": 0.72,
+    "homeChance": 0.18,
+    "fruit": [
+      [
+        0.69,
+        0.054,
+        0.016
+      ],
+      [
+        0.94,
+        0.29,
+        0.024
+      ],
+      [
+        0.69,
+        0.54,
+        0.27
+      ]
+    ],
+    "finialHeight": 0.74,
+    "finialGauge": 0.052,
+    "hornReach": 0.52,
+    "settle": 0.055,
+    "repairWidth": 1.18,
+    "repairRows": 3,
+    "repairGain": 0.24,
+    "harvestWidth": 0.76,
+    "harvestDrop": 0.32,
+    "kitchenTrades": [
+      "bakery",
+      "tavern",
+      "deck-tavern",
+      "market"
+    ],
+    "skyTint": [
+      0.78,
+      0.88,
+      1.04
+    ],
+    "earthTint": [
+      1.07,
+      0.93,
+      0.78
+    ],
+    "nightTint": [
+      0.72,
+      0.82,
+      1.02
+    ],
+    "roomFloor": 0.38
+  },
+  "courses": {
+    "width": 0.3,
+    "exposure": 0.3,
+    "perRoof": 900,
+    "perHouse": 1800,
+    "maxScale": 3
+  },
+  "distance": {
+    "straightStep": 0.42,
+    "archStep": 0.18,
+    "archMinPairs": 4,
+    "maxPairs": 12,
+    "logSides": 4,
+    "roofRings": 7,
+    "course": 0.34,
+    "lip": 0.09,
+    "relief": 0.036
+  },
+  "projection": {
+    "referenceHeight": 1080,
+    "errorPixels": 1.5,
+    "middleError": 0.0045,
+    "farError": 0.012,
+    "hysteresis": 0.1,
+    "minimumSize": 6
+  },
+  "bake": {
+    "enabled": true,
+    "resolution": 128,
+    "tileColumns": 4,
+    "tileRows": 4,
+    "logLength": 2,
+    "logDepth": 0.13,
+    "tileDepth": 0.036
+  },
+  "crowd": {
+    "gpuMinimum": 64,
+    "indirect": true
+  },
+  "settlement": {
+    "enabled": true,
+    "minimumCopies": 4,
+    "gridSteps": 32,
+    "minStepM": 0.12,
+    "maxStepM": 0.42,
+    "pixelBudget": 2.1,
+    "maxBytes": 16777216,
+    "minimumTriangles": 500,
+    "maxRatio": 0.72
   }
 };

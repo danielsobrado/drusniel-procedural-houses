@@ -1,3 +1,5 @@
+import { craft } from '../../craft/settings.generated.js';
+import { ridgeCrest } from '../../craft/RoofCharacter.js';
 import { placeShapePoint } from './ShapePaths.js';
 import { shapeRandom } from './ShapeMesh.js';
 import { buildShapeRoofCap } from './ShapeRoofCap.js';
@@ -28,8 +30,15 @@ function buildVergeTrim(plan, meshes, recipe, surface, hidden) {
     const midPt = line[line.length >> 1];
     const ox = midPt[0] - centerX, oz = midPt[2] - centerZ;
     const len = Math.hypot(ox, oz) || 1;
-    const [nx, nz] = p.roof.axis === 'depth' ? [0, Math.sign(oz) || 1] : [Math.sign(ox) || 1, 0];
-    const inS = 0.09, outS = 0.07, drop = 0.14, topDrop = 0.025;
+    const dx = line.at(-1)[0] - line[0][0], dz = line.at(-1)[2] - line[0][2];
+    const run = Math.hypot(dx, dz);
+    if (run < 1e-6) continue;
+    const side = Math.sign(dz * ox - dx * oz) || 1;
+    const nx = side * dz / run, nz = -side * dx / run;
+    const inS = 0.09, outS = 0.07, topDrop = 0.025;
+    const drift = craft.groups.envelope ? craft.character.jointDrift * (recipe.irregularity ?? 0.45) : 0;
+    const phase = shapeRandom(recipe.seed, p.id, 'verge', side) * Math.PI * 2;
+    const depth = i => 0.14 + drift * Math.sin(phase + i * 0.61);
     for (let i = 0; i < line.length - 1; i++) {
       const a = line[i], b = line[i + 1];
       if (hidden([a, b])) continue;
@@ -37,10 +46,10 @@ function buildVergeTrim(plan, meshes, recipe, surface, hidden) {
       const it1 = [b[0] - nx * inS, b[1] - topDrop, b[2] - nz * inS];
       const ot0 = [a[0] + nx * outS, a[1] - topDrop - 0.01, a[2] + nz * outS];
       const ot1 = [b[0] + nx * outS, b[1] - topDrop - 0.01, b[2] + nz * outS];
-      const ob0 = [ot0[0], ot0[1] - drop, ot0[2]];
-      const ob1 = [ot1[0], ot1[1] - drop, ot1[2]];
-      const ib0 = [it0[0], it0[1] - drop, it0[2]];
-      const ib1 = [it1[0], it1[1] - drop, it1[2]];
+      const ob0 = [ot0[0], ot0[1] - depth(i), ot0[2]];
+      const ob1 = [ot1[0], ot1[1] - depth(i + 1), ot1[2]];
+      const ib0 = [it0[0], it0[1] - depth(i), it0[2]];
+      const ib1 = [it1[0], it1[1] - depth(i + 1), it1[2]];
       // Ensure outward normals point away from roof interior
       const crossY = (b[0] - a[0]) * nz - (b[2] - a[2]) * nx;
       const orient = (q) => (crossY > 0 ? q : q.toReversed());
@@ -48,7 +57,7 @@ function buildVergeTrim(plan, meshes, recipe, surface, hidden) {
       vergeMesh.quad(...orient([ob0, ob1, ib1, ib0]).toReversed(), tint.map((c) => c * 0.78));
       vergeMesh.quad(...orient([it0, it1, ot1, ot0]).toReversed(), tint.map((c) => c * 1.04));
       if (recipe.detail >= 2 && stone && i % 2 === 0 && len > 0) {
-        const dropPt = [(it0[0] + ot1[0]) * 0.5, (a[1] + b[1]) * 0.5 - drop - 0.04, (it0[2] + ot1[2]) * 0.5];
+        const dropPt = [(it0[0] + ot1[0]) * 0.5, (a[1] + b[1]) * 0.5 - depth(i) - 0.04, (it0[2] + ot1[2]) * 0.5];
         if (!hidden([dropPt])) vergeMesh.box(dropPt, [0.14, 0.09, 0.14], tint.map((c) => c * 0.85));
       }
     }
@@ -77,6 +86,7 @@ export function buildShapeRoofCraft(plan, meshes, recipe, surface, hidden) {
       for (const end of [line[0], line.at(-1)]) {
         addRidgeEndBlock(meshes.trim, [end[0], end[1] + 0.09, end[2]], dir, 0.26, 0.22, tint, hidden);
       }
+      if (meshes.metal) ridgeCrest(meshes.metal, recipe, p.id, line[0], line.at(-1), hidden);
       const midIdx = line.length >> 1;
       if (line.length > 5) {
         addRidgeEndBlock(meshes.trim, [line[midIdx][0], line[midIdx][1] + 0.06, line[midIdx][2]], dir, 0.22, 0.16, tint, hidden);
@@ -85,6 +95,10 @@ export function buildShapeRoofCraft(plan, meshes, recipe, surface, hidden) {
   }
   // Hip/shed crest caps cover convex creases and high edges that flat tiles cannot follow.
   for (const [index, line] of surface.ridgeLines().entries()) {
+    if (index === 0 && p.roof.family === 'hip' && meshes.metal && !p.roof.heads &&
+      Math.abs(line[0][1] - line.at(-1)[1]) < 0.001) {
+      ridgeCrest(meshes.metal, recipe, p.id, line[0], line.at(-1), hidden);
+    }
     buildShapeRoofCap(meshes.roof, line, surface, (i) => {
       const v = 0.86 + shapeRandom(recipe.seed, p.id, 'hip-cap', `${index}:${i}`) * 0.12;
       return [v, v, v];

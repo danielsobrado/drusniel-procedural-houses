@@ -1,3 +1,5 @@
+import { probeStride } from '../../library/interior/daylightProbes';
+import { probes } from '../../library/interior/roomTransport.generated.json';
 import type { Transport } from '../../library/interior/transportSamples';
 import type { LightIndex, Point } from '../../library/interior/lightIndex';
 
@@ -22,6 +24,8 @@ export function* solveSlices(data: Transport, input: LightInput, index?: LightIn
   const outgoing = new Float32Array(positions.length);
   const result = new Float32Array(positions.length);
   const { sun, power, daylight, dusk } = input;
+  const probe = data.daylightProbe;
+  const directionality = probes.directionality * Math.min(1, Math.max(0, ...power));
   const warm = [1, 0.43, 0.13];
   const reach = range + (index && !index.bounds.isEmpty() ? index.bounds.min.distanceTo(index.bounds.max) + 1 : 0);
   for (let i = 0; i < starts.length - 1; i++) {
@@ -41,9 +45,12 @@ export function* solveSlices(data: Transport, input: LightInput, index?: LightIn
       fire = Math.min(1, fire);
     }
     for (let k = 0; k < 3; k++) {
-      const direct = daylight[k]! * sky + warm[k]! * (2 + 0.8 * dusk) * fire * (input.lamp ?? 1);
-      outgoing[j + k] = diffuse[j + k]! * (direct + (power[k]! * facing) / Math.PI);
-      result[j + k] = direct;
+      const lamp = warm[k]! * (2 + 0.8 * dusk) * fire * (input.lamp ?? 1);
+      const direct = daylight[k]! * sky + lamp;
+      outgoing[j + k] = diffuse[j + k]! * ((probe ? lamp : direct) + (power[k]! * facing) / Math.PI);
+      const at = i * probeStride + k;
+      const indirect = probe ? probe[at]! + directionality * (sun[0]*probe[at+3]! + sun[1]*probe[at+6]! + sun[2]*probe[at+9]!) : 0;
+      result[j + k] = direct + daylight[k]! * Math.max(0, indirect);
     }
   }
   for (let i = 0; i < starts.length - 1; i++) {

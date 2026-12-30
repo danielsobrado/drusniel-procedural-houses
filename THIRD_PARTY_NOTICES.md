@@ -18,7 +18,7 @@ same author.
 
 The Lab's villages also contain the author's [NPCs](https://github.com/danielsobrado/drusniel-npcs),
 [stones](https://github.com/danielsobrado/drusniel-procedural-stones), [valleys](https://github.com/danielsobrado/drusniel-procedural-valleys) and
-[textures](https://github.com/danielsobrado/drusniel-procedural-textures) (Apache-2.0, the others MIT).
+[textures](https://github.com/danielsobrado/drusniel-procedural-textures) (all CC BY-NC-ND 4.0).
 They are parts of the Lab only, not of the library.
 
 ## Sounds

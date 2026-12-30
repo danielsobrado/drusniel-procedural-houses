@@ -10,6 +10,7 @@ export type HouseLevel = 'near' | 'middle' | 'far';
 
 /** One buffer of triangles that share a material. Plain arrays, so it can cross to and from a worker. */
 export interface HousePart {
+  readonly relief?: 'tiles' | 'logs';
   readonly samples?: Uint16Array;
   readonly slot: HouseSlot;
   /** The material preset it wears, or null for the recipe's own look. */

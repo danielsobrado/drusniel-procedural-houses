@@ -60,11 +60,11 @@ const crowd = createHouseCrowd(house, [{ x: 0, z: 0, yaw: 0 }, { x: 18, z: 4, ya
 scene.add(crowd.object);
 sun.shadow.camera.layers.enable(HOUSE_SHADOW_LAYER);
 
-crowd.update(camera); // before every frame
+crowd.update(camera, renderer.domElement.height); // before every frame
 ```
 
 Each part of a design is one draw call, however many copies stand there. Every copy has its own level of detail, copies out of
-sight are left out, and shadows come from the `middle` level. In the Lab's village of 40 houses this took 79 draw calls instead of
+sight are left out, and shadows come from the `middle` level. An earlier benchmark of 40 houses before baked relief took 79 draw calls instead of
 287, and a third of the time to give the orders for a frame. `crowd.show(index, false)` hides a copy while something else stands
 in its place, such as the same house opened up for a visitor.
 
@@ -81,7 +81,8 @@ on the ground's colour as well: set `HOUSE_WEATHER.soilColor.value`, and `HOUSE_
 |---|---|---|
 | `builder` | calling thread | A shared builder, with workers |
 | `levels` | all three | Any of `near`, `middle`, `far`. With several, `object` is a `THREE.LOD` |
-| `lodScale` | 1 | Multiplies the distances at which plainer levels take over |
+| `lodScale` | 1 | Multiplies estimated feature error. Values above 1 retain detail longer |
+| `viewportHeight` | 1080 | Physical render height or a getter such as `() => renderer.domElement.height` for a resizable canvas |
 | `weather` | `HOUSE_WEATHER` | From `createHouseWeather`, for houses with a weather of their own |
 | `components` | `false` | Keep each region a mesh of its own, to pick or paint; more draw calls |
 | `signal` | none | An `AbortSignal` that drops the request |
@@ -94,14 +95,21 @@ struck what, for sounds.
 
 ## Levels of detail
 
-| Level | What is left | A cottage | Memory |
-|---|---|---|---|
-| `near` | everything | 70,000 triangles | 7.4 MB |
-| `middle` | blocks without bevels, no ivy, no tiny fittings | 31,000 | 2.6 MB |
-| `far` | walls, roof and beams | 8,000 | 0.6 MB |
+These figures are for `house-cottage`, seed 7, default detail, without interiors. Bytes are reported by `mesh.stats.bytes` and exclude material textures and renderer allocations.
 
-`middle` and `far` come from one plain build, so ask for them together. Free-form designs save less, because
-their stones already form one surface.
+| Level | What is left | Triangles | Mesh bytes |
+|---|---|---:|---:|
+| `near` | Full model with individually laid tiles | 251,901 | 19,497,246 |
+| `middle` | Simpler blocks, continuous roof courses and glazed openings | 33,992 | 2,814,084 |
+| `far` | Main walls, roof, beams and glazing | 15,400 | 1,122,036 |
+
+Request `middle` and `far` together with `generateHouseLevels` to share the plain build and connected-component analysis. The analysis lives for one request. Each level gets separate transferable buffers. Coarse freeform walls use the same sampling pattern for openings, reveals and glass. Arch samples concentrate near the spring points. Roof decks reuse adjacent rows of vertices, UVs and normals during construction. The lower-detail settings in `config/craftsmanship.yaml` also apply to manually selected detail 1.
+
+Multi-level objects and crowds use the same projected error estimate. Supply the physical height of the active viewport, including render scaling. For crowds pass it to each update. For perspective cameras the estimate in pixels is half the height times the absolute vertical projection coefficient times the world-space feature size divided by depth to the front of the bounding sphere. Orthographic views omit the depth division. The estimate uses 0.45% and 1.2% of the reference model's longest extent (minimum 6 m), scaled by the largest world scale. These fractions are tuning parameters, not measured mesh deviations. Switch down at 1.5 px and back up above 1.65 px. A single requested level stays fixed.
+
+Middle and far village tile decks and freeform log spans can carry `HousePart.relief`. The Three adapter packs normals and cavity shade in one shared RGBA8 array atlas. Layer 0 holds tiles and layer 1 holds logs. Both layers allocate together on first use and filter independently through the mip chain. Custom renderers should use the part UVs, decode RGB as a tangent normal and use alpha for cavity shading. To retain geometric relief on those levels, set `bake.enabled` to false in `config/craftsmanship.yaml` and rebuild. Near models and direct detail 1 authoring keep their geometry. Dispose crowds before their source houses. The last house using either profile releases the array.
+
+The [distance QA checklist](House-Character-Visual-QA.md#distance-geometry-acceptance) covers the impact on instanced streets and middle-distance shadows.
 
 ## Recipes
 
@@ -383,3 +391,30 @@ steps where paths climb it, and `terraceLand(terraces, paths)` the height of the
 `generateHouse` and `generateHouseLevels` return plain typed arrays: positions, normals, uvs, linear vertex
 colours, baked shade and indices for each material slot. The geometry code uses three.js for its math, so the
 package must be installed, but no renderer is touched and it runs in Node.
+
+## Large crowds and indirect lighting
+
+Pass an initialized WebGPU `renderer` in the options of `createHouseCrowd` to enable GPU visibility. VillageScene already supplies it. Call `crowd.update(camera, renderer.domElement.height)` before rendering with that same renderer. The default threshold is 64 copies **of one design**. Set `gpuMinimum` to override it or omit the renderer to force CPU selection. The threshold is provisional. WebGL, moving houses and smaller sets keep CPU selection. Recreate the crowd when replacing the renderer.
+
+`crowd.indirect` indicates GPU mode. Compute shaders test bounding spheres against six frustum planes, choose projected detail, compact transforms and lamp values, then write indirect counts. They skip unchanged views. Shadows and ground contacts retain their existing standing sets. There is no depth occlusion test. CPU instance counts in GPU mode describe capacity. Use a GPU capture to inspect actual indirect draws. Use the CPU path if you require CPU instance picking.
+
+For interiors built with transport, `config/room-transport.yaml` controls `probes.enabled`, `directionality` and `secondaryBounce`. Each receiver stores four RGB coefficients for diffuse daylight and its directional response. The bake reuses visible aperture samples and existing surface links. The room worker evaluates the field in house space and handles direct sun and fire separately. Probe storage costs 48 bytes per sample, up to 1.5 MiB per 32,768-sample transport before worker copies. A missing field uses the original one-bounce solve. Rebuild after YAML changes.
+
+## Hierarchical settlement proxies
+
+Use `createSettlement` from the Three adapter for a static layout with multiple designs. Pass source houses containing a closed far mesh. Each position is in settlement space, with height in metres and yaw in radians. Keep the returned group as the common parent when moving the town.
+
+```ts
+const town = createSettlement([
+  { house: cottage, copies: cottages, contact: cottageContact },
+  { house: inn, copies: inns, windowLevel: i => lamps[i] ?? 1 }
+], { renderer, defer: true, onReady: requestRedraw });
+scene.add(town.object);
+town.update(camera, renderer.domElement.height); // before each render
+```
+
+- The default library build is synchronous. The Lab uses `defer: true` to prepare one design per animation frame and merge on a later frame. Crowds remain visible during preparation. The optional `onReady` callback requests a redraw after preparation. Omit `renderer` for CPU crowd selection. Pass `proxies: false` for the original crowds alone.
+- `town.show(designIndex, copyIndex, false)` removes a closed copy for a visit. Pass true to restore it. Call `town.refreshWindows()` after the lamp schedule changes. Supply the same weather uniforms as the source houses if using custom weather.
+- `town.proxyStats` reports eligible and selected copies, merged buffer bytes and active proxy triangles and draw ranges. It excludes crowd meshes, contacts, shadows and temporary preparation data. Geometry is static. Recreate the settlement after changing recipes or placements. Dispose the settlement before its source houses and contacts.
+- The spatial tree splits the longest horizontal axis at its median. Each branch tests the nearest depth of its bounding sphere against the configured pixel budget. It uses half a grid cell diagonal as an error estimate with a floor from the far LOD. The estimate is not a measured surface deviation. Adjacent selected index ranges share a draw. Hidden houses split those ranges.
+- Tune `settlement` in `config/craftsmanship.yaml` and regenerate configuration. The default 16 MiB limit applies to merged geometry, conservatively budgeting 32-bit indices. Designs that do not fit, have no closed far model, are animated, are too small or simplify poorly stay on the crowd path. Source meshes remain resident for immediate return. Ground contacts and middle shadow casters retain their existing ownership.
