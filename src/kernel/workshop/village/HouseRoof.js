@@ -151,6 +151,18 @@ function faceBasis(face, s, r, span) {
   return { position: p, basis: new THREE.Matrix4().makeBasis(x, y, z), normal: y };
 }
 
+/** One tile a metre wide, its lower corners worn round and its lip a little bowed. It lies on y with the lip toward +z. */
+function tileBlank(depth) {
+  const bevel = 0.02, half = depth / 2 - bevel, wide = 0.5 - bevel * 2;
+  const shape = new THREE.Shape([
+    [-wide, half], [-wide, -half + 0.035], [-wide + 0.09, -half + 0.006], [0, -half - 0.008],
+    [wide - 0.09, -half + 0.006], [wide, -half + 0.035], [wide, half],
+  ].map(([x, y]) => new THREE.Vector2(x, y)));
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: TILE_THICKNESS - bevel * 2, steps: 1, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1 });
+  geometry.translate(0, 0, bevel - TILE_THICKNESS / 2).rotateX(-Math.PI / 2);
+  return applyWorkshopProjectedUv(normalizeGeometry(geometry));
+}
+
 /** Individual overlapping tiles, sized so each roof stays inside its budget. */
 function addTiles(kit, faces, slantLength) {
   const estimate = faces.reduce((sum, face) => (
@@ -170,10 +182,7 @@ function addTiles(kit, faces, slantLength) {
       for (let joint = row % 2 === 0 ? 1 : 0.5; joint < count - 0.25; joint += 1) joints.push((joint + (kit.random() - 0.5) * TILE_JOINT) / count);
       joints.push(1);
       // All tiles in a course come from one mould. Copy only its buffers before laying and tinting.
-      const blank = beveledBox({
-        width: 1, height: TILE_THICKNESS, depth: slantLength / rows * 1.55,
-        detail: 1, bevelRatio: 0.34,
-      });
+      const blank = tileBlank(slantLength / rows * 1.55);
       for (let column = 0; column + 1 < joints.length; column += 1) {
         const s = (joints[column] + joints[column + 1]) / 2;
         const wide = Math.max(0.05, (joints[column + 1] - joints[column]) * span - TILE_GAP);

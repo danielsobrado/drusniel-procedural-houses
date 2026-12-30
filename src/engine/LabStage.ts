@@ -23,7 +23,7 @@ interface GPUDeviceLike {
 const FIELD_OF_VIEW = 40;
 /** Trodden earth: what splashes on a wall, whatever grows round it. */
 const EARTH = new THREE.Color(0.19, 0.13, 0.075);
-const NIGHT_MEADOW = new THREE.Color('#5b5a9c');
+const NIGHT_MEADOW = new THREE.Color('#2f3747');
 /** Frames drawn after the last change, for textures and pipelines that arrive late. */
 const SETTLE_FRAMES = lighting.settleFrames;
 /** Frames that draw the shadows again after a change: one more than needed, for what arrives a frame late. */

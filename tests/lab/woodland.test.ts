@@ -53,7 +53,7 @@ test('the groves stand still in one draw call, clear of the house and in the col
   expect(Array.from(position.array).every(Number.isFinite)).toBe(true);
   expect(position.count / 3 * trees.length / 4).toBeLessThan(450_000);
   expect(groves.mesh.visible).toBe(false);
-  groves.setLook(true, 0, 1, LAB.palettes.coral);
+  groves.setLook(true, 0, 1, LAB.palettes.hearth);
   expect(groves.mesh.visible).toBe(true);
   groves.dispose();
 });

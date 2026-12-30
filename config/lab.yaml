@@ -79,11 +79,11 @@ times:
     label: Night
     sun: 38
     turn: -58
-    sunColor: '#b3a6f2'
+    sunColor: '#aab6d6'
     sunPower: 1.6
-    skyTop: '#170f42'
-    skyLow: '#4b3f8e'
-    ground: '#3b2c56'
+    skyTop: '#0e1524'
+    skyLow: '#454d66'
+    ground: '#2f2d33'
     fill: 2.6
     exposure: 1.15
     dusk: 1
@@ -91,16 +91,19 @@ times:
 # One set of colours for all of a scene. `paint` is what plaster, timber, roofs and stone tend to, wherever nobody chose a material:
 # what a people's designs or a hand gave a surface stays. `grass` are its two greens, `flowers` the share and the colours of the tufts
 # that bloom, `woods` the shade and the light of the trees far off, `air` tints the horizon
-# and the haze.
+# and the haze. They are Drusniel's own: peat-dark timber, tallow plaster and smoke in the air under all of them, and one worn
+# accent for each people. Nothing here is bright but fire, and a little of what grows.
 palettes:
-  coral: { label: Coral and teal, paint: { plaster: '#e58f6c', timber: '#5e9391', roof: '#5b8088', stone: '#e2b777' }, grass: ['#5f8a3e', '#abc05a'], flowers: { share: 0.24, colors: ['#ee7480', '#8c78c6'] }, woods: ['#1d5f55', '#9dbb52'], air: '#ffcbad' }
-  orchard: { label: Orchard, paint: { plaster: '#efd9a6', timber: '#7b5a41', roof: '#a4584a', stone: '#d3c39d' }, grass: ['#5f873d', '#a3b858'], flowers: { share: 0.14, colors: ['#f6efd8', '#e9bf55'] }, woods: ['#3c6b3f', '#c9b562'], air: '#f3e2c0' }
-  rosewall: { label: Rose and wine, paint: { plaster: '#dba3ac', timber: '#6d4d68', roof: '#8d4159', stone: '#d58f8b' }, grass: ['#59704a', '#94a06c'], flowers: { share: 0.16, colors: ['#8f7bd0', '#d98bb4'] }, woods: ['#4c4a78', '#c4869f'], air: '#ecc9cf' }
-  moor: { label: Heather moor, paint: { plaster: '#c4b5a4', timber: '#5f554f', roof: '#5d6f7a', stone: '#a3a5a6' }, grass: ['#66744d', '#9b9464'], flowers: { share: 0.2, colors: ['#a57aab', '#c9a0bd'] }, woods: ['#4d5a55', '#a08a92'], air: '#d9d3d2' }
-  frost: { label: Fjord and tar, paint: { plaster: '#d3dcdf', timber: '#4f6779', roof: '#874d43', stone: '#a8b4bb' }, grass: ['#6c7f62', '#a3a987'], flowers: { share: 0.05, colors: ['#e8eef0', '#9db7cc'] }, woods: ['#3f5d66', '#9fb3b4'], air: '#d3dfe6' }
-  vineyard: { label: Whitewash and oxblood, paint: { plaster: '#f2e7d2', timber: '#83362b', roof: '#bd6d4d', stone: '#dac69e' }, grass: ['#6e8742', '#b5b161'], flowers: { share: 0.12, colors: ['#d8604f', '#a88fd0'] }, woods: ['#476b45', '#cda668'], air: '#f5dfc0' }
-  grove: { label: Moonlit grove, paint: { plaster: '#dbdfc3', timber: '#5d7f62', roof: '#55796f', stone: '#b8c0a8' }, grass: ['#4b7848', '#8fae69'], flowers: { share: 0.2, colors: ['#8398dc', '#e6e2f4'] }, woods: ['#2d6652', '#8fb47c'], air: '#d5e2cf' }
-  ember: { label: Ash and ember, paint: { plaster: '#ad8763', timber: '#524039', roof: '#774539', stone: '#857b78' }, grass: ['#66663a', '#958a50'], flowers: { share: 0.04, colors: ['#c4623d', '#d9a558'] }, woods: ['#54473a', '#b0733f'], air: '#dcc0a2' }
+  hearth: { label: Hearthsmoke, paint: { plaster: '#cdb184', timber: '#4f3c2e', roof: '#6e4a38', stone: '#a39680' }, grass: ['#4d5433', '#968a50'], flowers: { share: 0.1, colors: ['#d8cba6', '#75657a'] }, woods: ['#35453a', '#a0713a'], air: '#e6c79a' }
+  sun: { label: Tarnished sun, paint: { plaster: '#dcc088', timber: '#6b482c', roof: '#566468', stone: '#b8a780' }, grass: ['#5c6c38', '#b0a052'], flowers: { share: 0.16, colors: ['#cf9c3c', '#62789a'] }, woods: ['#44573a', '#b98f3e'], air: '#ecd09a' }
+  forge: { label: Forge and granite, paint: { plaster: '#a08f7c', timber: '#50392a', roof: '#4b5054', stone: '#85817b' }, grass: ['#59603f', '#8d8557'], flowers: { share: 0.14, colors: ['#c0a878', '#75586e'] }, woods: ['#3f4a42', '#8c6a42'], air: '#d9c3a6' }
+  torch: { label: Tar and torchlight, paint: { plaster: '#bdb5a2', timber: '#41332a', roof: '#583529', stone: '#8c9092' }, grass: ['#5d6650', '#928c6c'], flowers: { share: 0.04, colors: ['#d9d6c6', '#7c8d9e'] }, woods: ['#37484a', '#7e7a5e'], air: '#d8cfbd' }
+  cider: { label: Cider and oxblood, paint: { plaster: '#e2d3b2', timber: '#6f2d23', roof: '#a35a3b', stone: '#b7a27b' }, grass: ['#58693a', '#aa9a50'], flowers: { share: 0.12, colors: ['#dccf9e', '#9a4a3e'] }, woods: ['#3e5236', '#b07a36'], air: '#edcfa0' }
+  gilt: { label: Ink and gilt, paint: { plaster: '#cfbf9a', timber: '#33303a', roof: '#434a60', stone: '#bcab88' }, grass: ['#5a6540', '#a39858'], flowers: { share: 0.1, colors: ['#c39c44', '#63587e'] }, woods: ['#414f42', '#9a8646'], air: '#e2cfa6' }
+  leaf: { label: Old leaf, paint: { plaster: '#bab189', timber: '#5b4d38', roof: '#566238', stone: '#8d927a' }, grass: ['#43593a', '#80894c'], flowers: { share: 0.18, colors: ['#d6d0a8', '#7d5a74'] }, woods: ['#2f4a3c', '#a88a3e'], air: '#d3d0a4' }
+  bog: { label: Bog iron, paint: { plaster: '#a07b52', timber: '#43352b', roof: '#654c34', stone: '#7c7263' }, grass: ['#54532f', '#877a46'], flowers: { share: 0.05, colors: ['#c2ae74', '#7a4a34'] }, woods: ['#3b4030', '#7f6234'], air: '#cfb184' }
+  nightshade: { label: Nightshade, paint: { plaster: '#857a8b', timber: '#322b39', roof: '#453749', stone: '#716a77' }, grass: ['#4a4d44', '#78705e'], flowers: { share: 0.12, colors: ['#7d5f9c', '#b5665a'] }, woods: ['#37334a', '#77586a'], air: '#c4a5a2' }
+  cinder: { label: Salt and cinder, paint: { plaster: '#ae9d85', timber: '#3d3a38', roof: '#523a35', stone: '#777a7c' }, grass: ['#5c6048', '#938862'], flowers: { share: 0.08, colors: ['#c9b88a', '#5f7488'] }, woods: ['#424a48', '#86694c'], air: '#d6c0a2' }
 grounds:
   grass: { label: Grass, color: '#60793f', second: '#899246', blades: true }
   dirt: { label: Trodden earth, color: '#81694c', second: '#6a553d', blades: false }
@@ -108,16 +111,16 @@ grounds:
   sand: { label: Sand, color: '#c2a878', second: '#ae9466', blades: false }
 # A village takes its houses from these presets. `*` stands for any text. `hills` is how uneven the land is, 0 to 1.
 peoples:
-  village: { label: Village, palette: coral, houses: ['house-*'], centre: [house-market-hall], props: [prop-well, prop-cart, prop-lantern-post, prop-barrels, prop-market-stall], ground: grass, hills: 0.4 }
-  lumeshire: { label: Lumeshire, palette: orchard, houses: [lumeshire-house-*, lumeshire-shop-*, lumeshire-inn-tavern], centre: [lumeshire-plaza-fountain], props: [prop-lantern-post, prop-planter], ground: grass, hills: 0.3 }
-  stonehold: { label: Stonehold, palette: moor, houses: [stonehold-house-*, stonehold-shop-*, stonehold-inn-tavern], centre: [stonehold-plaza-fountain], props: [prop-stone-lantern, prop-barrels], ground: cobble, hills: 0.9 }
-  frostgard: { label: Frostgard, palette: frost, houses: [frostgard-house-*, frostgard-shop-*, frostgard-inn-tavern], centre: [frostgard-plaza-market], props: [prop-torch-post, prop-brazier, prop-crates], ground: dirt, hills: 0.7, climate: { snow: 0.7, flakes: 0.6, time: overcast } }
-  zuraldi: { label: Zuraldi, palette: vineyard, houses: [zuraldi-house-*, zuraldi-shop-*, zuraldi-inn-tavern], centre: [zuraldi-plaza-fountain], props: [prop-bench, prop-lantern-post], ground: grass, hills: 0.5 }
-  elenoria: { label: Elenoria, palette: grove, houses: [elenoria-house-*, elenoria-shop-*, elenoria-inn-tavern], centre: [elenoria-plaza-fountain], props: [prop-stone-lantern, prop-planter], ground: grass, hills: 0.5 }
-  grukmar: { label: Grukmar, palette: ember, houses: [grukmar-orc-house-*, grukmar-orc-shop-*, grukmar-goblin-house-*], centre: [grukmar-orc-fort-camp], props: [prop-torch-post, prop-brazier, prop-totem], ground: dirt, hills: 0.6 }
-  umbrakor: { label: "Umbra'kor", palette: rosewall, houses: [umbrakor-house-*, umbrakor-shop-*], centre: [umbrakor-plaza-fountain], props: [prop-stone-lantern], ground: cobble, hills: 0.4 }
-  contia: { label: Contia, palette: vineyard, houses: [contia-house-*, contia-shop-*, contia-inn-tavern], centre: [contia-plaza-fountain], props: [prop-lantern-post, prop-planter], ground: cobble, hills: 0.35 }
-  wyrmreach: { label: Wyrmreach, palette: ember, houses: [wyrmreach-house-*, wyrmreach-shop-*, wyrmreach-inn-tavern], centre: [wyrmreach-plaza-market], props: [prop-torch-post, prop-brazier, prop-crates], ground: dirt, hills: 0.7 }
+  village: { label: Village, palette: hearth, houses: ['house-*'], centre: [house-market-hall], props: [prop-well, prop-cart, prop-lantern-post, prop-barrels, prop-market-stall], ground: grass, hills: 0.4 }
+  lumeshire: { label: Lumeshire, palette: sun, houses: [lumeshire-house-*, lumeshire-shop-*, lumeshire-inn-tavern], centre: [lumeshire-plaza-fountain], props: [prop-lantern-post, prop-planter], ground: grass, hills: 0.3 }
+  stonehold: { label: Stonehold, palette: forge, houses: [stonehold-house-*, stonehold-shop-*, stonehold-inn-tavern], centre: [stonehold-plaza-fountain], props: [prop-stone-lantern, prop-barrels], ground: cobble, hills: 0.9 }
+  frostgard: { label: Frostgard, palette: torch, houses: [frostgard-house-*, frostgard-shop-*, frostgard-inn-tavern], centre: [frostgard-plaza-market], props: [prop-torch-post, prop-brazier, prop-crates], ground: dirt, hills: 0.7, climate: { snow: 0.7, flakes: 0.6, time: overcast } }
+  zuraldi: { label: Zuraldi, palette: cider, houses: [zuraldi-house-*, zuraldi-shop-*, zuraldi-inn-tavern], centre: [zuraldi-plaza-fountain], props: [prop-bench, prop-lantern-post], ground: grass, hills: 0.5 }
+  elenoria: { label: Elenoria, palette: leaf, houses: [elenoria-house-*, elenoria-shop-*, elenoria-inn-tavern], centre: [elenoria-plaza-fountain], props: [prop-stone-lantern, prop-planter], ground: grass, hills: 0.5 }
+  grukmar: { label: Grukmar, palette: bog, houses: [grukmar-orc-house-*, grukmar-orc-shop-*, grukmar-goblin-house-*], centre: [grukmar-orc-fort-camp], props: [prop-torch-post, prop-brazier, prop-totem], ground: dirt, hills: 0.6 }
+  umbrakor: { label: "Umbra'kor", palette: nightshade, houses: [umbrakor-house-*, umbrakor-shop-*], centre: [umbrakor-plaza-fountain], props: [prop-stone-lantern], ground: cobble, hills: 0.4 }
+  contia: { label: Contia, palette: gilt, houses: [contia-house-*, contia-shop-*, contia-inn-tavern], centre: [contia-plaza-fountain], props: [prop-lantern-post, prop-planter], ground: cobble, hills: 0.35 }
+  wyrmreach: { label: Wyrmreach, palette: cinder, houses: [wyrmreach-house-*, wyrmreach-shop-*, wyrmreach-inn-tavern], centre: [wyrmreach-plaza-market], props: [prop-torch-post, prop-brazier, prop-crates], ground: dirt, hills: 0.7 }
 # What the other Drusniel libraries add to a people's village (town/): who lives there, trees and plants of the valley
 # library (`woods` thickens them), rocks of the stone library, and surfaces of the texture library for trodden earth, paving and rock.
 # `land` is the ground beyond a paved village.

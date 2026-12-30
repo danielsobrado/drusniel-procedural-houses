@@ -8,7 +8,7 @@ test('a scene takes the colours of whoever lives there, unless somebody chose ot
   expect(paletteOf(start)).toBe(LAB.palettes[LAB.peoples.village.palette]);
   expect(paletteOf(withPreset(start, 'frostgard-house-cottage'))).toBe(LAB.palettes[LAB.peoples.frostgard.palette]);
   expect(paletteOf({ ...withPeople(start, 'elenoria'), mode: 'village' })).toBe(LAB.palettes[LAB.peoples.elenoria.palette]);
-  expect(paletteOf({ ...start, scene: { ...start.scene, palette: 'moor' } })).toBe(LAB.palettes.moor);
+  expect(paletteOf({ ...start, scene: { ...start.scene, palette: 'forge' } })).toBe(LAB.palettes.forge);
   expect(paletteOf({ ...start, scene: { ...start.scene, palette: 'built' } })).toBeNull();
 });
 
