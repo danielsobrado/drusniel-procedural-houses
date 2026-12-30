@@ -1,6 +1,6 @@
 {
   "name": "@drusniel/procedural-house",
-  "version": "0.2.0-beta.1",
+  "version": "0.3.0-beta.1",
   "description": "Deterministic medieval houses, towers, gates and props, built in code for Three.js WebGPU.",
   "license": "CC-BY-NC-ND-4.0",
   "type": "module",
