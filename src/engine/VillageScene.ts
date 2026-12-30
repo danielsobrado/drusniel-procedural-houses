@@ -9,7 +9,7 @@ import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
 import { createFootprint, siteKey, type Footprint as Foot, type HouseLevel, type HouseMesh, type HouseSite } from '../library/index';
 import { meshBytes } from '../library/HouseMesh';
 import { labRecipe } from '../app/labRecipe';
-import { createGroundContact, createHouseCrowd, createHouseObject, type GroundContact, type HouseCrowd, type HouseBuilder, type HouseObject } from '../library/three/index';
+import { createGroundContact, createSettlement, createHouseObject, type GroundContact, type HouseBuilder, type HouseObject } from '../library/three/index';
 import { distanceToFeet, placesAtFeet, wearFeet } from './feet';
 import type { LabStage } from './LabStage';
 import { FireGlow } from './FireGlow';
@@ -56,7 +56,7 @@ export class VillageScene {
   /** Designs of villages that were shown before. */
   private readonly shelf: Shelf<Design>;
   private readonly placed: { readonly design: Design; readonly placement: Placement; /** Metres its ground lies above the plaza. */ readonly y: number; readonly object: { visible: boolean } }[] = [];
-  private crowds: HouseCrowd[] = [];
+  private settlement?: ReturnType<typeof createSettlement>;
   private plan: VillagePlan | null = null;
   private shape = FLAT_LAND;
   private building: AbortController | null = null;
@@ -72,7 +72,7 @@ export class VillageScene {
     this.group.add(this.fires.object, this.smoke.object);
     this.group.visible = false;
     stage.beforeDrawing.add((camera) => {
-      if (this.group.visible) for (const crowd of this.crowds) crowd.update(camera, stage.renderer.domElement.height);
+      if (this.group.visible) this.settlement?.update(camera, stage.renderer.domElement.height);
     });
     stage.tasks.add((seconds) => {
       if (!this.group.visible || !this.town) return false;
@@ -93,7 +93,7 @@ export class VillageScene {
 
   /** Bytes of the designs that stand, and of those kept for later. */
   public get memory(): { readonly standing: number; readonly atHand: number } {
-    return { standing: [...this.designs.values()].reduce((sum, { bytes }) => sum + bytes, 0), atHand: this.shelf.bytes };
+    return { standing: (this.settlement?.proxyStats.bytes ?? 0) + [...this.designs.values()].reduce((sum, { bytes }) => sum + bytes, 0), atHand: this.shelf.bytes };
   }
 
   public get designCount(): number {
@@ -236,7 +236,7 @@ export class VillageScene {
     const { snow, wet, dusk } = this.stage.weather;
     if (dusk !== this.windowDusk) {
       this.windowDusk = dusk;
-      for (const crowd of this.crowds) crowd.refreshWindows();
+      this.settlement?.refreshWindows();
     }
     this.fires.setDusk(this.stage.weather.dusk);
     this.smoke.setDusk(this.stage.weather.dusk);
@@ -306,13 +306,13 @@ export class VillageScene {
     const pad = ({ design: { footprint }, placement }: (typeof small)[number]): Pad => ({ footprint, placement });
     this.shape = shapeLand({ plan: this.plan, houses: standing.map(pad), props: small.map(pad), hills: look.hills, seed: look.seed });
     for (const { design, placement } of [...standing, ...small]) this.placed.push({ design, placement, y: this.shape.at(placement.x, placement.z), object: { visible: true } });
-    for (const design of this.designs.values()) this.raise(design);
+    this.raise();
     this.refreshLights(look.seed);
   }
 
   /** Sets fire to what burns, and to most hearths. */
   public refreshLights(seed: number): void {
-    for (const crowd of this.crowds) crowd.refreshWindows();
+    this.settlement?.refreshWindows();
     const random = seededRandom(seed * 13 + 5);
     const burning = this.placed.flatMap(({ design: { name, height }, placement: { x, z }, y }) => {
       const flame = FLAMES.find(([pattern]) => pattern.test(name));
@@ -329,28 +329,31 @@ export class VillageScene {
     this.smoke.set([...hearths, ...own.flatMap((fires) => fires.smoking), ...burning.filter(({ smoke }) => smoke > 0).map(({ x, y, z, smoke }) => ({ x, y: y + 0.3, z, size: smoke }))]);
   }
 
-  /** Puts every copy of a design on the ground, to be drawn as one. */
-  private raise(design: Design): void {
-    const copies = this.placed.filter((placed) => placed.design === design);
-    if (copies.length === 0) return;
-    const crowd = createHouseCrowd(design.house, copies.map(({ placement, y }) => ({ ...placement, y })), {
+  private raise(): void {
+    const designs = [...this.designs.values()].map(design => {
+      const copies = this.placed.filter(item => item.design === design);
+      return { design, copies };
+    }).filter(({copies}) => copies.length > 0);
+    const settlement = createSettlement(designs.map(({design,copies}) => ({
+      house: design.house,
+      copies: copies.map(({placement,y}) => ({ ...placement, y })),
       contact: design.contact,
-      renderer: this.stage.renderer,
       windowLevel: index => {
         const { x,z } = copies[index]!.placement;
         return lampLevel(design.house.recipe.seed, x,z,this.stage.weather.dusk);
       }
-    });
-    copies.forEach(({ object }, copy) => {
+    })), { renderer: this.stage.renderer, defer: true, onReady: () => this.stage.look() });
+    designs.forEach(({copies},index) => copies.forEach(({object},copy) => {
       let shown = true;
-      Object.defineProperty(object, 'visible', { get: () => shown, set: (on: boolean) => crowd.show(copy, (shown = on)) });
-    });
-    this.group.add(crowd.object);
-    this.crowds.push(crowd);
+      Object.defineProperty(object, 'visible', { get: () => shown, set: (on: boolean) => settlement.show(index, copy, (shown = on)) });
+    }));
+    this.group.add(settlement.object);
+    this.settlement = settlement;
   }
 
   private clear(): void {
-    for (const crowd of this.crowds.splice(0)) crowd.dispose();
+    this.settlement?.dispose();
+    this.settlement = undefined;
     this.placed.length = 0;
     this.plan = null;
     this.shape = FLAT_LAND;

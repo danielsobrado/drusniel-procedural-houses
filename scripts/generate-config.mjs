@@ -24,6 +24,10 @@ const policies = {
     }).refine(({ layers }) => layers.reduce((sum, layer) => sum + layer.segments * 4, 0) < 8000)
   }),
   'config/craftsmanship.yaml': z.object({
+    settlement: z.strictObject({
+      enabled: z.boolean(), minimumCopies: count, gridSteps: count.min(8).max(128), minStepM: positive, maxStepM: positive,
+      pixelBudget: positive, maxBytes: count, minimumTriangles: count, maxRatio: positive.max(1)
+    }).refine(v => v.minStepM <= v.maxStepM),
     crowd: z.strictObject({ gpuMinimum: count, indirect: z.boolean() }),
     projection: z.strictObject({
       referenceHeight: count, errorPixels: positive, middleError: positive, farError: positive,

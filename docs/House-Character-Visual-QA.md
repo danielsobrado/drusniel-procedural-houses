@@ -118,3 +118,28 @@ Compare against `abbd763` with the same browser, driver, route, render scale and
 5. **Directional bounce.** Compare two builds with probes enabled and disabled in room transport YAML. Select a transport-enabled lighting profile and wait for the room worker to settle. Lock exposure. Inspect a sunlit opening, a timber wall opposite, a shaded corner and a closed adjacent room. Rotate the house 180 degrees and sweep morning to evening. Check for subtle reflected colour, unchanged direct beam placement and no light through a sealed divider. Switch lamps off and on at night. Reject doubled firelight, flashes after rapid time changes or stale results after edits. Record generation time and transport bytes separately from worker solve time.
 
 Focused software checks rendered both designs into offscreen targets on WebGPU and WebGL 2 with 65 copies per design. WebGPU readback verified per-part counts and lamp values after hide and restore. This does not establish native frame times or canvas presentation quality.
+
+## P2 settlement acceptance
+
+Compare with `f530bc3` or toggle `proxies: false` on the [settlement adapter](library.md#hierarchical-settlement-proxies). Use separate scenes or remove the first group before drawing the second. Keep weather, exposure, seed, viewport, FOV and transforms identical.
+
+### Reproduce the geometry counts
+
+Build closed seed 7 houses with only the far level. In order use `house-cottage`, `house-generated`, `frostgard-inn-tavern`, `timber-cottage` and `lumeshire-inn-tavern`. For design index j and copy index i from 0 through 7 use x = (i − 3.5) × 18, y = 0, z = (j − 2) × 20 and yaw = i radians. Use a 40 degree perspective camera, aspect 16/9, clips 0.1 and 1200, facing negative Z from (0,0,z). Update at 1080 physical pixels high. Move outward through z = 100, 160, 200, 260, 400 and 520. Sum visible colour-layer instance counts times indexed triangles per part plus active proxy triangles. Count each active instanced part and merged range once.
+
+| Camera z | Selected copies | Control triangles | Candidate triangles | Control draws | Candidate draws |
+|---:|---:|---:|---:|---:|---:|
+| 160 | 0 | 1,072,328 | 1,072,328 | 30 | 30 |
+| 200 | 24 | 1,072,328 | 872,504 | 30 | 24 |
+| 260 | 24 | 1,072,328 | 872,504 | 30 | 24 |
+| 400 | 40 | 1,072,328 | 204,544 | 30 | 1 |
+
+These are submission counts from a controlled layout, excluding shadows, ground, effects, props and other passes. The merged arrays added 4,442,624 bytes. One warm synchronous construction run took 40.5 ms versus 0.9 ms with proxies off. The Lab spreads preparation across frames. A single design or final merge may still exceed a frame budget. Software WebGPU and WebGL 2 offscreen checks used a separate four-house fixture with forced proxy selection.
+
+### Native review
+
+1. Run the control and candidate on the RTX 4080 with full near, middle and far meshes. Take matching 720p, 1080p and 2160p captures. Compare the Lab at maximum zoom-out and the library fixture at 400 m. Check large landmarks, small huts, terraces, roof pitches, chimneys, tower crowns, gaps between buildings and ground contact. Reject obvious changes in silhouette, floating bases or bright holes.
+2. Approach one street at a grazing angle. Reverse direction and oscillate by 1% of depth for five seconds around each switch. Repeat with orthographic zoom and a translated, rotated and scaled parent. Reject repeated flicker, double rendering, missing copies, incorrect culling or a complete street disappearing during a partial handoff.
+3. Visit one middle copy while preparation is pending, then again when fully distant. Verify its closed mesh and shadow are removed. Restore the house, move closer, change lamp schedules and repeat at dusk, in rain and under full snow. Check lamp ownership, palette shifts, wall brightness and snow on pitched surfaces. The proxy uses simplified lighting and a discrete swap.
+4. Compare 40 houses and a second layout with at least 65 copies of one design on WebGPU. Repeat on WebGL 2. Record CPU and GPU p50/p95 after warmup on three 60-second runs. Include stationary and moving views. Inspect actual commands in a GPU capture for indirect draws. Separate first preparation, longest design task, merge, initial upload and shader compilation from steady-state costs.
+5. Change village seeds rapidly during preparation and release the scene ten times. Check cancellation, stable memory after warmup and no stale groups. Lower the YAML byte cap below one design and rebuild to verify fallback. Disable settlement proxies for rollout if native traces show a repeatable regression or a visible discontinuity.

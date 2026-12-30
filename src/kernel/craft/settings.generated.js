@@ -279,5 +279,16 @@ export const craft = {
   "crowd": {
     "gpuMinimum": 64,
     "indirect": true
+  },
+  "settlement": {
+    "enabled": true,
+    "minimumCopies": 4,
+    "gridSteps": 32,
+    "minStepM": 0.12,
+    "maxStepM": 0.42,
+    "pixelBudget": 2.1,
+    "maxBytes": 16777216,
+    "minimumTriangles": 500,
+    "maxRatio": 0.72
   }
 };

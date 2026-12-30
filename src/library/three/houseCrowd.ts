@@ -32,6 +32,8 @@ export interface HouseCrowd {
   readonly indirect: boolean;
   /** Hides a copy, and its shadow, while something else stands in its place. */
   show(copy: number, visible: boolean): void;
+  /** The settlement takes over the colour pass. Ground contacts and cached shadows stay independent. */
+  setProxied(copy: number, on: boolean): void;
   refreshWindows(): void;
   /** Call it before drawing. It picks a level for each copy and leaves out what the camera does not see. */
   update(camera: Camera, viewportHeight?: number): void;
@@ -60,6 +62,9 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
   const bounds = detailBounds(house.meshes);
   const spheres = matrices.map(matrix => bounds.clone().applyMatrix4(matrix));
   const visible = copies.map(() => true);
+  const active = visible.slice();
+  const proxied = new Uint8Array(copies.length);
+  let proxyCount = 0;
   const all: InstancedMesh[] = [];
 
   const windows = new Map<InstancedMesh, InstancedBufferAttribute>();
@@ -143,26 +148,45 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
   return {
     object, indirect,
     refreshWindows() { windowRevision++; dirty = true; },
+    setProxied(copy, on) {
+      if (proxied[copy] === Number(on)) return;
+      proxied[copy] = Number(on);
+      proxyCount += on ? 1 : -1;
+      active[copy] = !!visible[copy] && !on;
+      dirty = true;
+    },
     show(copy, on) {
       if (visible[copy] === on) return;
       visible[copy] = on;
+      active[copy] = on && !proxied[copy];
       dirty = true;
       setStanding();
     },
     update(camera, viewportHeight) {
+      if (proxyCount === copies.length) {
+        if (dirty) {
+          for (const level of levels) {
+            if (compute) for (const mesh of level.meshes) mesh.visible = false;
+            else set(level, []);
+          }
+          dirty = false;
+        }
+        return;
+      }
       camera.updateWorldMatrix(true, false);
       object.updateWorldMatrix(true, false);
       const scale = object.matrixWorld.getMaxScaleOnAxis();
       const focal = focalPixels(camera, viewportHeight);
       frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
       if (compute) {
-        compute.update(camera, object, frustum, focal, scale, visible, dirty);
+        if (dirty) for (const level of levels) for (const mesh of level.meshes) mesh.visible = true;
+        compute.update(camera, object, frustum, focal, scale, active, dirty);
         dirty = false;
         return;
       }
       for (const list of wanted) list.length = 0;
       for (let copy = 0; copy < spheres.length; copy++) {
-        if (!visible[copy]) continue;
+        if (!active[copy]) continue;
         const sphere = spheres[copy] as Sphere;
         world.center.copy(sphere.center).applyMatrix4(object.matrixWorld);
         world.radius = sphere.radius * scale;

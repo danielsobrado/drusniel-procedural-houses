@@ -399,3 +399,22 @@ Pass an initialized WebGPU `renderer` in the options of `createHouseCrowd` to en
 `crowd.indirect` indicates GPU mode. Compute shaders test bounding spheres against six frustum planes, choose projected detail, compact transforms and lamp values, then write indirect counts. They skip unchanged views. Shadows and ground contacts retain their existing standing sets. There is no depth occlusion test. CPU instance counts in GPU mode describe capacity. Use a GPU capture to inspect actual indirect draws. Use the CPU path if you require CPU instance picking.
 
 For interiors built with transport, `config/room-transport.yaml` controls `probes.enabled`, `directionality` and `secondaryBounce`. Each receiver stores four RGB coefficients for diffuse daylight and its directional response. The bake reuses visible aperture samples and existing surface links. The room worker evaluates the field in house space and handles direct sun and fire separately. Probe storage costs 48 bytes per sample, up to 1.5 MiB per 32,768-sample transport before worker copies. A missing field uses the original one-bounce solve. Rebuild after YAML changes.
+
+## Hierarchical settlement proxies
+
+Use `createSettlement` from the Three adapter for a static layout with multiple designs. Pass source houses containing a closed far mesh. Each position is in settlement space, with height in metres and yaw in radians. Keep the returned group as the common parent when moving the town.
+
+```ts
+const town = createSettlement([
+  { house: cottage, copies: cottages, contact: cottageContact },
+  { house: inn, copies: inns, windowLevel: i => lamps[i] ?? 1 }
+], { renderer, defer: true, onReady: requestRedraw });
+scene.add(town.object);
+town.update(camera, renderer.domElement.height); // before each render
+```
+
+- The default library build is synchronous. The Lab uses `defer: true` to prepare one design per animation frame and merge on a later frame. Crowds remain visible during preparation. The optional `onReady` callback requests a redraw after preparation. Omit `renderer` for CPU crowd selection. Pass `proxies: false` for the original crowds alone.
+- `town.show(designIndex, copyIndex, false)` removes a closed copy for a visit. Pass true to restore it. Call `town.refreshWindows()` after the lamp schedule changes. Supply the same weather uniforms as the source houses if using custom weather.
+- `town.proxyStats` reports eligible and selected copies, merged buffer bytes and active proxy triangles and draw ranges. It excludes crowd meshes, contacts, shadows and temporary preparation data. Geometry is static. Recreate the settlement after changing recipes or placements. Dispose the settlement before its source houses and contacts.
+- The spatial tree splits the longest horizontal axis at its median. Each branch tests the nearest depth of its bounding sphere against the configured pixel budget. It uses half a grid cell diagonal as an error estimate with a floor from the far LOD. The estimate is not a measured surface deviation. Adjacent selected index ranges share a draw. Hidden houses split those ranges.
+- Tune `settlement` in `config/craftsmanship.yaml` and regenerate configuration. The default 16 MiB limit applies to merged geometry, conservatively budgeting 32-bit indices. Designs that do not fit, have no closed far model, are animated, are too small or simplify poorly stay on the crowd path. Source meshes remain resident for immediate return. Ground contacts and middle shadow casters retain their existing ownership.
