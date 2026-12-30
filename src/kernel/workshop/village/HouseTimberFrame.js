@@ -210,22 +210,6 @@ export function stoneTimberFrame(kit, facade, {
     ));
   }
 
-  // Diagonal corner knee braces tucked between the corner quoin boulders and the top wall plate.
-  for (const end of [0, 1]) {
-    const dir = end === 0 ? 1 : -1;
-    const startU = end === 0 ? 0.46 : facade.length - 0.46;
-    const endU = startU + dir * 0.56;
-    if (endU < 0.45 || endU > facade.length - 0.45) continue;
-    if (overlapsHorizontally((startU + endU) / 2, extents, 0.34)) continue;
-    kit.add('wood', facadeBeam(
-      facade,
-      [startU, plateY - 0.58, 0.035],
-      [endU, plateY - plateSize * 0.32, 0.035],
-      0.145,
-      { proud: 0.105, bevelRatio: 0.17 },
-    ));
-  }
-
   // Heavy hand-hewn doorway jamb columns with flared foot collars and top tenon caps.
   for (const opening of openings) {
     if (!doorPosts || !opening.door) continue;
@@ -248,7 +232,7 @@ export function stoneTimberFrame(kit, facade, {
     }
   }
 
-  // Intermediate structural timber bay columns on longer stone walls, with knee braces to the wall plate.
+  // Intermediate structural timber bay columns on longer stone walls.
   const baySpacing = 3.4;
   const bayCount = Math.max(1, Math.round(facade.length / baySpacing));
   for (let bay = 1; bay < bayCount; bay += 1) {
@@ -265,18 +249,5 @@ export function stoneTimberFrame(kit, facade, {
       tenon: false,
       pegs: true,
     });
-    // Diagonal carpenter's knee braces from the bay column up to the wall plate.
-    for (const dir of [-1, 1]) {
-      const braceEndU = u + dir * 0.56;
-      if (braceEndU < 0.5 || braceEndU > facade.length - 0.5) continue;
-      if (overlapsHorizontally((u + braceEndU) / 2, extents, 0.32)) continue;
-      kit.add('wood', facadeBeam(
-        facade,
-        [u + dir * 0.08, colTop - 0.52, 0.035],
-        [braceEndU, plateY - plateSize * 0.35, 0.035],
-        0.14,
-        { proud: 0.1, bevelRatio: 0.17 },
-      ));
-    }
   }
 }
