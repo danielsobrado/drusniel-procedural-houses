@@ -23,7 +23,7 @@ const DIRECTIONS = Array.from({ length: 6 }, (_, index) => {
     ray[axis] = sign * step;
     ray[others[0]] = Math.round(u * step);
     ray[others[1]] = Math.round(v * step);
-    return ray;
+    return cellKey(...ray) - cellKey(0, 0, 0);
   }));
 });
 
@@ -38,12 +38,16 @@ function occupiedCells(parts) {
   for (const { positions, indices } of structural) {
     for (let i = 0; i < positions.length; i += 3 * vertexStride) add(positions[i], positions[i + 1], positions[i + 2]);
     for (let i = 0; i + 2 < indices.length; i += 3 * triangleStride) {
-      const corners = [indices[i] * 3, indices[i + 1] * 3, indices[i + 2] * 3];
-      const centre = [0, 1, 2].map((k) => (positions[corners[0] + k] + positions[corners[1] + k] + positions[corners[2] + k]) / 3);
-      add(...centre);
+      const a = indices[i] * 3, b = indices[i + 1] * 3, c = indices[i + 2] * 3;
+      add((positions[a] + positions[b] + positions[c]) / 3,
+        (positions[a + 1] + positions[b + 1] + positions[c + 1]) / 3,
+        (positions[a + 2] + positions[b + 2] + positions[c + 2]) / 3);
       for (let side = 0; side < 3; side += 1) {
-        const p = corners[side], q = corners[(side + 1) % 3];
+        const p = side === 0 ? a : side === 1 ? b : c;
+        const q = side === 0 ? b : side === 1 ? c : a;
         const dx = positions[q] - positions[p], dy = positions[q + 1] - positions[p + 1], dz = positions[q + 2] - positions[p + 2];
+        // The diagonal of a cell is shorter than the first sampling interval.
+        if (Math.abs(dx) <= CELL_SIZE && Math.abs(dy) <= CELL_SIZE && Math.abs(dz) <= CELL_SIZE) continue;
         const steps = Math.min(64, Math.floor(Math.hypot(dx, dy, dz) / (CELL_SIZE * 2)));
         for (let step = 1; step <= steps; step += 1) {
           const t = step / (steps + 1);
@@ -72,12 +76,19 @@ export function bakeOcclusion(parts) {
     for (let vertex = 0, i = 0; vertex < open.length; vertex += 1, i += 3) {
       const cx = Math.floor(positions[i] / CELL_SIZE), cy = Math.floor(positions[i + 1] / CELL_SIZE), cz = Math.floor(positions[i + 2] / CELL_SIZE);
       const axis = axisFor(normals[i], normals[i + 1], normals[i + 2]);
-      const key = cellKey(cx, cy, cz) * 6 + axis;
+      const origin = cellKey(cx, cy, cz);
+      const key = origin * 6 + axis;
       let value = cache.get(key);
       if (value === undefined) {
         const rays = DIRECTIONS[axis];
         let hits = 0;
-        for (const ray of rays) if (ray.some(([x, y, z]) => cells.has(cellKey(cx + x, cy + y, cz + z)))) hits += 1;
+        for (const ray of rays) {
+          for (let step = 0; step < ray.length; step++) {
+            if (!cells.has(origin + ray[step])) continue;
+            hits++;
+            break;
+          }
+        }
         value = Math.round((1 - hits / rays.length) * 255);
         cache.set(key, value);
       }
