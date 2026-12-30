@@ -170,27 +170,54 @@ export class VillageScene {
     const { plan, stage } = this;
     if (!plan) return;
     const feet = this.placed.map(({ design, placement: { x, z, yaw } }) => ({ footprint: design.foot, x, z, yaw }));
+    const edgeNoise = (x: number, z: number): number =>
+      Math.sin(x * 0.72 + z * 0.43) * 0.52 +
+      Math.cos(x * 1.35 - z * 1.18) * 0.28 +
+      Math.sin(x * 2.55 + z * 2.05) * 0.14;
+    const plazaRadius = Math.max(0.25, plan.plaza - 3.1);
     stage.ground.paint((context) => {
-      context.filter = 'blur(1.6px)';
+      context.filter = 'blur(4.2px)';
       context.beginPath();
-      context.arc(0, 0, plan.plaza - 0.6, 0, Math.PI * 2);
+      const steps = 48;
+      for (let i = 0; i <= steps; i += 1) {
+        const a = (i / steps) * Math.PI * 2;
+        const r = plazaRadius + edgeNoise(Math.cos(a) * plazaRadius, Math.sin(a) * plazaRadius) * 1.25;
+        const px = Math.cos(a) * r;
+        const pz = Math.sin(a) * r;
+        if (i === 0) context.moveTo(px, pz);
+        else context.lineTo(px, pz);
+      }
+      context.closePath();
       context.fill();
       for (const { points, width } of plan.streets) {
-        context.lineWidth = width * 0.86;
+        context.lineWidth = width * 0.44;
         context.beginPath();
         points.forEach(([x, z], index) => (index === 0 ? context.moveTo(x, z) : context.lineTo(x, z)));
         context.stroke();
       }
-      wearFeet(context, feet, 0.45);
+      wearFeet(context, feet, 0.03);
       context.filter = 'none';
     });
     const away = distanceToFeet(feet);
-    const trodden = (x: number, z: number): boolean => {
-      if (Math.hypot(x, z) < plan.plaza - 0.6) return true;
-      return plan.streets.some(({ points, width }) => distanceToLine(points, x, z) < width * 0.42);
+    const troddenDepth = (x: number, z: number): number => {
+      const wobble = edgeNoise(x, z);
+      let nearest = Math.hypot(x, z) - (Math.max(0, plan.plaza - 3.2) + wobble * 1.25);
+      for (const { points, width } of plan.streets) {
+        nearest = Math.min(nearest, distanceToLine(points, x, z) - (width * 0.22 + wobble * 0.45));
+      }
+      return nearest;
     };
-    const rim = placesAtFeet(feet, 7000, seededRandom(4)).filter(([x, z]) => !trodden(x, z));
-    stage.grass.plant(plan.radius + 12, 1, (x, z) => trodden(x, z) || away(x, z) < 0.14, rim, this.shape);
+    const trodden = (x: number, z: number, feather = 1.65): boolean => {
+      const depth = troddenDepth(x, z);
+      if (depth <= -feather) return true;
+      if (depth >= feather) return false;
+      const t = (depth + feather) / (feather * 2);
+      const hash = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+      const speck = hash - Math.floor(hash);
+      return speck > t * t * (3 - 2 * t);
+    };
+    const rim = placesAtFeet(feet, 11000, seededRandom(4)).filter(([x, z]) => troddenDepth(x, z) > -1.35);
+    stage.grass.plant(plan.radius + 12, 1, (x, z) => trodden(x, z) || away(x, z) < 0.05, rim, this.shape);
     stage.figure.position.set(plan.plaza * 0.55, this.shape.at(plan.plaza * 0.55, plan.plaza * 0.55), plan.plaza * 0.55);
     stage.figure.rotation.y = 0.6;
     stage.coverWithShadow(new THREE.Vector3(0, 3, 0), plan.radius + 8);
@@ -215,8 +242,9 @@ export class VillageScene {
     }
     this.setWeather();
     const away = distanceToFeet(this.placed.map(({ design, placement: { x, z, yaw } }) => ({ footprint: design.foot, x, z, yaw })));
+    const palette = LAB.palettes[LAB.peoples[look.people].palette] ?? null;
     try {
-      if (!(await this.town.settle({ look: land, plan, seed: look.seed, folk: look.folk, greenery: look.greenery, away, land: this.shape }, filling.signal))) return;
+      if (!(await this.town.settle({ look: land, palette, plan, seed: look.seed, folk: look.folk, greenery: look.greenery, away, land: this.shape }, filling.signal))) return;
     } catch (error) {
       if (filling.signal.aborted) return;
       throw error;
