@@ -1,6 +1,7 @@
 import { FaceLedger } from '../../architecture/FaceLedger.js';
 import { OPENING_RULES } from '../../architecture/OpeningRules.generated.js';
 import { boxFacades } from './HouseFacade.js';
+import { resolveWallOpenings } from './HouseOpeningEdits.js';
 import { SIDES, storeyHostId } from './HouseStoreys.js';
 
 /** How far a window may move along its wall to get out from behind something, metres. */
@@ -31,7 +32,7 @@ export function clearOpenings(storeys, openings, masses) {
     const facades = boxFacades(storey.box);
     for (const side of SIDES) walls.set(storeyHostId(storey, side), { facade: facades[side], own: storey.box });
   }
-  return openings.flatMap((opening) => {
+  const cleared = openings.flatMap((opening) => {
     const wall = walls.get(opening.hostId);
     if (!wall || opening.door) return [opening];
     const { facade, own } = wall, ledger = new FaceLedger({ width: facade.length, height: facade.y1 - facade.y0 });
@@ -42,4 +43,5 @@ export function clearOpenings(storeys, openings, masses) {
     const made = ledger.cut(asked, { reach: REACH });
     return made ? [Object.freeze({ ...opening, centerX: made.u, surfaceX: made.u, bottom: made.v, width: made.width, springHeight: Math.max(0.3, made.height - made.width / 2), radius: made.width / 2 })] : [];
   });
+  return resolveWallOpenings(storeys, cleared);
 }

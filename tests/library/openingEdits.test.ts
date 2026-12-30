@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { editableOpenings, editHouse, generateHouse, moveOpening, NO_EDITS, normalizeHouseEdits, normalizeHouseRecipe, pathCuts, type HouseCut } from '../../src/library/index';
+import { RULES } from '../../src/library/extend/edits';
+import { editableOpenings, editHouse, generateHouse, moveOpening, NO_EDITS, normalizeHouseEdits, normalizeHouseRecipe, pathCuts, type EditableOpening, type HouseCut } from '../../src/library/index';
 import { createHouseRecipe } from '../../src/library/presets';
 
 const across = (width: number, x = 1): { width: number; points: { x: number; z: number }[] } => ({ width, points: [{ x, z: 14 }, { x, z: -14 }] });
@@ -44,6 +45,83 @@ describe('windows moved by hand', () => {
   it('leaves a house without edits as it always was', () => {
     expect(normalizeHouseEdits({ openings: {}, cuts: [] })).toEqual(NO_EDITS);
     expect(normalizeHouseEdits({ openings: { 'a/b': { along: 0 } } })).toEqual(NO_EDITS);
+  });
+
+  it('pushes a neighboring window aside cleanly when dragged onto it', () => {
+    const recipe = createHouseRecipe('house-tavern');
+    const before = editableOpenings(recipe, NO_EDITS);
+    const sameWall = (a: EditableOpening, b: EditableOpening): boolean =>
+      a.key !== b.key &&
+      a.key.split('/')[0] === b.key.split('/')[0] &&
+      a.out.join() === b.out.join() &&
+      a.foot < b.foot + b.height &&
+      a.foot + a.height > b.foot;
+    const target = before.find((a) => !a.door && before.some((b) => !b.door && sameWall(a, b)))!;
+    const neighbor = before.find((b) => !b.door && sameWall(target, b))!;
+    expect(target).toBeDefined();
+    expect(neighbor).toBeDefined();
+
+    const { edits, place, conflict } = moveOpening(recipe, NO_EDITS, target.key, { ...target, along: neighbor.along });
+    expect(conflict).toBeNull();
+    expect(place).not.toBeNull();
+    expect(place!.along).toBeCloseTo(neighbor.along, 2);
+
+    const after = editableOpenings(recipe, edits);
+    const movedTarget = after.find(({ key }) => key === target.key)!;
+    const pushedNeighbor = after.find(({ key }) => key === neighbor.key)!;
+    expect(Math.abs(pushedNeighbor.along - neighbor.along)).toBeGreaterThan(0.1);
+    expect(Math.abs(movedTarget.along - pushedNeighbor.along)).toBeGreaterThanOrEqual(
+      (movedTarget.width + pushedNeighbor.width) / 2 + RULES.window.gap - 1e-3
+    );
+    for (const other of after) {
+      if (!sameWall(movedTarget, other)) continue;
+      expect(Math.abs(movedTarget.along - other.along)).toBeGreaterThanOrEqual(
+        (movedTarget.width + other.width) / 2 + RULES.window.gap - 1e-3
+      );
+    }
+  });
+
+  it('house-cottage has zero overlapping openings initially and after dragging or resizing', () => {
+    const recipe = createHouseRecipe('house-cottage');
+    const assertNoOverlaps = (openings: readonly EditableOpening[], label: string): void => {
+      for (let i = 0; i < openings.length; i += 1) {
+        const a = openings[i]!;
+        for (let j = i + 1; j < openings.length; j += 1) {
+          const b = openings[j]!;
+          if (a.key.split('/')[0] !== b.key.split('/')[0] || a.out.join() !== b.out.join()) continue;
+          if (a.foot >= b.foot + b.height || a.foot + a.height <= b.foot) continue;
+          expect(Math.abs(a.along - b.along), `${label}: ${a.key} vs ${b.key}`).toBeGreaterThanOrEqual(
+            (a.width + b.width) / 2 - 1e-3
+          );
+        }
+      }
+    };
+
+    const initial = editableOpenings(recipe, NO_EDITS);
+    expect(initial.length).toBeGreaterThan(0);
+    assertNoOverlaps(initial, 'initial');
+
+    for (const window of initial.filter(({ door }) => !door)) {
+      const sibling = initial.find(
+        (other) =>
+          other.key !== window.key &&
+          other.key.split('/')[0] === window.key.split('/')[0] &&
+          other.out.join() === window.out.join() &&
+          other.foot < window.foot + window.height &&
+          other.foot + other.height > window.foot
+      );
+      const drags = [
+        ...(sibling ? [{ ...window, along: sibling.along }] : []),
+        { ...window, along: window.along + 2 },
+        { ...window, along: window.along - 2 },
+        { ...window, width: window.width + 0.5, height: window.height + 0.3 }
+      ];
+      for (const asked of drags) {
+        const { edits, place } = moveOpening(recipe, NO_EDITS, window.key, asked);
+        if (!place) continue;
+        assertNoOverlaps(editableOpenings(recipe, edits), `${window.key} -> ${asked.along.toFixed(2)}`);
+      }
+    }
   });
 });
 
