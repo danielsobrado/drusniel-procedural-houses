@@ -177,4 +177,4 @@ Tiny Glade; no code or art of that game is used.
 | NPCs | Medieval townsfolk of six races, plus animals and monsters | [Code](https://github.com/danielsobrado/drusniel-npcs) |
 | Population Simulator | Deterministic town simulation of people, trade, rumours and plots | [Lab](https://danielsobrado.github.io/drusniel-population-simulator/) · [Code](https://github.com/danielsobrado/drusniel-population-simulator) |
 
-MIT. Textures are CC0: see [which licence covers what](LICENSE-LAB.md) and the [third-party notices](THIRD_PARTY_NOTICES.md).
+CC BY-NC-ND 4.0. Textures are CC0: see [which licence covers what](LICENSE-LAB.md) and the [third-party notices](THIRD_PARTY_NOTICES.md).
