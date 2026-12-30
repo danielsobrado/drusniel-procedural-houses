@@ -505,6 +505,7 @@ function getSprigTexture(): THREE.CanvasTexture {
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   cachedSprigTexture = tex;
   return tex;
@@ -564,6 +565,7 @@ function getBlossomTexture(): THREE.CanvasTexture {
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   cachedBlossomTexture = tex;
   return tex;
@@ -1399,6 +1401,7 @@ export class Bushes {
     const material = new THREE.MeshStandardNodeMaterial({
       side: THREE.DoubleSide,
       alphaTest: 0.30,
+      alphaToCoverage: true,
       roughness: 0.96,
       metalness: 0
     });
@@ -1420,10 +1423,11 @@ export class Bushes {
     const rx = positionGeometry.x.mul(c).sub(positionGeometry.y.mul(s));
     const ry = positionGeometry.x.mul(s).add(positionGeometry.y.mul(c));
     const along = aCenter.x.mul(0.94).add(aCenter.z.mul(0.34));
-    const gust = sin(along.mul(0.24).sub(this.time.mul(1.55))).mul(0.5).add(0.5);
-    const flutter = sin(this.time.mul(3.1).add(phase.mul(6.283))).mul(0.024);
+    const gust = sin(along.mul(0.24).sub(this.time.mul(1.45))).mul(0.5).add(0.5);
+    // Keep per-card phase flutter subtle so overlapping cards sway cohesively without Z-popping through each other.
+    const flutter = sin(this.time.mul(1.7).add(phase.mul(6.283))).mul(0.006);
     const swayMask = heightAO.mul(radialDepth);
-    const sway = gust.mul(0.048).add(flutter).mul(swayMask);
+    const sway = gust.mul(0.046).add(flutter).mul(swayMask);
     const billboardOffset = cameraWorldMatrix.mul(vec4(rx, ry, 0, 0)).xyz.mul(aCenter.w);
     material.positionNode = aCenter.xyz
       .add(vec3(sway.mul(0.94), flutter.mul(0.35).mul(swayMask), sway.mul(0.34)))
@@ -1526,6 +1530,7 @@ export class Bushes {
     const material = new THREE.MeshStandardNodeMaterial({
       side: THREE.DoubleSide,
       alphaTest: 0.36,
+      alphaToCoverage: true,
       roughness: 0.96,
       metalness: 0
     });

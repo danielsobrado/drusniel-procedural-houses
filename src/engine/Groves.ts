@@ -213,6 +213,7 @@ function foliageAtlas(): THREE.Texture {
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 4;
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.needsUpdate = true;
@@ -418,6 +419,7 @@ export class Groves {
   private readonly material = new THREE.MeshStandardNodeMaterial({
     side: THREE.DoubleSide,
     alphaTest: 0.32,
+    alphaToCoverage: true,
     roughness: 0.94,
     metalness: 0,
   });

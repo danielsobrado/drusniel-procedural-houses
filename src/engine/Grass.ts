@@ -332,9 +332,9 @@ export class Grass {
     const comb = blade.mul(blade).mul(0.18);
     const along = foot.x.mul(0.94).add(foot.z.mul(0.34));
     const across = foot.x.mul(-0.34).add(foot.z.mul(0.94));
-    const gustWave = sin(along.mul(0.24).sub(this.time.mul(1.55)).add(sin(across.mul(0.14).sub(this.time.mul(0.52))).mul(1.15))).mul(0.5).add(0.5);
-    const ripple = sin(along.mul(0.62).sub(this.time.mul(2.6)).add(tone.mul(6.283))).mul(0.5).add(0.5);
-    const windBend = float(0.06).add(gustWave.mul(0.28)).add(ripple.mul(0.07)).mul(blade).mul(blade);
+    const gustWave = sin(along.mul(0.24).sub(this.time.mul(1.45)).add(sin(across.mul(0.14).sub(this.time.mul(0.5))).mul(1.15))).mul(0.5).add(0.5);
+    const ripple = sin(along.mul(0.55).sub(this.time.mul(1.8)).add(tone.mul(6.283))).mul(0.5).add(0.5);
+    const windBend = float(0.06).add(gustWave.mul(0.28)).add(ripple.mul(0.025)).mul(blade).mul(blade);
     const localX = wide.x.mul(c).add(wide.y.mul(s)).add(cos(windAngle).mul(comb)).add(windBend.mul(0.94));
     const localY = positionGeometry.y.sub(windBend.mul(0.20));
     const localZ = wide.y.mul(c).sub(wide.x.mul(s)).add(sin(windAngle).mul(comb)).add(windBend.mul(0.34));
@@ -346,8 +346,8 @@ export class Grass {
     const patchMix = smoothstep(0.24, 0.78, broad.mul(0.42).add(broad2.mul(0.38)).add(middle.mul(0.20)));
     const groundTone = mix(this.first, this.second, patchMix);
     const patchShift = mix(vec3(0.88, 0.93, 0.86), vec3(1.10, 1.06, 0.92), smoothstep(0.25, 0.75, broad2));
-    // Smoothly narrow root-to-tip contrast and per-tuft jitter in the midground to eliminate sub-pixel aliasing static.
-    const midSmooth = smoothstep(float(7), float(26), away);
+    // Smoothly narrow root-to-tip contrast and per-tuft jitter starting in the near-midground to eliminate sub-pixel blade shimmering.
+    const midSmooth = smoothstep(float(3.5), float(18), away);
     const farDist = smoothstep(float(28), float(62), away);
     const nearRoot = groundTone.mul(vec3(0.46, 0.52, 0.44));
     const midRoot = groundTone.mul(0.84);
@@ -378,7 +378,7 @@ export class Grass {
     const warmBounce = this.first.rgb.mul(vec3(0.048, 0.058, 0.038)).mul(blade.mul(0.82).add(0.18));
     const sssTint = mix(tipColor, vec3(0.98, 0.86, 0.36), 0.54);
     const tipTranslucency = sssTint.mul(backLight.mul(0.68).add(sunFacing.mul(0.14)).add(0.045)).mul(bladeSq);
-    const windSheen = sssTint.mul(gustWave.mul(blade).mul(0.065).mul(dayFactor)).mul(float(1).sub(snowMask)).mul(smoothstep(0.0, 0.45, this.lush));
+    const windSheen = sssTint.mul(gustWave.mul(blade).mul(0.042).mul(dayFactor)).mul(float(1).sub(snowMask)).mul(smoothstep(0.0, 0.45, this.lush));
     material.emissiveNode = warmBounce.add(tipTranslucency).mul(emissiveScale).add(windSheen);
     return material;
   }
