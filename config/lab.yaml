@@ -90,16 +90,17 @@ times:
     fog: 0.3
 # One set of colours for all of a scene. `paint` is what plaster, timber, roofs and stone tend to, wherever nobody chose a material:
 # what a people's designs or a hand gave a surface stays. `grass` are its two greens, `flowers` the share and the colours of the tufts
-# that bloom, `air` tints the horizon and the haze.
+# that bloom, `woods` the shade and the light of the trees far off, `air` tints the horizon
+# and the haze.
 palettes:
-  coral: { label: Coral and teal, paint: { plaster: '#e58f6c', timber: '#5e9391', roof: '#5b8088', stone: '#e2b777' }, grass: ['#6f8f3c', '#b7c062'], flowers: { share: 0.2, colors: ['#f4b7b4', '#8c78c6'] }, air: '#fbe0bd' }
-  orchard: { label: Orchard, paint: { plaster: '#efd9a6', timber: '#7b5a41', roof: '#a4584a', stone: '#d3c39d' }, grass: ['#5f873d', '#a3b858'], flowers: { share: 0.14, colors: ['#f6efd8', '#e9bf55'] }, air: '#f3e2c0' }
-  rosewall: { label: Rose and wine, paint: { plaster: '#dba3ac', timber: '#6d4d68', roof: '#8d4159', stone: '#d58f8b' }, grass: ['#59704a', '#94a06c'], flowers: { share: 0.16, colors: ['#8f7bd0', '#d98bb4'] }, air: '#ecc9cf' }
-  moor: { label: Heather moor, paint: { plaster: '#c4b5a4', timber: '#5f554f', roof: '#5d6f7a', stone: '#a3a5a6' }, grass: ['#66744d', '#9b9464'], flowers: { share: 0.2, colors: ['#a57aab', '#c9a0bd'] }, air: '#d9d3d2' }
-  frost: { label: Fjord and tar, paint: { plaster: '#d3dcdf', timber: '#4f6779', roof: '#874d43', stone: '#a8b4bb' }, grass: ['#6c7f62', '#a3a987'], flowers: { share: 0.05, colors: ['#e8eef0', '#9db7cc'] }, air: '#d3dfe6' }
-  vineyard: { label: Whitewash and oxblood, paint: { plaster: '#f2e7d2', timber: '#83362b', roof: '#bd6d4d', stone: '#dac69e' }, grass: ['#6e8742', '#b5b161'], flowers: { share: 0.12, colors: ['#d8604f', '#a88fd0'] }, air: '#f5dfc0' }
-  grove: { label: Moonlit grove, paint: { plaster: '#dbdfc3', timber: '#5d7f62', roof: '#55796f', stone: '#b8c0a8' }, grass: ['#4b7848', '#8fae69'], flowers: { share: 0.2, colors: ['#8398dc', '#e6e2f4'] }, air: '#d5e2cf' }
-  ember: { label: Ash and ember, paint: { plaster: '#ad8763', timber: '#524039', roof: '#774539', stone: '#857b78' }, grass: ['#66663a', '#958a50'], flowers: { share: 0.04, colors: ['#c4623d', '#d9a558'] }, air: '#dcc0a2' }
+  coral: { label: Coral and teal, paint: { plaster: '#e58f6c', timber: '#5e9391', roof: '#5b8088', stone: '#e2b777' }, grass: ['#6f8f3c', '#b7c062'], flowers: { share: 0.2, colors: ['#f3a19d', '#8c78c6'] }, woods: ['#2f6a5c', '#dca070'], air: '#ffcf9c' }
+  orchard: { label: Orchard, paint: { plaster: '#efd9a6', timber: '#7b5a41', roof: '#a4584a', stone: '#d3c39d' }, grass: ['#5f873d', '#a3b858'], flowers: { share: 0.14, colors: ['#f6efd8', '#e9bf55'] }, woods: ['#3c6b3f', '#c9b562'], air: '#f3e2c0' }
+  rosewall: { label: Rose and wine, paint: { plaster: '#dba3ac', timber: '#6d4d68', roof: '#8d4159', stone: '#d58f8b' }, grass: ['#59704a', '#94a06c'], flowers: { share: 0.16, colors: ['#8f7bd0', '#d98bb4'] }, woods: ['#4c4a78', '#c4869f'], air: '#ecc9cf' }
+  moor: { label: Heather moor, paint: { plaster: '#c4b5a4', timber: '#5f554f', roof: '#5d6f7a', stone: '#a3a5a6' }, grass: ['#66744d', '#9b9464'], flowers: { share: 0.2, colors: ['#a57aab', '#c9a0bd'] }, woods: ['#4d5a55', '#a08a92'], air: '#d9d3d2' }
+  frost: { label: Fjord and tar, paint: { plaster: '#d3dcdf', timber: '#4f6779', roof: '#874d43', stone: '#a8b4bb' }, grass: ['#6c7f62', '#a3a987'], flowers: { share: 0.05, colors: ['#e8eef0', '#9db7cc'] }, woods: ['#3f5d66', '#9fb3b4'], air: '#d3dfe6' }
+  vineyard: { label: Whitewash and oxblood, paint: { plaster: '#f2e7d2', timber: '#83362b', roof: '#bd6d4d', stone: '#dac69e' }, grass: ['#6e8742', '#b5b161'], flowers: { share: 0.12, colors: ['#d8604f', '#a88fd0'] }, woods: ['#476b45', '#cda668'], air: '#f5dfc0' }
+  grove: { label: Moonlit grove, paint: { plaster: '#dbdfc3', timber: '#5d7f62', roof: '#55796f', stone: '#b8c0a8' }, grass: ['#4b7848', '#8fae69'], flowers: { share: 0.2, colors: ['#8398dc', '#e6e2f4'] }, woods: ['#2d6652', '#8fb47c'], air: '#d5e2cf' }
+  ember: { label: Ash and ember, paint: { plaster: '#ad8763', timber: '#524039', roof: '#774539', stone: '#857b78' }, grass: ['#66663a', '#958a50'], flowers: { share: 0.04, colors: ['#c4623d', '#d9a558'] }, woods: ['#54473a', '#b0733f'], air: '#dcc0a2' }
 grounds:
   grass: { label: Grass, color: '#60793f', second: '#899246', blades: true }
   dirt: { label: Trodden earth, color: '#81694c', second: '#6a553d', blades: false }

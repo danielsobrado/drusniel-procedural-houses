@@ -144,8 +144,9 @@ export function timberFrame(kit, facade, {
       const reach = Math.min(0.62, (y1 - y0) * 0.28);
       if (!overlapsHorizontally(postU + dir * reach * 0.5, extents, reach * 0.5)) {
         beam(
-          [postU + dir * size * 0.35, headY - reach, FACE_D],
-          [postU + dir * (size * 0.35 + reach), headY - size * 0.3, FACE_D],
+          // Both ends are let into the stouter timbers they meet.
+          [postU, headY - reach - size * 0.35, FACE_D],
+          [postU + dir * (size * 0.35 + reach), headY, FACE_D],
           size * 0.82,
           PROUD * 0.92,
         );
@@ -167,8 +168,8 @@ export function timberFrame(kit, facade, {
       kit.add('wood', facadePeg(facade, (a + b) / 2, (bottom + braceTop) / 2, FACE_D + PROUD * 0.55));
     } else {
       beam(
-        leftHand ? [a, bottom, FACE_D] : [b, bottom, FACE_D],
-        leftHand ? [b, braceTop, FACE_D] : [a, braceTop, FACE_D],
+        leftHand ? [a - size * 0.3, bottom - size * 0.3, FACE_D] : [b + size * 0.3, bottom - size * 0.3, FACE_D],
+        leftHand ? [b + size * 0.3, braceTop + size * 0.3, FACE_D] : [a - size * 0.3, braceTop + size * 0.3, FACE_D],
         size * 0.9,
         PROUD * 0.96,
       );

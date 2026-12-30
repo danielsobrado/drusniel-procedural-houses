@@ -155,7 +155,7 @@ export class LabStage {
   public setStandalone(standalone: boolean): void {
     this.standalone = standalone;
     const look = this.shownLook;
-    if (look) this.woodland.setLook(standalone && look.look === 'drusniel' && look.ground === 'grass' && look.blades > 0, look.snow, this.reach);
+    if (look) this.woodland.setLook(standalone && look.look === 'drusniel' && look.ground === 'grass' && look.blades > 0, look.snow, this.reach, this.palette);
   }
 
   public setLook(look: SceneLook, palette: Palette | null = null): void {

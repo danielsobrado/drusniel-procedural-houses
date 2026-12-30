@@ -8,7 +8,7 @@ const ENVIRONMENT = { width: 128, height: 64 };
 const THINNEST_FOG = 0.0042;
 const THICKEST_FOG = 0.022;
 /** How far the horizon goes toward the air of a palette. */
-const AIR = 0.45;
+const AIR = 0.8;
 
 /** Sky, haze and the light they throw. Only a new time of day repaints the light map; the rest is uniforms. */
 export class Sky {

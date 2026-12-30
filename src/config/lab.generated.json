@@ -154,11 +154,15 @@
       "flowers": {
         "share": 0.2,
         "colors": [
-          "#f4b7b4",
+          "#f3a19d",
           "#8c78c6"
         ]
       },
-      "air": "#fbe0bd"
+      "woods": [
+        "#2f6a5c",
+        "#dca070"
+      ],
+      "air": "#ffcf9c"
     },
     "orchard": {
       "label": "Orchard",
@@ -179,6 +183,10 @@
           "#e9bf55"
         ]
       },
+      "woods": [
+        "#3c6b3f",
+        "#c9b562"
+      ],
       "air": "#f3e2c0"
     },
     "rosewall": {
@@ -200,6 +208,10 @@
           "#d98bb4"
         ]
       },
+      "woods": [
+        "#4c4a78",
+        "#c4869f"
+      ],
       "air": "#ecc9cf"
     },
     "moor": {
@@ -221,6 +233,10 @@
           "#c9a0bd"
         ]
       },
+      "woods": [
+        "#4d5a55",
+        "#a08a92"
+      ],
       "air": "#d9d3d2"
     },
     "frost": {
@@ -242,6 +258,10 @@
           "#9db7cc"
         ]
       },
+      "woods": [
+        "#3f5d66",
+        "#9fb3b4"
+      ],
       "air": "#d3dfe6"
     },
     "vineyard": {
@@ -263,6 +283,10 @@
           "#a88fd0"
         ]
       },
+      "woods": [
+        "#476b45",
+        "#cda668"
+      ],
       "air": "#f5dfc0"
     },
     "grove": {
@@ -284,6 +308,10 @@
           "#e6e2f4"
         ]
       },
+      "woods": [
+        "#2d6652",
+        "#8fb47c"
+      ],
       "air": "#d5e2cf"
     },
     "ember": {
@@ -305,6 +333,10 @@
           "#d9a558"
         ]
       },
+      "woods": [
+        "#54473a",
+        "#b0733f"
+      ],
       "air": "#dcc0a2"
     }
   },

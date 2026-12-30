@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { mix, normalLocal, positionGeometry, smoothstep, texture, uniform, vec3, vertexColor } from 'three/tsl';
+import { float, mix, normalLocal, positionGeometry, smoothstep, texture, uniform, vec3, vertexColor } from 'three/tsl';
 import { seededRandom } from '../app/villageLayout';
 import { houseNoiseTexture } from '../kernel/materials/houseNoise.js';
-import { LAB } from '../config/labConfig';
+import { LAB, type Palette } from '../config/labConfig';
 
 const woods = LAB.woodland;
 
@@ -51,6 +51,9 @@ export function woodlandGeometry(): THREE.BufferGeometry {
 
 export class Woodland {
   private readonly snow = uniform(0);
+  private readonly shade = uniform(new THREE.Color());
+  private readonly sun = uniform(new THREE.Color());
+  private readonly dyed = uniform(0);
   private readonly material = new THREE.MeshLambertNodeMaterial();
   public readonly mesh = new THREE.Mesh(woodlandGeometry(), this.material);
 
@@ -58,12 +61,21 @@ export class Woodland {
     this.mesh.name = 'woodland';
     this.mesh.visible = false;
     const patch = texture(houseNoiseTexture(), positionGeometry.xz.mul(0.035)).g;
-    const green = vertexColor().rgb.mul(patch.mul(0.52).add(0.74));
+    // One grove catches the light while the next stands dark.
+    const grove = texture(houseNoiseTexture(), positionGeometry.xz.mul(0.0061)).g;
+    const lit = smoothstep(0.06, 0.2, vertexColor().g).mul(smoothstep(0.42, 0.6, grove).mul(0.85).add(0.15));
+    const own = mix(vertexColor().rgb, mix(this.shade, this.sun, lit), float(this.dyed));
+    const green = own.mul(patch.mul(0.52).add(0.74));
     const lying = smoothstep(0.65, 0.98, normalLocal.y.add(patch.sub(0.5).mul(0.22)));
     this.material.colorNode = mix(green, vec3(0.77, 0.84, 0.91), lying.mul(this.snow));
   }
 
-  public setLook(enabled: boolean, snow: number, reach: number): void {
+  public setLook(enabled: boolean, snow: number, reach: number, palette: Palette | null = null): void {
+    this.dyed.value = palette ? 1 : 0;
+    if (palette) {
+      this.shade.value.set(palette.woods[0]);
+      this.sun.value.set(palette.woods[1]);
+    }
     this.snow.value = snow;
     this.mesh.visible = enabled;
     this.mesh.scale.setScalar(Math.max(1, reach / woods.referenceReach));

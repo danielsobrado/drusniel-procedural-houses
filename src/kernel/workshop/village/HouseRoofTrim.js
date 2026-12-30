@@ -104,7 +104,7 @@ function gableApexHorns(kit, surface, end, deck) {
   }
   // Carved timber king-post pendant dropping below the apex crossing.
   const apexTop = surface.toWorld(along, ridgeY + 0.16, 0);
-  const apexDrop = surface.toWorld(along, ridgeY - 0.58, 0);
+  const apexDrop = surface.toWorld(along, ridgeY - 0.3, 0);
   kit.add('wood', beamBetween(apexDrop, apexTop, 0.11, { depth: 0.11 }));
   // Forged iron tie-band clamping the crossed bargeboard junction.
   const bandLow = surface.toWorld(along, ridgeY - 0.08, 0);
