@@ -7,6 +7,7 @@ import { LAB } from '../config/labConfig';
 import { HOUSE_SHADOW_LAYER, HOUSE_WEATHER, houseLook } from '../library/three/index';
 import { CameraRig } from './CameraRig';
 import { FrameGovernor } from './FrameGovernor';
+import { Woodland } from './Woodland';
 import { Grass } from './Grass';
 import { Ground } from './Ground';
 import { createScaleFigure } from './ScaleFigure';
@@ -46,6 +47,8 @@ export class LabStage {
   public readonly controls: OrbitControls;
   public readonly rig: CameraRig;
   public readonly ground: Ground;
+  private readonly woodland = new Woodland();
+  private standalone = false;
   public readonly grass = new Grass();
   public readonly figure = createScaleFigure();
   public readonly snowfall = new Snowfall();
@@ -96,7 +99,7 @@ export class LabStage {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.035;
     this.sun.shadow.camera.layers.enable(HOUSE_SHADOW_LAYER);
-    this.scene.add(this.sun, this.sun.target, this.ground.mesh, this.grass.object, this.figure, this.snowfall.object);
+    this.scene.add(this.sun, this.sun.target, this.ground.mesh, this.grass.object, this.woodland.mesh, this.figure, this.snowfall.object);
     this.tasks.add((seconds) => this.snowfall.update(this.still ? 0 : seconds) && !this.still);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -147,6 +150,12 @@ export class LabStage {
     this.onStats = callback;
   }
 
+  public setStandalone(standalone: boolean): void {
+    this.standalone = standalone;
+    const look = this.shownLook;
+    if (look) this.woodland.setLook(standalone && look.look === 'drusniel' && look.ground === 'grass' && look.blades > 0, look.snow, this.reach);
+  }
+
   public setLook(look: SceneLook): void {
     this.lightingRevision++;
     const time = LAB.times[look.time];
@@ -156,6 +165,7 @@ export class LabStage {
     this.sun.color.set(time.sunColor);
     this.sun.intensity = time.sunPower * look.power;
     this.shownLook = look;
+    this.setStandalone(this.standalone);
     this.sky.set(look.time, this.sunFrom, look.fog, this.reach || 16);
     this.exposure = time.exposure * look.exposure;
     this.renderer.toneMappingExposure = this.exposure * this.adapted;
@@ -198,6 +208,7 @@ export class LabStage {
   /** Shadows are sharpest when they cover no more than the scene. */
   public coverWithShadow(centre: THREE.Vector3, radius: number): void {
     this.reach = radius;
+    this.setStandalone(this.standalone);
     this.reachAt.copy(centre);
     if (this.shownLook) this.sky.set(this.shownLook.time, this.sunFrom, this.shownLook.fog, radius);
     this.aimShadow();
@@ -319,6 +330,7 @@ export class LabStage {
     this.tasks.clear();
     this.beforeDrawing.clear();
     this.display.dispose();
+    this.woodland.dispose();
     this.sky.dispose();
     this.renderer.dispose();
   }

@@ -75,7 +75,7 @@ export function lookOf(time: TimeId): Pick<SceneLook, 'time' | 'sun' | 'turn' | 
 }
 
 const SCENE: SceneLook = {
-  look: 'designed', ...lookOf('morning'), rays: 0.5, snow: 0, flakes: 0, wet: 0, moss: 1, grime: 1, wear: 1,
+  look: 'drusniel', ...lookOf('morning'), rays: 0.5, snow: 0, flakes: 0, wet: 0, moss: 1, grime: 1, wear: 1,
   ground: 'grass', blades: 0.7, figure: true, wireframe: false
 };
 const VILLAGE: VillageLook = { people: 'village', houses: 16, spacing: 1, props: 0.6, folk: 24, greenery: 0.6, hills: LAB.peoples.village.hills, seed: 3 };
@@ -265,7 +265,7 @@ export function normalizeProject(data: unknown): Project {
   const start = startProject();
   const custom = isRecord(data.custom) ? (data.custom as HouseRecipeInput) : null;
   const preset = typeof data.preset === 'string' && HOUSE_PRESETS.some(({ id }) => id === data.preset) ? data.preset : start.preset;
-  const scene = fitted(SCENE, data.scene);
+  const scene = fitted<SceneLook>({ ...SCENE, look: 'designed' }, data.scene);
   const people = isRecord(data.village) ? data.village.people as PeopleId : VILLAGE.people;
   // A village from before the ground was uneven gets the land of its people.
   const village = fitted({ ...VILLAGE, hills: LAB.peoples[people]?.hills ?? VILLAGE.hills }, data.village);
@@ -284,7 +284,7 @@ export function normalizeProject(data: unknown): Project {
     level: data.level === 'middle' || data.level === 'far' ? data.level : 'near',
     scene: {
       ...scene,
-      look: scene.look in HOUSE_LOOKS ? scene.look : SCENE.look,
+      look: Object.hasOwn(HOUSE_LOOKS, scene.look) ? scene.look : 'designed',
       time: scene.time in LAB.times ? scene.time : SCENE.time,
       ground: scene.ground in LAB.grounds ? scene.ground : SCENE.ground,
       sun: clamp(scene.sun, 2, 88),

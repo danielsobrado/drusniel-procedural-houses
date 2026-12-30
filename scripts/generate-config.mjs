@@ -11,7 +11,24 @@ const root = new URL('../', import.meta.url);
 /** Files that are only read as they are written. */
 const positive = z.number().positive();
 const count = z.int().positive();
+const hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
 const policies = {
+  'config/lab.yaml': z.object({
+    approach: z.strictObject({ width: positive, length: count, straight: positive, curve: positive, bend: z.number() }),
+    woodland: z.strictObject({
+      seed: z.int(), referenceReach: positive,
+      layers: z.array(z.strictObject({
+        segments: count.min(3), radius: positive, depth: positive, height: positive,
+        crowns: positive, shade: hex, sun: hex
+      }).refine(layer => layer.radius > layer.depth + 6)).min(1)
+    }).refine(({ layers }) => layers.reduce((sum, layer) => sum + layer.segments * 4, 0) < 8000)
+  }),
+  'config/craftsmanship.yaml': z.object({
+    planter: z.strictObject({
+      flowers: z.array(z.array(z.number().min(0).max(1)).length(3)).min(1), spacing: positive,
+      trailLength: positive, leafSize: positive, petalReach: positive, maxPlants: count.min(4).max(24)
+    })
+  }),
   'config/lighting.yaml': z.strictObject({
     profile: z.enum(['legacy','performance','balanced','high','ultra']),
     publishMs: positive, transitionMs: positive, dragHz: positive, casterRangeM: positive, lampSpread: z.number().min(0).lt(1), lampFloor: z.number().min(0).max(1), solveBatch: count, settleFrames: count, stableFrames: count,
@@ -36,7 +53,7 @@ const PLAIN = {
   'config/sounds.yaml': 'src/audio/sounds.generated.json'
 };
 /** What a value of a look may be. */
-const LOOK_LIMITS = { calm: [0, 1], relief: [0, 2], fine: [0, 2], chroma: [0, 2], timber: [0.5, 2], traces: [0, 3], amber: [0, 1] };
+const LOOK_LIMITS = { calm: [0, 1], relief: [0, 2], fine: [0, 2], chroma: [0, 2], timber: [0.5, 2], traces: [0, 3], amber: [0, 1], heraldry: [0, 1] };
 function checkLooks(looks) {
   for (const [id, { label, ...values }] of Object.entries(looks)) {
     if (typeof label !== 'string') throw new Error(`Look ${id} has no label.`);

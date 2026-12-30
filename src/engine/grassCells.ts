@@ -7,7 +7,7 @@ export const GRASS_REACHES = [9, 21, 62] as const;
 /** Metres over which one kind gives way to the next, tuft by tuft. */
 export const GRASS_BLEND = 2.5;
 
-const CELL = 6;
+const CELL = 4;
 /** Metres that blades lean out of their square, and that they grow. */
 const LEAN = 0.4;
 const TALLEST = 0.8;
@@ -64,7 +64,12 @@ export class GrassCells {
     this.cells.forEach((cell, index) => {
       if (share <= 0 || !this.frustum.intersectsBox(cell.box)) return;
       const nearest = cell.box.distanceToPoint(this.eye);
-      const farthest = nearest + CELL * 1.6;
+      const { min, max } = cell.box;
+      const { x, y, z } = this.eye;
+      const dx = Math.max(max.x - x, x - min.x);
+      const dy = Math.max(max.y - y, y - min.y);
+      const dz = Math.max(max.z - z, z - min.z);
+      const farthest = Math.sqrt(dx * dx + dy * dy + dz * dz);
       let kinds = 0;
       GRASS_REACHES.forEach((reach, kind) => {
         if (nearest < reach + GRASS_BLEND && farthest > (GRASS_REACHES[kind - 1] ?? 0) - GRASS_BLEND) kinds |= 1 << kind;

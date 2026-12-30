@@ -4,6 +4,13 @@ app:
   storageKey: drusniel-house-lab
   startPreset: house-cottage
   startSeed: 7
+woodland:
+  seed: 48
+  referenceReach: 18
+  layers:
+    - { segments: 896, radius: 123, depth: 17, height: 9, crowns: 3.6, shade: '#31516a', sun: '#557b8b' }
+    - { segments: 1024, radius: 91, depth: 21, height: 4.5, crowns: 4, shade: '#365e59', sun: '#578050' }
+approach: { width: 1.68, length: 60, straight: 3, curve: 12, bend: 3.2 }
 limits:
   shareLink: 24000
   history: 80
@@ -82,7 +89,7 @@ times:
     dusk: 1
     fog: 0.3
 grounds:
-  grass: { label: Grass, color: '#61733a', second: '#7f7d48', blades: true }
+  grass: { label: Grass, color: '#60793f', second: '#899246', blades: true }
   dirt: { label: Trodden earth, color: '#81694c', second: '#6a553d', blades: false }
   cobble: { label: Cobbles, color: '#7f7b72', second: '#5f5b53', blades: false }
   sand: { label: Sand, color: '#c2a878', second: '#ae9466', blades: false }

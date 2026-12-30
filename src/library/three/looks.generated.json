@@ -1,4 +1,15 @@
 {
+  "drusniel": {
+    "label": "Drusniel",
+    "calm": 0.24,
+    "relief": 0.84,
+    "fine": 0.72,
+    "chroma": 1.14,
+    "timber": 1.45,
+    "traces": 0.92,
+    "amber": 0.38,
+    "heraldry": 1
+  },
   "designed": {
     "label": "As designed",
     "calm": 0,
@@ -7,7 +18,8 @@
     "chroma": 1,
     "timber": 1,
     "traces": 1,
-    "amber": 0
+    "amber": 0,
+    "heraldry": 0
   },
   "storybook": {
     "label": "Storybook miniature",
@@ -17,7 +29,8 @@
     "chroma": 1.2,
     "timber": 2,
     "traces": 0.6,
-    "amber": 0.26
+    "amber": 0.26,
+    "heraldry": 0
   },
   "street": {
     "label": "Street view",
@@ -27,6 +40,7 @@
     "chroma": 0.94,
     "timber": 1.2,
     "traces": 2.1,
-    "amber": 0
+    "amber": 0,
+    "heraldry": 0
   }
 }

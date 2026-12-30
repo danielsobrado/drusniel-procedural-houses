@@ -6,7 +6,7 @@ import {
 } from 'three/tsl';
 import { familyMean } from './houseMean.js';
 import { lightRooms, sheltered } from './houseRooms.js';
-import { NOISE, planarNoise, triplanarNoise } from './houseNoise.js';
+import { NOISE, planarNoise, triplanarLayers, triplanarNoise } from './houseNoise.js';
 import { gradeWater } from './stillWater.js';
 
 /**
@@ -71,13 +71,15 @@ export function gradeHouseColor(color, family) {
   return color.setRGB(...own.map((channel, index) => hue[index] * scale * light * (1 - keep) + channel * gain * keep));
 }
 
-function weathered(albedo, family, { place, height, up, weather, amount, growth }) {
+function weathered(albedo, family, { place, height, up, weather, amount, growth, cavity }) {
   const wall = abs(up).oneMinus().clamp(0, 1);
   const spread = pow(abs(normalize(normalGeometry)), vec3(4));
   const blend = spread.div(spread.x.add(spread.y).add(spread.z));
-  const patch = signed(triplanarNoise(NOISE.patch, place.mul(0.6), blend));
-  const fine = signed(triplanarNoise(NOISE.fbm, place.mul(3.1), blend)).mul(weather.fine);
-  const grit = triplanarNoise(NOISE.grit, place.mul(20), blend).sub(0.5).mul(weather.fine).add(0.5);
+  const broad = triplanarLayers(place.mul(0.6 / NOISE.patch.cells), blend);
+  const small = triplanarLayers(place.mul(3.1 / NOISE.fbm.cells), blend);
+  const patch = signed(broad.r);
+  const fine = signed(small.g).mul(weather.fine);
+  const grit = small.b.sub(0.5).mul(weather.fine).add(0.5);
   const grime = weather.grime.mul(amount), wear = weather.wear.mul(amount).mul(weather.fine);
 
   // Water runs down whichever wall plane faces us, in lines that break along their fall.
@@ -85,12 +87,19 @@ function weathered(albedo, family, { place, height, up, weather, amount, growth 
     const tap = (u) => signed(planarNoise(kind, vec2(u.mul(wide), place.y.mul(tall))));
     return tap(place.z).mul(blend.x).add(tap(place.x).mul(blend.z)).div(blend.x.add(blend.z).max(1e-3));
   };
-  const streak = smoothstep(0.05, 0.55, runs(NOISE.fbm, 2.4, 0.16)).mul(wall).mul(family.streaks * 0.22).mul(grime).mul(weather.traces);
-  const drip = smoothstep(0.3, 0.6, runs(NOISE.grit, 0.9, 0.035)).mul(smoothstep(-0.1, 0.3, patch)).mul(wall).mul(family.streaks * 0.3).mul(grime).mul(weather.traces);
-  const crack = smoothstep(0.02, 0.09, triplanarNoise(NOISE.cracks, place.mul(0.9), blend)).oneMinus()
-    .mul(smoothstep(0, 0.35, patch)).mul(family.cracks * 0.5).mul(wear);
+  const washed = wall.mul(family.streaks).mul(grime).mul(weather.traces);
+  const streak = family.streaks ? smoothstep(0.05, 0.55, runs(NOISE.fbm, 2.4, 0.16)).mul(washed).mul(0.22) : float(0);
+  const drip = family.streaks ? smoothstep(0.3, 0.6, runs(NOISE.grit, 0.9, 0.035)).mul(smoothstep(-0.1, 0.3, patch)).mul(washed).mul(0.3) : float(0);
+  const crack = family.cracks ? smoothstep(0.02, 0.09, broad.a).oneMinus()
+    .mul(smoothstep(0, 0.35, patch)).mul(family.cracks * 0.5).mul(wear) : float(0);
   const wash = patch.mul(0.6).add(fine.mul(0.6)).mul(family.wash * 0.36).add(1);
   let color = albedo.mul(wash).mul(float(1).sub(streak).sub(drip).sub(crack).max(0.3));
+
+  // Large colour fields tie neighbouring units together. Sheltered edges cool toward slate.
+  const shelter = cavity.mul(weather.heraldry);
+  const drift = patch.mul(weather.heraldry);
+  const hue = family === WEATHER.roof ? vec3(0.36, 0.14, -0.24) : vec3(0.15, 0.08, -0.08);
+  color = color.mul(hue.mul(drift).add(1)).mul(mix(vec3(1), vec3(0.64, 0.73, 0.86), shelter));
 
   const foot = pow(smoothstep(0, DAMP_FOOT, height).oneMinus(), 1.6);
   const damp = foot.mul(patch.mul(0.5).add(0.75)).mul(family.damp * 0.46).mul(grime).clamp(0, 0.8);
@@ -100,7 +109,7 @@ function weathered(albedo, family, { place, height, up, weather, amount, growth 
   const pale = mix(vec3(luminance(albedo)), albedo, 0.7).mul(0.58).add(0.2);
   color = mix(color, pale, smoothstep(0.15, 0.88, up).mul(patch.mul(0.3).add(0.75)).mul(family.dust * 0.6).clamp(0, 0.45));
 
-  const settled = smoothstep(0.3, 0.8, up).mul(family.moss * growth).mul(weather.moss).mul(amount);
+  const settled = smoothstep(0.3, 0.8, up).add(shelter.mul(0.48)).mul(family.moss * growth).mul(weather.moss).mul(amount);
   const edge = mix(float(0.62), float(-0.32), settled.clamp(0, 1));
   const moss = smoothstep(edge, edge.add(0.16), patch.add(fine.mul(0.35))).mul(smoothstep(0.02, 0.12, settled));
   const green = mix(MOSS, MOSS_LIGHT, grit.mul(0.7).add(fine.mul(0.5)).clamp(0, 1));
@@ -179,17 +188,19 @@ export function gradeHouseMaterial(material, slot, { plastered, weather: around,
   const built = material.vertexColors ? own.mul(vertexColor().rgb) : own;
   // A calm look keeps the colours of one kind together, and so its masses apart.
   const mean = familyMean();
-  const gathered = mix(built, mean, weather.calm);
+  const calm = slot === 'foliage' || slot === 'glow' ? weather.calm.mul(weather.heraldry.oneMinus()) : weather.calm;
+  const gathered = mix(built, mean, calm);
   const painted = mix(vec3(luminance(gathered)), gathered, weather.chroma).max(0).mul(slot === 'wood' ? weather.timber : float(1));
 
   const rubble = slot === 'mortar' && !plastered && Boolean(material.map);
   const family = slot !== 'mortar' ? slot : rubble ? 'rubble' : plastered ? 'plaster' : 'mortar';
   const grade = GRADE[family];
   material.userData.houseFamily = family;
+  const open = bakedAo ? attribute(HOUSE_AO_ATTRIBUTE, 'float').clamp(0, 1) : float(1);
   let surface;
   if (grade) {
     const amount = uniform(0.25 + 0.75 * weathering / PLAIN_WEATHERING);
-    surface = weathered(hued(painted.mul(vec3(...grade.tone)), grade), WEATHER[family], { place, height: positionGeometry.y, up, weather, amount, growth });
+    surface = weathered(hued(painted.mul(vec3(...grade.tone)), grade), WEATHER[family], { place, height: positionGeometry.y, up, weather, amount, growth, cavity: open.oneMinus() });
   } else {
     surface = { color: painted, patch: signed(triplanarNoise(NOISE.patch, place.mul(0.6), blend)), fine: signed(triplanarNoise(NOISE.fbm, place.mul(3.1), blend)) };
   }
@@ -204,7 +215,6 @@ export function gradeHouseMaterial(material, slot, { plastered, weather: around,
   material.roughnessNode = finished.roughness;
   if (finished.shine) material.emissiveNode = (material.emissiveNode ?? materialEmissive).add(finished.shine);
   if (bakedAo) {
-    const open = attribute(HOUSE_AO_ATTRIBUTE, 'float');
     material.aoNode = (material.aoNode ?? (material.aoMap ? materialAO : float(1))).mul(mix(float(0.35), float(1), open));
   }
   if (shafts) lightRooms(material, { weather, shafts });

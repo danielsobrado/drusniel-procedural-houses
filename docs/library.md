@@ -243,11 +243,16 @@ multiply what the recipe's `weathering` gives, and `soil` the earth and moss at 
 ```ts
 import { HOUSE_LOOKS, houseLook, HOUSE_WEATHER } from '@drusniel/procedural-house/three';
 
-HOUSE_WEATHER.set(houseLook('storybook')); // or 'street', or 'designed'
+HOUSE_WEATHER.set(houseLook('drusniel')); // also 'storybook', 'street' and 'designed'
 ```
 
-A look finishes the same house another way: `storybook` gathers the colours of each kind, softens relief and small wear and shows a
-fire in some windows by day; `street` brings out relief, runs of water and splashed earth. Size, rooms, collision and recipe stay as they are.
+The Lab starts new scenes with `drusniel`. The library starts with `designed`. Setting a look changes uniforms and preserves the recipe, mesh, collision and rooms.
+
+- `drusniel` softens variation between neighbouring stones, cools recessed joints and adds coloured diamonds and warm daylight to the glass. The Lab adds distant woods only in standalone grassy house scenes. Those woods are outside the exported house.
+- `storybook` groups colours by material and softens relief and small wear.
+- `street` brings out relief, water stains and splashed earth.
+- `designed` resets the finish. The procedural planters, filtered leading and updated weather noise are shared across finishes.
+
 The values are in [`config/looks.yaml`](../config/looks.yaml).
 
 ## Models for other programs

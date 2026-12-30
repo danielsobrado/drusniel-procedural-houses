@@ -23,6 +23,7 @@ export const HOUSE_WEATHER_DEFAULTS = Object.freeze({
   timber: 1,
   traces: 1,
   amber: 0,
+  heraldry: 0,
 });
 /** Earth, until one says what the house stands on. */
 const EARTH = [0.17, 0.118, 0.068];

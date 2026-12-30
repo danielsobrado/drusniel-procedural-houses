@@ -116,3 +116,11 @@ export function triplanarNoise(kind, point, blend) {
     .add(planarNoise(kind, point.xz).mul(blend.y))
     .add(planarNoise(kind, point.xy).mul(blend.z));
 }
+
+/** Project once per scale. The other channels follow the same seam weights. */
+export function triplanarLayers(point, blend) {
+  const noise = houseNoiseTexture();
+  return texture(noise, point.zy).mul(blend.x)
+    .add(texture(noise, point.xz).mul(blend.y))
+    .add(texture(noise, point.xy).mul(blend.z));
+}

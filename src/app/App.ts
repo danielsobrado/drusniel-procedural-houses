@@ -706,6 +706,7 @@ export class App {
   }
 
   private setStage(mode: StageMode): void {
+    this.stage.setStandalone(mode === 'house');
     this.house.setVisible(mode === 'house' || (mode === 'walls' && this.store.project.walls.house));
     this.walls.setVisible(mode === 'walls');
     this.village.setVisible(mode === 'village');

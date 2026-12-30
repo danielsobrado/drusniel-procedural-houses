@@ -48,8 +48,8 @@ function tuftGeometry({ blades, half, bent }: TuftKind): THREE.InstancedBufferGe
 export class Grass {
   public readonly object = new THREE.Group();
 
-  private readonly first = uniform(new THREE.Color('#5a6d34'));
-  private readonly second = uniform(new THREE.Color('#8a8a52'));
+  private readonly first = uniform(new THREE.Color('#496d36'));
+  private readonly second = uniform(new THREE.Color('#a5af54'));
   private readonly snow = uniform(0);
   private readonly cells = new GrassCells();
   private readonly kinds: readonly { readonly mesh: THREE.Mesh; readonly geometry: THREE.InstancedBufferGeometry; readonly tufts: THREE.InstancedBufferAttribute }[];
@@ -87,10 +87,10 @@ export class Grass {
     const ends = last ? smoothstep(reach, reach * 0.6, away) : step(away, reach);
     const size = tuft.w.mul(ends).mul(begins);
     const [c, s] = [cos(tone.mul(628)), sin(tone.mul(628))];
-    const wide = positionGeometry.xz.mul(1.5);
+    const wide = positionGeometry.xz.mul(1.85);
     material.positionNode = vec3(wide.x.mul(c).add(wide.y.mul(s)), positionGeometry.y, wide.y.mul(c).sub(wide.x.mul(s))).mul(size).add(foot);
     const height = positionGeometry.y;
-    const green = mix(this.first, this.second, tone).mul(height.mul(0.75).add(0.42));
+    const green = mix(this.first, this.second, tone).mul(height.mul(0.94).add(0.44));
     material.colorNode = mix(green, vec3(0.82, 0.86, 0.92), smoothstep(0.35, 0.95, height.mul(0.6).add(this.snow.mul(0.75))).mul(smoothstep(0, 0.12, this.snow)));
     // Every blade is lit like the ground, whichever side faces the camera.
     material.normalNode = transformNormalToView(vec3(0, 1, 0)).normalize();
@@ -135,12 +135,13 @@ export class Grass {
       const x = Math.sin(angle) * distance;
       const z = Math.cos(angle) * distance;
       if (clear(x, z)) continue;
-      const size = (0.16 + random() * 0.24) * (1 - 0.5 * (distance / radius) ** 4);
+      const patch = Math.sin(0.94 * x + 0.45 * z) * Math.cos(0.89 * z - 0.14 * x);
+      const size = (0.21 + random() * 0.27) * (1 + 0.42 * patch) * (1 - 0.5 * (distance / radius) ** 4);
       set(x, z, size);
       const place = count % every === 0 && count < wanted ? rim[next] : undefined;
       if (!place) continue;
       next += 1;
-      set(place[0], place[1], 0.14 + random() ** 2 * 0.34);
+      set(place[0], place[1], 0.2 + random() ** 2 * 0.42);
     }
     this.cells.fill(tufts, count);
   }

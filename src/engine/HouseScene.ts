@@ -6,6 +6,7 @@ import { createFootprint, type Footprint, type HouseBounds, type HouseLevel, typ
 import { createHouseWalkMap, type HouseWalkMap } from '../library/collision';
 import { createGroundContact, createHouseObject, createSunShafts, type GroundContact, type HouseBuilder, type HouseKnocks, type HouseObject, type ShaftSource } from '../library/three/index';
 import { seededRandom } from '../app/villageLayout';
+import { approach } from './approach';
 import { doorsOf } from './doorsOf';
 import { hasOpenArch } from './openArch';
 import { HouseFires } from './HouseFires';
@@ -213,22 +214,16 @@ export class HouseScene {
     const [w, d] = [max[0] - min[0], max[2] - min[2]];
     const feet = this.standing();
     const away = distanceToFeet(feet);
+    const path = approach(doorsOf(mesh) ?? [], x, max[2]);
     stage.ground.paint((context) => {
-      context.filter = 'blur(2.2px)';
-      wearFeet(context, feet, 0.5);
-      context.lineWidth = 1.7;
-      context.beginPath();
-      context.moveTo(x, max[2] + 0.4);
-      context.bezierCurveTo(x + 0.4, max[2] + 6, x + 5, max[2] + 9, x + 3, max[2] + 60);
-      context.stroke();
+      context.filter = 'blur(1px)';
+      wearFeet(context, feet, 0.42);
+      path.paint(context);
       context.filter = 'none';
     });
-    stage.grass.plant(Math.max(GRASS_REACH, Math.max(w, d) + 14), 1, (px, pz) => {
-      if (away(px, pz) < 0.14) return true;
-      const path = pz - max[2];
-      const middle = x + 3.2 * Math.min(1, Math.max(0, (path - 2) / 8));
-      return path > -0.5 && Math.abs(px - middle) < 0.75;
-    }, placesAtFeet(feet, 1500, seededRandom(4)).filter(([px, pz]) => pz < max[2] - 0.3 || Math.abs(px - x) > 0.9));
+    const rim = placesAtFeet(feet, 1500, seededRandom(4)).filter(([px, pz]) => !path.clear(px, pz));
+    stage.grass.plant(Math.max(GRASS_REACH, Math.max(w, d) + 14), 1,
+      (px, pz) => away(px, pz) < 0.14 || path.clear(px, pz), rim);
     stage.figure.position.set(max[0] + 0.8, 0, max[2] + 0.4);
     stage.figure.rotation.y = 0.35;
     const reach = Math.hypot(w, d) / 2;

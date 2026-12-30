@@ -90,6 +90,8 @@ export interface WallExample {
 }
 
 interface LabConfig {
+  readonly woodland: typeof raw.woodland;
+  readonly approach: typeof raw.approach;
   readonly app: { readonly name: string; readonly storageKey: string; readonly startPreset: string; readonly startSeed: number };
   readonly limits: { readonly shareLink: number; readonly history: number };
   readonly tabs: readonly { readonly id: TabId; readonly label: string }[];

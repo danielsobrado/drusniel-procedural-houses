@@ -161,5 +161,29 @@ export const craft = {
       0.52,
       0
     ]
+  },
+  "planter": {
+    "flowers": [
+      [
+        0.82,
+        0.058,
+        0.095
+      ],
+      [
+        0.98,
+        0.8,
+        0.46
+      ],
+      [
+        0.88,
+        0.23,
+        0.38
+      ]
+    ],
+    "spacing": 0.115,
+    "trailLength": 0.34,
+    "leafSize": 0.118,
+    "petalReach": 0.063,
+    "maxPlants": 18
   }
 };

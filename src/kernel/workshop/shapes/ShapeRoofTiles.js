@@ -34,7 +34,7 @@ export function buildShapeRoofTiles(plan, mesh, surface, recipe, hidden) {
       const lift = (turf ? 0.05 : 0.016) + shapeRandom(recipe.seed, p.id, 'tile-relief', key) * (turf ? 0.045 : 0.02) * (0.5 + amount);
       const twist = (random('twist') - 0.5) * 0.022 * (0.3 + amount) + (slipped ? 0.012 : 0);
       const liftAt = (u, t) => lift + (t - top) / (bottom - top) * 0.025 + twist * ((u - left) / (right - left) - 0.5);
-      let points = coordinates.map(([u, t]) => surface.point(u, t, liftAt(u, t)));
+      const points = coordinates.map(([u, t]) => surface.point(u, t, liftAt(u, t)));
       const area = points.reduce((sum, a, i) => {
         const b = points[(i + 1) % points.length];
         return sum + a[0] * b[2] - b[0] * a[2];
@@ -50,30 +50,32 @@ export function buildShapeRoofTiles(plan, mesh, surface, recipe, hidden) {
       const wet = detailedEnvelope(recipe) ? runoff(recipe.seed,left,bottom,age) : 0;
       const tint = base.map((v,i) => v*weathered[i]*(1-wet*(i === 1 ? 0.72 : 1)));
       // The host can fold a tile around a rounded gable end; each triangle retains upward winding.
-      if (area > 0) points = points.toReversed();
-      for (let i = 1; i < points.length - 1; i++) {
-        const [a, b, c] = [points[0], points[i], points[i + 1]];
+      const face = area > 0 ? points.toReversed() : points;
+      const uvs = boards ? boardUvs(face, tile, surface, value) : face.map(([x, , z]) => surface.uvAt(x, z));
+      const normals = face.map(([x, , z]) => surface.normalAt(x, z));
+      for (let i = 1; i < face.length - 1; i++) {
+        const a = face[0], b = face[i], c = face[i + 1];
         const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
         if (Math.abs(up) < 1e-8) continue;
-        const triangle = [a, ...(up > 0 ? [b, c] : [c, b])];
-        // Along a board runs its grain.
-        const uvs = boards ? triangle.map((v) => boardUv(v, tile, surface, value)) : triangle.map((v) => surface.uvAt(v[0], v[2]));
-        mesh.triangle(...triangle, tint, uvs, triangle.map((v) => surface.normalAt(v[0], v[2])));
+        const j = up > 0 ? i : i + 1, k = up > 0 ? i + 1 : i;
+        mesh.triangle(a, face[j], face[k], tint, [uvs[0], uvs[j], uvs[k]], [normals[0], normals[j], normals[k]]);
       }
+      const shadow = tint.map((v) => v * 0.64);
       for (let i = 3; i < 7; i++) {
-        const a = surface.point(...coordinates[i], liftAt(...coordinates[i]));
-        const b = surface.point(...coordinates[i + 1], liftAt(...coordinates[i + 1]));
+        const a = points[i], b = points[i + 1];
         const lip = [a, [a[0], a[1] - edge, a[2]], [b[0], b[1] - edge, b[2]], b];
-        mesh.quad(...(area > 0 ? lip.toReversed() : lip), tint.map((v) => v * 0.64));
+        mesh.quad(...(area > 0 ? lip.toReversed() : lip), shadow);
       }
       if (turf) addShapeTurfGrowth(mesh, surface, recipe, plan, tile);
   }
 }
 
 /** Metres across and along a board, from its upper end. */
-function boardUv(point, { u0, u1, t0, t1 }, surface, shift) {
+function boardUvs(points, { u0, u1, t0, t1 }, surface, shift) {
   const top = surface.point((u0 + u1) / 2, t0), foot = surface.point((u0 + u1) / 2, t1);
   const run = foot.map((v, k) => v - top[k]), length = Math.hypot(...run) || 1, flat = Math.hypot(run[0], run[2]) || 1;
-  const from = point.map((v, k) => v - top[k]);
-  return [(from[2] * run[0] - from[0] * run[2]) / flat + shift * 9, from.reduce((sum, v, k) => sum + v * run[k], 0) / length + shift * 5];
+  return points.map((point) => {
+    const from = point.map((v, k) => v - top[k]);
+    return [(from[2] * run[0] - from[0] * run[2]) / flat + shift * 9, from.reduce((sum, v, k) => sum + v * run[k], 0) / length + shift * 5];
+  });
 }

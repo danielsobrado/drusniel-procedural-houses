@@ -63,3 +63,15 @@ test('an export waits for its textures, and says which are missing or that it wa
   stop.abort();
   await expect(waiting).rejects.toThrow();
 });
+
+test('new scenes use Drusniel while a saved finish survives every switch', () => {
+  const project = startProject();
+  expect(project.scene.look).toBe('drusniel');
+  const weather = createHouseWeather() as unknown as { heraldry: { value: number }; set: (values: object) => void };
+  for (const look of ['drusniel', 'street', 'storybook', 'designed'] as const) {
+    const scene = { ...project.scene, look };
+    expect(normalizeProject({ ...project, scene }).scene.look).toBe(look);
+    weather.set(houseLook(look));
+    expect(weather.heraldry.value).toBe(look === 'drusniel' ? 1 : 0);
+  }
+});

@@ -244,7 +244,7 @@ const villageGroups = (): ControlGroup[] => [
 const stageGroups = (): ControlGroup[] => [
   {
     id: 'finish', tab: 'look', label: 'Finish', controls: [{
-      type: 'chips', id: 'scene-look', label: 'Finish', words: 'style storybook miniature realistic street cosy treatment',
+      type: 'chips', id: 'scene-look', label: 'Finish', words: 'style drusniel fantasy storybook miniature realistic street cosy treatment',
       options: Object.entries(HOUSE_LOOKS).map(([id, { label }]) => ({ id, label })),
       read: ({ scene }) => scene.look,
       write: (project, value) => ({ ...project, scene: { ...project.scene, look: value as HouseLookId } })

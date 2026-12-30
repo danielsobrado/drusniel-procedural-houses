@@ -164,23 +164,21 @@ function addTiles(kit, faces, slantLength) {
       // Quarter-step alternation: rows break joint by half a tile while every
       // row keeps the same extent, as the tower shingles do.
       const stagger = row % 2 === 0 ? -0.25 : 0.25;
+      // All tiles in a course come from one mould. Copy only its buffers before laying and tinting.
+      const blank = beveledBox({
+        width: span / count * 1.04, height: TILE_THICKNESS, depth: slantLength / rows * 1.45,
+        detail: 1, bevelRatio: 0.14,
+      });
       for (let column = 0; column < count; column += 1) {
         const s = Math.min(1, Math.max(0, (column + 0.5 + (count > 1 ? stagger : 0)) / count));
         const { position, basis, normal } = faceBasis(face, s, r, span);
-        const tile = beveledBox({
-          width: span / count * 1.04,
-          height: TILE_THICKNESS,
-          depth: slantLength / rows * 1.45,
-          detail: 1,
-          bevelRatio: 0.14,
-        });
+        const tile = new THREE.BufferGeometry().copy(blank);
         const wobble = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(
           -0.05 - kit.random() * 0.04,
           (kit.random() - 0.5) * 0.05,
           (kit.random() - 0.5) * 0.03,
         ));
-        tile.applyMatrix4(wobble);
-        tile.applyMatrix4(basis);
+        tile.applyMatrix4(basis.multiply(wobble));
         const damp = detailedEnvelope(kit.recipe) ? runoff(kit.recipe.seed,s*span,r,kit.recipe.age ?? 0.4) : 0;
         tile.translate(...position.addScaledVector(normal, TILE_THICKNESS / 2 + 0.012 + damp*craft.wear.tileLift).toArray());
         kit.shade(tile,'roof',1-r);
@@ -188,6 +186,7 @@ function addTiles(kit, faces, slantLength) {
         kit.add('roof',tile);
         kit.stats.roofTiles += 1;
       }
+      blank.dispose();
     }
   }
 }

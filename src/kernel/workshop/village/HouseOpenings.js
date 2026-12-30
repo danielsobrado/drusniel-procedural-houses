@@ -2,9 +2,11 @@ import { detailedEnvelope, glassRipples } from '../../craft/Weathering.js';
 import { noise } from '../../craft/finish.js';
 import { craft } from '../../craft/settings.generated.js';
 import * as THREE from 'three/webgpu';
-import { archedPanel, beveledBox, leaf, quarterTurnUv } from '../ProceduralWorkshopGeometry.js';
+import { archedPanel, beveledBox, quarterTurnUv } from '../ProceduralWorkshopGeometry.js';
 import { WORKSHOP_UV_DENSITY } from '../WorkshopProjectedUv.js';
 import { isHouseOpen, noteOpening } from '../OpenHouseMode.js';
+import { ShapeMesh } from '../shapes/ShapeMesh.js';
+import { buildShapeWindowGarden } from '../shapes/ShapeWindowGarden.js';
 import { FOLIAGE_BASE_COLOR } from '../ProceduralWorkshopMaterials.js';
 import { tagOpeningGeometry } from '../ProceduralWorkshopSemantics.js';
 import { facadeBeam, facadeMatrix, facadePeg, facadePoint } from './HouseFacade.js';
@@ -242,16 +244,9 @@ function shutterPair(facade, frame, d, recipe) {
   return pieces;
 }
 
-/** Window-box blossoms as linear colour: geranium, rose, cream and violet, weathered rather than bright. */
-const BLOSSOMS = Object.freeze([[0.55, 0.07, 0.05], [0.6, 0.22, 0.28], [0.72, 0.66, 0.5], [0.3, 0.16, 0.42]]);
 const FOLIAGE_BASE = new THREE.Color(FOLIAGE_BASE_COLOR);
 
-/** A blossom's vertex colour: the foliage material multiplies its green base in, so divide it out. */
-function blossomColour(rgb) {
-  return [rgb[0] / FOLIAGE_BASE.r, rgb[1] / FOLIAGE_BASE.g, rgb[2] / FOLIAGE_BASE.b];
-}
-
-function flowerBox(kit, facade, frame, d) {
+function flowerBox(kit, facade, frame, d, opening) {
   const width = Math.max(0.45, frame.width * 0.95);
   const y = frame.bottom - 0.16;
   const pieces = [['wood', beveledBox({
@@ -263,23 +258,21 @@ function flowerBox(kit, facade, frame, d) {
     detail: 1,
     bevelRatio: 0.14,
   })]];
-  const blooms = Math.max(5, Math.round(width / 0.1));
-  for (let index = 0; index < blooms; index += 1) {
-    const u = frame.u - width * 0.42 + width * 0.84 * index / Math.max(1, blooms - 1);
-    pieces.push(['foliage', leaf({
-      radius: 0.07 + kit.random() * 0.035,
-      position: facadePoint(facade, u, y + 0.12 + kit.random() * 0.1, d + 0.1 + kit.random() * 0.08),
-      rotation: [kit.random(), kit.random() + facade.yaw, kit.random() * Math.PI],
-      color: [0.36 + kit.random() * 0.2, 0.55 + kit.random() * 0.2, 0.25],
-    })]);
-    // Every plant is in flower, as the kit towns' window boxes are.
-    const blossom = BLOSSOMS[(index + Math.floor(kit.random() * 2)) % BLOSSOMS.length];
-    pieces.push(['foliage', leaf({
-      radius: 0.07,
-      position: facadePoint(facade, u, y + 0.21 + kit.random() * 0.06, d + 0.17),
-      rotation: [Math.PI / 2 - 0.5, facade.yaw, kit.random() * Math.PI],
-      color: blossomColour(blossom),
-    })]);
+  if (!detailedEnvelope(kit.recipe)) return pieces;
+  const garden = new ShapeMesh();
+  const surface = { point: (u, height, depth) => facadePoint(facade, u, height, depth) };
+  buildShapeWindowGarden(garden, surface, {
+    seed: kit.recipe.seed, id: kit.path, opening: { id: opening.key ?? opening.componentId ?? frame.u },
+    a: frame.u - width / 2, width, top: y + 0.08, offset: d + 0.24,
+  });
+  // Village foliage has a green multiplier. Compositions use the same planting in linear white.
+  const geometry = garden.geometry();
+  if (geometry) {
+    const color = geometry.attributes.color;
+    for (let i = 0; i < color.count; i++) {
+      color.setXYZ(i, color.getX(i) / FOLIAGE_BASE.r, color.getY(i) / FOLIAGE_BASE.g, color.getZ(i) / FOLIAGE_BASE.b);
+    }
+    pieces.push(['foliage', geometry]);
   }
   return pieces;
 }
@@ -333,7 +326,7 @@ export function buildWindow(kit, facade, opening, {
       pieces.push(...shutterPair(facade, frame, 0.05, kit.recipe));
     }
   }
-  if (flowers && !opening.door) pieces.push(...flowerBox(kit, facade, frame, wall === 'stone' ? 0.02 : 0.05));
+  if (flowers && !opening.door) pieces.push(...flowerBox(kit, facade, frame, wall === 'stone' ? 0.02 : 0.05, opening));
   emit(kit, pieces, { ...opening, door: false });
 }
 

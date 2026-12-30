@@ -22,6 +22,7 @@ export interface HouseWeatherValues {
   readonly timber: number;
   readonly traces: number;
   readonly amber: number;
+  readonly heraldry: number;
 }
 
 /** What stands around a house and marks it. Changing it is free: nothing is rebuilt. */

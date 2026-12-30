@@ -4,6 +4,8 @@ Medieval houses, towers, gates, street props and free-standing walls, built in c
 library) and a realtime three.js WebGPU workshop for authoring with it (the Lab). It works with a
 mouse and on a phone.
 
+New scenes start with **Look → Finish → Drusniel**. Look for enamel diamonds in the glass, warm rooms behind the leading and cool colour in sheltered joints. On grass, a distant tree line frames the house. Select **As designed** to remove the finish and tree line, or set **Scene → Grass** to zero to clear the meadow. Existing projects keep their selected finish.
+
 Open **Light → Lighting quality** to switch between Legacy, Performance, Balanced, High and Ultra. The Lab remembers your choice on this device. Start with Balanced for room bounce on WebGPU. WebGL 2 uses Performance for higher requests. See [lighting settings and visual checks](docs/House-Lighting-Visual-QA.md).
 
 **Live demo:** [danielsobrado.github.io/drusniel-procedural-houses](https://danielsobrado.github.io/drusniel-procedural-houses/)
@@ -86,7 +88,7 @@ npm run dev
   - *Edit* its points, bends and openings, or move it.
 - **Walk** through what you made, in the street and indoors. Every house with a door can be entered, in the village and among your walls
   too: rooms are furnished, stairs and ladders lead up, and the sun falls through the windows in beams.
-- **Finish:** the same house as designed, as a storybook miniature or as seen from the street, changed at once.
+- **Finish** switches between Drusniel, As designed, Storybook miniature and Street view without rebuilding the house.
 - Time of day, snow, rain, fog, moss, dirt and wear change at once, without rebuilding.
 - Projects are kept in the browser, and travel as a link or a file. Export GLB models, plain or with textures, or recipes for the library.
 
