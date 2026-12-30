@@ -34,7 +34,7 @@ const WEATHER = Object.freeze({
   plaster: Object.freeze({ moss: 0.14, streaks: 0.5, damp: 0.65, dust: 0.28, cracks: 0.7, wash: 1 }),
   mortar: Object.freeze({ moss: 0.26, streaks: 0.45, damp: 0.75, dust: 0.32, cracks: 0.35, wash: 0.5 }),
   wood: Object.freeze({ moss: 0.18, streaks: 0.35, damp: 0.55, dust: 0.24, cracks: 0, wash: 0.3 }),
-  roof: Object.freeze({ moss: 0.13, streaks: 0, damp: 0, dust: 0.32, cracks: 0, wash: 0.45 }),
+  roof: Object.freeze({ moss: 0.2, streaks: 0, damp: 0, dust: 0.32, cracks: 0, wash: 0.45 }),
 });
 /**
  * How a family takes the colour of the scene's palette: which one, how much of its light and dark and of its own hues stays, and how much
@@ -46,7 +46,7 @@ const PAINT = Object.freeze({
   mortar: Object.freeze({ with: 'stone', contrast: 1, hues: 0.4, fills: 0 }),
   plaster: Object.freeze({ with: 'plaster', contrast: 0.85, hues: 0.55, fills: 0.35 }),
   wood: Object.freeze({ with: 'timber', contrast: 0.7, hues: 0.45, fills: 0.15 }),
-  roof: Object.freeze({ with: 'roof', contrast: 0.75, hues: 0.4, fills: 0.5 }),
+  roof: Object.freeze({ with: 'roof', contrast: 0.85, hues: 0.55, fills: 0.5 }),
 });
 const LUMA = vec3(0.3, 0.55, 0.15);
 const FORGED_IRON = '#464039';

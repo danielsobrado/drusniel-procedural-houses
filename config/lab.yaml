@@ -79,11 +79,11 @@ times:
     label: Night
     sun: 38
     turn: -58
-    sunColor: '#aab6d6'
-    sunPower: 1.6
-    skyTop: '#0e1524'
-    skyLow: '#454d66'
-    ground: '#2f2d33'
+    sunColor: '#9fb4e6'
+    sunPower: 2.2
+    skyTop: '#101a33'
+    skyLow: '#424f74'
+    ground: '#2b2c3a'
     fill: 2.6
     exposure: 1.15
     dusk: 1
@@ -94,11 +94,11 @@ times:
 # and the haze. They are Drusniel's own: peat-dark timber, tallow plaster and smoke in the air under all of them, and one worn
 # accent for each people. Nothing here is bright but fire, and a little of what grows.
 palettes:
-  hearth: { label: Hearthsmoke, paint: { plaster: '#cdb184', timber: '#4f3c2e', roof: '#6e4a38', stone: '#a39680' }, grass: ['#4d5433', '#968a50'], flowers: { share: 0.1, colors: ['#d8cba6', '#75657a'] }, woods: ['#35453a', '#a0713a'], air: '#e6c79a' }
+  hearth: { label: Hearthsmoke, paint: { plaster: '#cdb184', timber: '#4f3c2e', roof: '#6e4a38', stone: '#a39680' }, grass: ['#4d5433', '#968a50'], flowers: { share: 0.1, colors: ['#d8cba6', '#75657a'] }, woods: ['#35453a', '#8f6d3f'], air: '#e6c79a' }
   sun: { label: Tarnished sun, paint: { plaster: '#dcc088', timber: '#6b482c', roof: '#566468', stone: '#b8a780' }, grass: ['#5c6c38', '#b0a052'], flowers: { share: 0.16, colors: ['#cf9c3c', '#62789a'] }, woods: ['#44573a', '#b98f3e'], air: '#ecd09a' }
   forge: { label: Forge and granite, paint: { plaster: '#a08f7c', timber: '#50392a', roof: '#4b5054', stone: '#85817b' }, grass: ['#59603f', '#8d8557'], flowers: { share: 0.14, colors: ['#c0a878', '#75586e'] }, woods: ['#3f4a42', '#8c6a42'], air: '#d9c3a6' }
   torch: { label: Tar and torchlight, paint: { plaster: '#bdb5a2', timber: '#41332a', roof: '#583529', stone: '#8c9092' }, grass: ['#5d6650', '#928c6c'], flowers: { share: 0.04, colors: ['#d9d6c6', '#7c8d9e'] }, woods: ['#37484a', '#7e7a5e'], air: '#d8cfbd' }
-  cider: { label: Cider and oxblood, paint: { plaster: '#e2d3b2', timber: '#6f2d23', roof: '#a35a3b', stone: '#b7a27b' }, grass: ['#58693a', '#aa9a50'], flowers: { share: 0.12, colors: ['#dccf9e', '#9a4a3e'] }, woods: ['#3e5236', '#b07a36'], air: '#edcfa0' }
+  cider: { label: Cider and oxblood, paint: { plaster: '#e2d3b2', timber: '#6f2d23', roof: '#8a5039', stone: '#b7a27b' }, grass: ['#58693a', '#aa9a50'], flowers: { share: 0.12, colors: ['#dccf9e', '#9a4a3e'] }, woods: ['#3e5236', '#b07a36'], air: '#edcfa0' }
   gilt: { label: Ink and gilt, paint: { plaster: '#cfbf9a', timber: '#33303a', roof: '#434a60', stone: '#bcab88' }, grass: ['#5a6540', '#a39858'], flowers: { share: 0.1, colors: ['#c39c44', '#63587e'] }, woods: ['#414f42', '#9a8646'], air: '#e2cfa6' }
   leaf: { label: Old leaf, paint: { plaster: '#bab189', timber: '#5b4d38', roof: '#566238', stone: '#8d927a' }, grass: ['#43593a', '#80894c'], flowers: { share: 0.18, colors: ['#d6d0a8', '#7d5a74'] }, woods: ['#2f4a3c', '#a88a3e'], air: '#d3d0a4' }
   bog: { label: Bog iron, paint: { plaster: '#a07b52', timber: '#43352b', roof: '#654c34', stone: '#7c7263' }, grass: ['#54532f', '#877a46'], flowers: { share: 0.05, colors: ['#c2ae74', '#7a4a34'] }, woods: ['#3b4030', '#7f6234'], air: '#cfb184' }

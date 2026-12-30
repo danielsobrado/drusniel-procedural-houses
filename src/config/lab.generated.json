@@ -127,11 +127,11 @@
       "label": "Night",
       "sun": 38,
       "turn": -58,
-      "sunColor": "#aab6d6",
-      "sunPower": 1.6,
-      "skyTop": "#0e1524",
-      "skyLow": "#454d66",
-      "ground": "#2f2d33",
+      "sunColor": "#9fb4e6",
+      "sunPower": 2.2,
+      "skyTop": "#101a33",
+      "skyLow": "#424f74",
+      "ground": "#2b2c3a",
       "fill": 2.6,
       "exposure": 1.15,
       "dusk": 1,
@@ -160,7 +160,7 @@
       },
       "woods": [
         "#35453a",
-        "#a0713a"
+        "#8f6d3f"
       ],
       "air": "#e6c79a"
     },
@@ -244,7 +244,7 @@
       "paint": {
         "plaster": "#e2d3b2",
         "timber": "#6f2d23",
-        "roof": "#a35a3b",
+        "roof": "#8a5039",
         "stone": "#b7a27b"
       },
       "grass": [

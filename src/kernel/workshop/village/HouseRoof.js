@@ -153,10 +153,10 @@ function faceBasis(face, s, r, span) {
 
 /** One tile a metre wide, its lower corners worn round and its lip a little bowed. It lies on y with the lip toward +z. */
 function tileBlank(depth) {
-  const bevel = 0.02, half = depth / 2 - bevel, wide = 0.5 - bevel * 2;
+  const bevel = 0.02, half = depth / 2 - bevel, wide = 0.5 - bevel;
   const shape = new THREE.Shape([
-    [-wide, half], [-wide, -half + 0.035], [-wide + 0.09, -half + 0.006], [0, -half - 0.008],
-    [wide - 0.09, -half + 0.006], [wide, -half + 0.035], [wide, half],
+    [-wide, half], [-wide, -half + 0.03], [-wide + 0.055, -half + 0.008], [-0.12, -half - 0.004],
+    [0.16, -half - 0.006], [wide - 0.075, -half + 0.004], [wide, -half + 0.024], [wide, half],
   ].map(([x, y]) => new THREE.Vector2(x, y)));
   const geometry = new THREE.ExtrudeGeometry(shape, { depth: TILE_THICKNESS - bevel * 2, steps: 1, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1 });
   geometry.translate(0, 0, bevel - TILE_THICKNESS / 2).rotateX(-Math.PI / 2);

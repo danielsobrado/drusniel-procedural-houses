@@ -1,2 +1,2 @@
 /** Made by scripts/generate-version.mjs from the generators' own source. */
-export const GENERATOR_VERSION = '06d6e64fc8cec568';
+export const GENERATOR_VERSION = 'cb146bc6a23d08f0';
