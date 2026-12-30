@@ -93,7 +93,7 @@ times:
 # that bloom, `woods` the shade and the light of the trees far off, `air` tints the horizon
 # and the haze.
 palettes:
-  coral: { label: Coral and teal, paint: { plaster: '#e58f6c', timber: '#5e9391', roof: '#5b8088', stone: '#e2b777' }, grass: ['#6f8f3c', '#b7c062'], flowers: { share: 0.2, colors: ['#f3a19d', '#8c78c6'] }, woods: ['#2f6a5c', '#dca070'], air: '#ffcf9c' }
+  coral: { label: Coral and teal, paint: { plaster: '#e58f6c', timber: '#5e9391', roof: '#5b8088', stone: '#e2b777' }, grass: ['#5f8a3e', '#abc05a'], flowers: { share: 0.24, colors: ['#ee7480', '#8c78c6'] }, woods: ['#1d5f55', '#9dbb52'], air: '#ffcbad' }
   orchard: { label: Orchard, paint: { plaster: '#efd9a6', timber: '#7b5a41', roof: '#a4584a', stone: '#d3c39d' }, grass: ['#5f873d', '#a3b858'], flowers: { share: 0.14, colors: ['#f6efd8', '#e9bf55'] }, woods: ['#3c6b3f', '#c9b562'], air: '#f3e2c0' }
   rosewall: { label: Rose and wine, paint: { plaster: '#dba3ac', timber: '#6d4d68', roof: '#8d4159', stone: '#d58f8b' }, grass: ['#59704a', '#94a06c'], flowers: { share: 0.16, colors: ['#8f7bd0', '#d98bb4'] }, woods: ['#4c4a78', '#c4869f'], air: '#ecc9cf' }
   moor: { label: Heather moor, paint: { plaster: '#c4b5a4', timber: '#5f554f', roof: '#5d6f7a', stone: '#a3a5a6' }, grass: ['#66744d', '#9b9464'], flowers: { share: 0.2, colors: ['#a57aab', '#c9a0bd'] }, woods: ['#4d5a55', '#a08a92'], air: '#d9d3d2' }

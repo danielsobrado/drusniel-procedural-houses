@@ -148,21 +148,21 @@
         "stone": "#e2b777"
       },
       "grass": [
-        "#6f8f3c",
-        "#b7c062"
+        "#5f8a3e",
+        "#abc05a"
       ],
       "flowers": {
-        "share": 0.2,
+        "share": 0.24,
         "colors": [
-          "#f3a19d",
+          "#ee7480",
           "#8c78c6"
         ]
       },
       "woods": [
-        "#2f6a5c",
-        "#dca070"
+        "#1d5f55",
+        "#9dbb52"
       ],
-      "air": "#ffcf9c"
+      "air": "#ffcbad"
     },
     "orchard": {
       "label": "Orchard",

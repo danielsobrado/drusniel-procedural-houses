@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { approach } from '../../src/engine/approach';
+import { Groves, groveTrees } from '../../src/engine/Groves';
 import { Woodland } from '../../src/engine/Woodland';
 import { LAB } from '../../src/config/labConfig';
 
@@ -41,4 +42,18 @@ test('the woodland is one bounded, deterministic mesh that stays outside the hou
   expect(a.mesh.visible).toBe(false);
   a.dispose();
   b.dispose();
+});
+
+test('the groves stand still in one draw call, clear of the house and in the colours of the palette', () => {
+  const trees = groveTrees();
+  expect(groveTrees()).toEqual(trees);
+  for (let i = 0; i < trees.length; i += 4) expect(Math.hypot(trees[i]!, trees[i + 1]!)).toBeGreaterThan(27);
+  const groves = new Groves();
+  const position = groves.mesh.geometry.getAttribute('position');
+  expect(Array.from(position.array).every(Number.isFinite)).toBe(true);
+  expect(position.count / 3 * trees.length / 4).toBeLessThan(450_000);
+  expect(groves.mesh.visible).toBe(false);
+  groves.setLook(true, 0, 1, LAB.palettes.coral);
+  expect(groves.mesh.visible).toBe(true);
+  groves.dispose();
 });

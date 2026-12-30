@@ -7,6 +7,7 @@ import { LAB, type Palette } from '../config/labConfig';
 import { HOUSE_SHADOW_LAYER, HOUSE_WEATHER, houseLook } from '../library/three/index';
 import { CameraRig } from './CameraRig';
 import { FrameGovernor } from './FrameGovernor';
+import { Groves } from './Groves';
 import { Woodland } from './Woodland';
 import { Grass } from './Grass';
 import { Ground } from './Ground';
@@ -49,6 +50,7 @@ export class LabStage {
   public readonly rig: CameraRig;
   public readonly ground: Ground;
   private readonly woodland = new Woodland();
+  private readonly groves = new Groves();
   private standalone = false;
   public readonly grass = new Grass();
   public readonly figure = createScaleFigure();
@@ -101,7 +103,7 @@ export class LabStage {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.035;
     this.sun.shadow.camera.layers.enable(HOUSE_SHADOW_LAYER);
-    this.scene.add(this.sun, this.sun.target, this.ground.mesh, this.grass.object, this.woodland.mesh, this.figure, this.snowfall.object);
+    this.scene.add(this.sun, this.sun.target, this.ground.mesh, this.grass.object, this.woodland.mesh, this.groves.mesh, this.figure, this.snowfall.object);
     this.tasks.add((seconds) => this.snowfall.update(this.still ? 0 : seconds) && !this.still);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -155,7 +157,10 @@ export class LabStage {
   public setStandalone(standalone: boolean): void {
     this.standalone = standalone;
     const look = this.shownLook;
-    if (look) this.woodland.setLook(standalone && look.look === 'drusniel' && look.ground === 'grass' && look.blades > 0, look.snow, this.reach, this.palette);
+    if (!look) return;
+    const meadow = standalone && look.look === 'drusniel' && look.ground === 'grass' && look.blades > 0;
+    this.woodland.setLook(meadow, look.snow, this.reach, this.palette);
+    this.groves.setLook(meadow, look.snow, this.woodland.mesh.scale.x, this.palette);
   }
 
   public setLook(look: SceneLook, palette: Palette | null = null): void {
@@ -337,6 +342,7 @@ export class LabStage {
     this.beforeDrawing.clear();
     this.display.dispose();
     this.woodland.dispose();
+    this.groves.dispose();
     this.sky.dispose();
     this.renderer.dispose();
   }

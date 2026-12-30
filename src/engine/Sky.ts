@@ -30,7 +30,7 @@ export class Sky {
     const cloud = smoothstep(0.5, 0.78, cover).mul(smoothstep(0.02, 0.3, height)).mul(this.clouds);
     const facing = max(direction.dot(this.sunAt), 0);
     const glow = facing.pow(700).mul(2.2).add(facing.pow(24).mul(0.22)).add(facing.pow(4).mul(0.1));
-    const open = mix(this.low, this.top, smoothstep(0, 0.62, height));
+    const open = mix(this.low, this.top, smoothstep(0, 0.45, height));
     const clouded = mix(open, mix(this.low, this.sunColor, 0.35), cloud.mul(0.55));
     // Two ridges on the horizon, read once round the noise so that they close on themselves.
     const round = atan(direction.x, direction.z).div(Math.PI * 2);

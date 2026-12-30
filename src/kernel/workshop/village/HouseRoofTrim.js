@@ -102,14 +102,11 @@ function gableApexHorns(kit, surface, end, deck) {
     const tipEnd = surface.toWorld(along, ridgeY + uy * hornReach + 0.16, side * (ux * hornReach + 0.08));
     kit.add('wood', beamBetween(to, tipEnd, 0.075, { depth: 0.11 }));
   }
-  // Carved timber king-post pendant dropping below the apex crossing.
-  const apexTop = surface.toWorld(along, ridgeY + 0.16, 0);
-  const apexDrop = surface.toWorld(along, ridgeY - 0.3, 0);
-  kit.add('wood', beamBetween(apexDrop, apexTop, 0.11, { depth: 0.11 }));
-  // Forged iron tie-band clamping the crossed bargeboard junction.
-  const bandLow = surface.toWorld(along, ridgeY - 0.08, 0);
-  const bandHigh = surface.toWorld(along, ridgeY + 0.08, 0);
-  kit.add('metal', beamBetween(bandLow, bandHigh, 0.145, { depth: 0.145 }));
+  // One stout post over the joint of the bargeboards and of the horns, so that no gap shows at the peak.
+  const front = along + end * 0.05;
+  const foot = surface.toWorld(front, ridgeY - 0.42, 0);
+  const head = surface.toWorld(front, ridgeY + 0.16, 0);
+  kit.add('wood', beamBetween(foot, head, 0.21, { depth: 0.17, bevelRatio: 0.22 }));
 }
 
 /**

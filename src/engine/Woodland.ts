@@ -63,7 +63,7 @@ export class Woodland {
     const patch = texture(houseNoiseTexture(), positionGeometry.xz.mul(0.035)).g;
     // One grove catches the light while the next stands dark.
     const grove = texture(houseNoiseTexture(), positionGeometry.xz.mul(0.0061)).g;
-    const lit = smoothstep(0.06, 0.2, vertexColor().g).mul(smoothstep(0.42, 0.6, grove).mul(0.85).add(0.15));
+    const lit = smoothstep(0.06, 0.2, vertexColor().g).mul(smoothstep(0.42, 0.6, grove).mul(0.5).add(0.1));
     const own = mix(vertexColor().rgb, mix(this.shade, this.sun, lit), float(this.dyed));
     const green = own.mul(patch.mul(0.52).add(0.74));
     const lying = smoothstep(0.65, 0.98, normalLocal.y.add(patch.sub(0.5).mul(0.22)));
