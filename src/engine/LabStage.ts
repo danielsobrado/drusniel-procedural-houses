@@ -160,7 +160,8 @@ export class LabStage {
     if (!look) return;
     const meadow = standalone && look.look === 'drusniel' && look.ground === 'grass' && look.blades > 0;
     this.woodland.setLook(meadow, look.snow, this.reach, this.palette);
-    this.groves.setLook(meadow, look.snow, this.woodland.mesh.scale.x, this.palette);
+    this.groves.setLook(meadow, look.snow, this.woodland.mesh.scale.x, this.palette, this.sunFrom, look.dusk);
+    if (standalone) this.display.setDof(meadow && this.adapted <= INDOORS);
   }
 
   public setLook(look: SceneLook, palette: Palette | null = null): void {
@@ -181,6 +182,8 @@ export class LabStage {
     const meadow = palette && look.time === 'night' ? { ...palette, grass: palette.grass.map((green) => `#${new THREE.Color(green).lerp(NIGHT_MEADOW, 0.62).getHexString()}`) as [string, string] } : palette;
     this.ground.setLook(look.ground, look.snow, look.wet, meadow);
     this.grass.setLook(LAB.grounds[look.ground].blades ? look.blades : 0, look.snow, meadow);
+    this.grass.setSun(this.sunFrom);
+    this.grass.setDusk(look.dusk);
     if (palette) for (const [name, color] of Object.entries(palette.paint)) HOUSE_WEATHER.paints[name as keyof Palette['paint']].value.set(color);
     HOUSE_WEATHER.set({ ...houseLook(look.look), paint: palette ? 0.88 : 0, dusk: look.dusk, snow: look.snow, wet: look.wet, moss: look.moss, grime: look.grime, wear: look.wear, soil: look.ground === 'cobble' ? 0.45 : 1 });
     HOUSE_WEATHER.soilColor.value.set(LAB.grounds[look.ground].color).lerp(EARTH, 0.72);
@@ -213,6 +216,7 @@ export class LabStage {
     // It does not snow under a roof.
     this.snowfall.set(share > INDOORS ? 0 : this.shownLook?.flakes ?? 0);
     this.renderer.toneMappingExposure = this.exposure * share;
+    if (this.standalone) this.setStandalone(true);
     this.look();
   }
 
