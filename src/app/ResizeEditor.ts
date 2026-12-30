@@ -2,11 +2,11 @@ import * as THREE from 'three/webgpu';
 import type { HouseScene } from '../engine/HouseScene';
 import type { LabStage } from '../engine/LabStage';
 import { SizeOverlay, type SizeGrip } from '../engine/SizeOverlay';
-import { sketchHouse, type PartMove } from '../library/index';
+import { sketchHouse, type PartMove, type PartTurn } from '../library/index';
 import { buildsWithFrame } from '../library/three/index';
 import { isFreeForm, recipeOf, type Project } from './Project';
 import type { PartChoice } from '../ui/PartBar';
-import { groundPuller, groundStep, linePuller, moveText, ringHandle, type Puller, type PullStep } from './pulls';
+import { groundPuller, groundStep, linePuller, moveText, ringHandle, turnPuller, turnStep, turnText, type Puller, type PullStep } from './pulls';
 import { partsOf, pulledTo, pullHandle, roomOf, sizeHandles, sizeText, WHOLE, type Finished, type PartRing, type SizeHandle } from './resize';
 
 export interface ResizeHost {
@@ -37,8 +37,10 @@ interface Pull {
 }
 
 const MOVE = 'move';
+const TURN = 'turn';
 const gripOf = (handle: SizeHandle): SizeGrip => ({ id: handle.id, at: handle.at, axis: handle.axis, shape: handle.id === 'place' ? 'both' : 'one', text: sizeText(handle, handle.value) });
 const crossOf = ({ at, value }: PartMove): SizeGrip => ({ id: MOVE, at, axis: [1, 0, 0], shape: 'cross', text: moveText(value, value) });
+const turnOfGrip = ({ at, value }: PartTurn): SizeGrip => ({ id: TURN, at, axis: [1, 0, 0], shape: 'turn', text: turnText(value) });
 
 /** Pulls a house to another size by grips on the stage. The project hears of it when the finger lets go. */
 export class ResizeEditor {
@@ -47,6 +49,7 @@ export class ResizeEditor {
   private handles: readonly SizeHandle[] = [];
   private rings: readonly PartRing[] = [];
   private cross: PartMove | null = null;
+  private turn: PartTurn | null = null;
   private part = WHOLE;
   private known: { readonly project: Project; readonly finished: Finished } | null = null;
   private active = false;
@@ -60,7 +63,7 @@ export class ResizeEditor {
     this.overlay = new SizeOverlay(viewport, stage, {
       grab: (id, event, element) => this.grab(id, event, element),
       ring: (index, event, element) => this.grabRing(index, event, element),
-      nudge: (id, steps, key) => (id === MOVE ? this.step(key) : this.nudge(id, steps))
+      nudge: (id, steps, key) => (id === MOVE ? this.step(key) : id === TURN ? this.rotateStep(steps) : this.nudge(id, steps))
     });
     window.addEventListener('pointermove', (event) => {
       if (event.pointerId === this.pull?.pointerId) this.move(event);
@@ -114,7 +117,13 @@ export class ResizeEditor {
 
   /** What can be done with the part in hand, in a few words. */
   public get hint(): string {
-    return this.rings.length > 0 ? `Drag a ring, an arrow${this.cross ? ' or the cross' : ''}` : this.cross ? 'Drag an arrow or the cross' : 'Drag an arrow';
+    const bits = [
+      ...(this.rings.length > 0 ? ['a ring'] : []),
+      'an arrow',
+      ...(this.cross ? ['the cross to move'] : []),
+      ...(this.turn ? ['the curved arrow to rotate'] : [])
+    ];
+    return `Drag ${bits.length > 1 ? `${bits.slice(0, -1).join(', ')} or ${bits.at(-1)}` : bits[0]}`;
   }
 
   /** Without grips to be seen while a window is in hand. */
@@ -156,14 +165,16 @@ export class ResizeEditor {
       this.handles = [];
       this.rings = [];
       this.cross = null;
+      this.turn = null;
       this.known = null;
       this.overlay.frame([], []);
     }
     else if (this.known?.project !== project || this.known.finished.recipe !== finished.recipe) {
-      const { handles, frame, rings, move } = sizeHandles(project, finished, this.selected ?? WHOLE);
+      const { handles, frame, rings, move, turn } = sizeHandles(project, finished, this.selected ?? WHOLE);
       this.handles = handles;
       this.rings = rings;
       this.cross = move;
+      this.turn = turn;
       this.overlay.frame(frame, rings);
       this.known = { project, finished };
     }
@@ -172,7 +183,11 @@ export class ResizeEditor {
   }
 
   private grips(): SizeGrip[] {
-    return [...this.handles.map(gripOf), ...(this.cross ? [crossOf(this.cross)] : [])];
+    return [
+      ...this.handles.map(gripOf),
+      ...(this.cross ? [crossOf(this.cross)] : []),
+      ...(this.turn ? [turnOfGrip(this.turn)] : [])
+    ];
   }
 
   /** Puts the house back as it was. False when nothing was pulled. */
@@ -190,6 +205,7 @@ export class ResizeEditor {
     const handle = this.handles.find((entry) => entry.id === id);
     if (handle) this.hold(id, event, element, handle.outline, handle.at, linePuller(base, handle, sight));
     else if (id === MOVE && this.cross) this.hold(id, event, element, this.handles[0]?.outline ?? [], this.cross.at, groundPuller(base, this.cross, sight));
+    else if (id === TURN && this.turn) this.hold(id, event, element, this.handles[0]?.outline ?? [], this.turn.at, turnPuller(base, this.turn, sight));
   }
 
   private grabRing(index: number, event: PointerEvent, element: SVGElement): void {
@@ -244,7 +260,7 @@ export class ResizeEditor {
     const recipe = recipeOf(step.project);
     const sketch = sketchHouse(recipe);
     this.house.sketch(sketch, roomOf(recipe, finished, sketch), buildsWithFrame(recipe));
-    if (this.rings.length > 0 || id === MOVE) {
+    if (this.rings.length > 0 || id === MOVE || id === TURN) {
       const { frame, rings } = sizeHandles(step.project, finished, pull.part);
       this.overlay.frame(frame, rings);
     }
@@ -303,6 +319,16 @@ export class ResizeEditor {
     const way = [right[0] * across + right[1] * ahead, right[1] * across - right[0] * ahead] as const;
     const base = this.host.project();
     const { project, conflict } = groundStep(base, cross, [cross.value[0] + way[0] * 0.1, cross.value[1] + way[1] * 0.1], false);
+    if (project !== base) this.host.commit(project);
+    this.host.refused(conflict);
+  }
+
+  /** Turns the selected shape by 15° steps with arrow keys. */
+  private rotateStep(steps: number): void {
+    const { turn } = this;
+    if (!turn || this.pull || !steps) return;
+    const base = this.host.project();
+    const { project, conflict } = turnStep(base, turn, turn.value + steps * 15, true);
     if (project !== base) this.host.commit(project);
     this.host.refused(conflict);
   }

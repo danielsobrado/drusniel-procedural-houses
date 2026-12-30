@@ -28,9 +28,9 @@ export interface HouseExtension {
 
 /**
  * How far the walls of a part are pulled out, and how much higher its ridge is. A round part is made `wide` across and its walls `tall`;
- * `x` and `z` move any part over the ground, in the frame of the house.
+ * `x` and `z` move any part over the ground, and `turn` rotates it in degrees, in the frame of the house.
  */
-export type HouseStretch = { readonly [Way in HouseSide | 'rise' | 'wide' | 'tall' | 'x' | 'z']?: number };
+export type HouseStretch = { readonly [Way in HouseSide | 'rise' | 'wide' | 'tall' | 'x' | 'z' | 'turn']?: number };
 
 /** How far a window or a door was moved along and up its wall, and how much larger it was made, metres. */
 export interface HouseOpeningEdit {

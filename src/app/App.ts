@@ -202,6 +202,18 @@ export class App {
         const part = partOf(this.store.project, surface);
         if (part && part !== this.resizer.selected) this.choosePart(part);
       },
+      clicked: (surface, pointerType) => {
+        if (pointerType !== 'mouse' || this.painting || this.walker) return;
+        if (surface && !this.resizing) {
+          const part = partOf(this.store.project, surface);
+          if (part && !this.resizer.reason()) {
+            this.setResizing(true);
+            if (this.resizing) this.choosePart(part);
+          }
+        } else if (!surface && this.resizing) {
+          this.setResizing(false);
+        }
+      },
       advise: () => !this.preferences.answer('hinted', false),
       advised: () => this.preferences.decide('hinted', true),
       report: (error) => this.report(error)

@@ -1,7 +1,7 @@
 /** Edits by hand on the plan of a house: walls pulled out, and extensions added to it. Lengths are metres. */
 export const EXTENSION_KINDS = Object.freeze(['wing', 'lean-to']);
 export const EXTENSION_SIDES = Object.freeze(['front', 'back', 'left', 'right']);
-export const STRETCHES = Object.freeze(['front', 'back', 'left', 'right', 'rise', 'wide', 'tall', 'x', 'z']);
+export const STRETCHES = Object.freeze(['front', 'back', 'left', 'right', 'rise', 'wide', 'tall', 'x', 'z', 'turn']);
 
 const ID = /^[a-z][a-z0-9-]{0,40}$/;
 const OPENING = /^[a-z][a-z0-9-]{0,63}\/[a-z][a-z0-9-]{0,79}$/;
@@ -83,7 +83,7 @@ export function normalizeHouseEdits(input) {
   for (const id of Object.keys(record(source.stretches, 'Stretches')).sort()) {
     const given = record(source.stretches[id], `Stretch of ${id}`);
     const kept = {};
-    for (const way of STRETCHES) if (given[way]) kept[way] = number(given[way], `Stretch of ${id}, ${way}`, -16, 16);
+    for (const way of STRETCHES) if (given[way]) kept[way] = way === 'turn' ? number(given[way], `Stretch of ${id}, ${way}`, -180, 180) : number(given[way], `Stretch of ${id}, ${way}`, -16, 16);
     if (Object.keys(kept).length > 0) stretches[name(id, 'The part that is stretched')] = Object.freeze(kept);
   }
   const openings = openingEdits(source.openings);

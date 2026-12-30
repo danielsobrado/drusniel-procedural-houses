@@ -1,5 +1,5 @@
 import type { Ray } from 'three/webgpu';
-import type { PartMove } from '../library/index';
+import type { PartMove, PartTurn } from '../library/index';
 import type { Project } from './Project';
 import { jointAt, pulledTo, pullHandle, sizeText, type Edge, type SizeHandle } from './resize';
 
@@ -97,5 +97,52 @@ export function groundStep(project: Project, move: PartMove, asked: readonly [nu
   return {
     project: x === 0 && z === 0 ? project : { ...project, edits }, conflict, line: joint?.line ?? null,
     at: [move.at[0] + x, move.at[1], move.at[2] + z], text: moveText(value, move.value, conflict ?? joint?.label ?? null)
+  };
+}
+
+/** What the label at the rotate grip says. */
+export function turnText(degrees: number, reason: string | null = null): string {
+  return `${Math.abs(degrees) < 0.5 ? 'Rotate' : `Rotated ${Math.round(degrees)}°`}${reason ? ` · ${reason.replace(/\.$/u, '')}` : ''}`;
+}
+
+/** Rotates a building around its centre on the ground. */
+export function turnPuller(project: Project, turn: PartTurn, start: Ray): Puller {
+  const from = onGround(start, turn.centre[1]);
+  const [cx, cy, cz] = turn.centre;
+  const radius = Math.hypot(turn.at[0] - cx, turn.at[2] - cz) || 1;
+  const startAngle = from ? Math.atan2(from[0] - cx, from[1] - cz) : Math.atan2(turn.at[0] - cx, turn.at[2] - cz);
+  const baseHandleAngle = Math.atan2(turn.at[0] - cx, turn.at[2] - cz);
+  let wanted = '';
+  return (sight, joins) => {
+    const now = onGround(sight, cy);
+    if (!now) return null;
+    const angle = Math.atan2(now[0] - cx, now[1] - cz);
+    const deltaDeg = ((angle - startAngle) * 180) / Math.PI;
+    const asked = turn.value + deltaDeg;
+    const key = `${Math.round(asked)} ${joins}`;
+    if (key === wanted) return null;
+    wanted = key;
+    return turnStep(project, turn, asked, joins, baseHandleAngle, radius);
+  };
+}
+
+export function turnStep(
+  project: Project,
+  turn: PartTurn,
+  asked: number,
+  joins: boolean,
+  baseHandleAngle = Math.atan2(turn.at[0] - turn.centre[0], turn.at[2] - turn.centre[2]),
+  radius = Math.hypot(turn.at[0] - turn.centre[0], turn.at[2] - turn.centre[2]) || 1
+): PullStep {
+  const { edits, value, conflict } = turn.pull(asked, joins);
+  const deltaRad = ((value - turn.value) * Math.PI) / 180;
+  const nextAngle = baseHandleAngle + deltaRad;
+  const [cx, cy, cz] = turn.centre;
+  return {
+    project: value === turn.value ? project : { ...project, edits },
+    conflict,
+    line: null,
+    at: [cx + Math.sin(nextAngle) * radius, cy, cz + Math.cos(nextAngle) * radius],
+    text: turnText(value, conflict)
   };
 }

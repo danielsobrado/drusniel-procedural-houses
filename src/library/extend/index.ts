@@ -3,4 +3,4 @@ export { addExtension, editHouse, raiseExtension, removeExtension, standOnPosts,
 export { editableOpenings, moveOpening, type EditableOpening, type OpeningPlace } from './openings';
 export { pathCuts, type PathLine } from './pathCuts';
 export { JOINS, type PartStop } from './stops';
-export { editableParts, type EditablePart, type PartGrip, type PartMeasure, type PartMove, type PartRing, type Pulled } from './parts';
+export { editableParts, type EditablePart, type PartGrip, type PartMeasure, type PartMove, type PartRing, type PartTurn, type Pulled } from './parts';

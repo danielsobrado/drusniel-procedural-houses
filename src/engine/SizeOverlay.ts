@@ -10,8 +10,8 @@ export interface SizeGrip {
   readonly at: Triple;
   /** The way it can be pulled: its arrow points there. */
   readonly axis: Triple;
-  /** It goes one way, both ways, or anywhere over the ground. */
-  readonly shape: 'one' | 'both' | 'cross';
+  /** It goes one way, both ways, anywhere over the ground, or rotates around the centre. */
+  readonly shape: 'one' | 'both' | 'cross' | 'turn';
   readonly text: string;
 }
 
@@ -43,6 +43,7 @@ const NUDGES: Readonly<Record<string, number>> = { ArrowUp: 1, ArrowRight: 1, Ar
 
 const ONE_WAY = 'M3 9.500h12V4l13 12-13 12v-5.500H3z';
 const BOTH_WAYS = 'M1.500 16 12 5.500V12h8V5.500L30.500 16 20 26.500V20h-8v6.500z';
+const TURN_WAY = 'M25.5 14A9.5 9.5 0 1 0 23 22.2l-3.1-3A5.2 5.2 0 1 1 21.2 14H17l6.5 6.8L30 14z';
 /** Metres along an axis from which its direction on screen is taken. */
 const AHEAD = 0.4;
 
@@ -156,7 +157,7 @@ export class SizeOverlay {
     element.type = 'button';
     element.className = `size-handle is-${shape}`;
     element.dataset.size = id;
-    element.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="${shape === 'both' ? BOTH_WAYS : ONE_WAY}"/></svg>`;
+    element.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="${shape === 'both' ? BOTH_WAYS : shape === 'turn' ? TURN_WAY : ONE_WAY}"/></svg>`;
     const text = document.createElement('span');
     element.append(text);
     this.root.append(element);
@@ -206,7 +207,7 @@ export class SizeOverlay {
       const [ax, ay] = [place.x * width, -place.y * height];
       place.copy(at).project(camera);
       element.hidden = place.z >= 1;
-      element.style.setProperty('--turn', `${Math.atan2(ay + place.y * height, ax - place.x * width).toFixed(3)}rad`);
+      element.style.setProperty('--turn', element.classList.contains('is-turn') ? '0rad' : `${Math.atan2(ay + place.y * height, ax - place.x * width).toFixed(3)}rad`);
       // A grip whose end of the house is out of the picture waits at the edge.
       const x = THREE.MathUtils.clamp(((place.x + 1) / 2) * width, EDGE, width - EDGE);
       const y = THREE.MathUtils.clamp(((1 - place.y) / 2) * height, EDGE, height - Math.max(EDGE, this.covered + GAP));

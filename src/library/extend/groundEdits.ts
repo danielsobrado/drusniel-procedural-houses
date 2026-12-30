@@ -77,8 +77,21 @@ export function growRound(volume: Volume, { wide = 0, tall = 0, rise = 0 }: Hous
   };
 }
 
-/** Puts a volume somewhere else on the ground. */
-export const moved = (volume: Volume, { x = 0, z = 0 }: HouseStretch): Volume => (x || z ? { ...volume, position: [round(volume.position[0] + x), round(volume.position[1] + z)] } : volume);
+const wrapDegrees = (degrees: number): number => {
+  const wrapped = ((((degrees + 180) % 360) + 360) % 360) - 180;
+  return wrapped === -180 ? 180 : Number(wrapped.toFixed(3));
+};
+
+/** Puts a volume somewhere else on the ground, or turns it in degrees. */
+export const moved = (volume: Volume, { x = 0, z = 0, turn = 0 }: HouseStretch): Volume => (
+  x || z || turn
+    ? {
+        ...volume,
+        ...(x || z ? { position: [round(volume.position[0] + x), round(volume.position[1] + z)] as const } : {}),
+        ...(turn ? { rotation: wrapDegrees(volume.rotation + turn) } : {})
+      }
+    : volume
+);
 
 interface Line { readonly position: Point; readonly rotation: number; readonly elevation: number; readonly length?: number; readonly path?: unknown }
 
@@ -101,7 +114,8 @@ export function carried<T extends Volume>(entry: T, from: Volume, to: Volume): T
     const centred = Math.hypot(entry.position[0] - from.position[0], entry.position[1] - from.position[1]) < 0.3 && entry.footprint?.width < from.footprint.width;
     if (entry.kind !== 'curved-volume' || !(entry.elevation >= 0.5 || centred) || !within(entry.position)) return entry;
     const lifted = entry.elevation >= from.height - 0.5 ? round(entry.elevation + to.height - from.height) : entry.elevation;
-    return { ...entry, position: taken(entry.position), elevation: lifted };
+    const turned = to.rotation !== from.rotation ? wrapDegrees(entry.rotation + to.rotation - from.rotation) : entry.rotation;
+    return { ...entry, position: taken(entry.position), elevation: lifted, rotation: turned };
   }
   if (line.path) return entry;
   const [cos, sin, half] = [Math.cos((line.rotation * Math.PI) / 180), Math.sin((line.rotation * Math.PI) / 180), line.length / 2];

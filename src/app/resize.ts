@@ -1,6 +1,6 @@
 import {
   editableParts, houseSizeLimits, JOINS, resizedHouse, sketchHouse, type HouseBounds, type HouseDimension, type HouseRecipe,
-  type EditablePart, type PartGrip, type PartMove, type PartRing, type PartStop
+  type EditablePart, type PartGrip, type PartMove, type PartRing, type PartStop, type PartTurn
 } from '../library/index';
 import { isFreeForm, plainRecipe, recipeOf, type Project } from './Project';
 
@@ -41,6 +41,7 @@ export interface SizeHandles {
   /** Rings that make a round part wider, and how it goes over the ground. */
   readonly rings: readonly PartRing[];
   readonly move: PartMove | null;
+  readonly turn: PartTurn | null;
   /** Why there is nothing to pull. */
   readonly reason: string | null;
 }
@@ -51,7 +52,7 @@ export interface Finished {
   readonly bounds: HouseBounds;
 }
 
-const NONE = (reason: string): SizeHandles => ({ handles: [], frame: [], rings: [], move: null, reason });
+const NONE = (reason: string): SizeHandles => ({ handles: [], frame: [], rings: [], move: null, turn: null, reason });
 const AXES = { width: 0, height: 1, depth: 2, roofPitch: 1 } as const;
 const LABELS: Readonly<Record<SizeId, string>> = { width: 'Width', depth: 'Depth', height: 'Wall height', roofPitch: 'Roof pitch' };
 /** Below this a grip would run away from the finger. */
@@ -105,7 +106,7 @@ export function sizeHandles(project: Project, finished: Finished, part: string =
   if (part !== WHOLE || isFreeForm(project)) {
     const { parts, reason } = partsOf(project);
     const chosen = parts.find(({ id }) => id === part) ?? (isFreeForm(project) ? parts[0] : undefined);
-    if (chosen) return { handles: partHandles(chosen), frame: chosen.frame, rings: chosen.rings ?? [], move: chosen.move ?? null, reason: null };
+    if (chosen) return { handles: partHandles(chosen), frame: chosen.frame, rings: chosen.rings ?? [], move: chosen.move ?? null, turn: chosen.turn ?? null, reason: null };
     if (isFreeForm(project)) return NONE(`${reason ?? 'This design has no walls to pull.'} Its roofs can change under Shape.`);
   }
   const recipe = recipeOf(project);
@@ -137,7 +138,7 @@ export function sizeHandles(project: Project, finished: Finished, part: string =
       unit: id === 'roofPitch' ? '°' : !isHouse && id === 'depth' ? '×' : 'm'
     };
   });
-  return { handles, frame: boxFrame(room), rings: [], move: null, reason: null };
+  return { handles, frame: boxFrame(room), rings: [], move: null, turn: null, reason: null };
 }
 
 /** The value a grip stands at after it was pulled so many metres along its axis. With `joins` it is taken to what it nearly meets. */

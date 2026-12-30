@@ -2,7 +2,7 @@ import type { HouseRecipe } from '../HouseRecipe';
 import { clamp, isEdited, normalizeHouseEdits, RULES, snap, type HouseEdits, type HouseEditsInput, type HouseExtension, type HouseStretch } from './edits';
 import { COTTAGE_WING, hasOwnWing, settled, stretched, withExtension, withStretch } from './editHouse';
 import { hostsOf, isAcross, outer, outOfHost, volumesOf, type Host, type Volume } from './hosts';
-import { isRound, moveOf, roundPart, type Ground } from './roundParts';
+import { isRound, moveOf, roundPart, turnOf, type Ground } from './roundParts';
 import { labelOf, narrowest, pullExtension, topOf } from './rules';
 import { refusal } from './shapeEdits';
 import { stopsOf, type PartStop } from './stops';
@@ -50,6 +50,15 @@ export interface PartMove {
   pull(to: readonly [number, number], joins: boolean): { readonly edits: HouseEdits; readonly value: readonly [number, number]; readonly conflict: string | null; readonly joint: PartStop | null };
 }
 
+/** How a building is rotated in place on the ground, in degrees from where it was designed. */
+export interface PartTurn {
+  readonly at: Triple;
+  readonly centre: Triple;
+  readonly value: number;
+  /** The edits after it was turned to `asked` degrees. With `joins` it snaps to 15° steps. */
+  pull(asked: number, joins: boolean): { readonly edits: HouseEdits; readonly value: number; readonly conflict: string | null };
+}
+
 /** A part of a house that can be changed by hand. */
 export interface EditablePart {
   readonly id: string;
@@ -65,6 +74,7 @@ export interface EditablePart {
   readonly rings?: readonly PartRing[];
   /** How it is moved over the ground, or null when it stays. */
   readonly move?: PartMove | null;
+  readonly turn?: PartTurn | null;
   /** Why it has no further storey, or null when it can have one. */
   readonly raise: string | null;
   /** It stands open on posts. */
@@ -227,7 +237,7 @@ function ownParts(recipe: HouseRecipe, designed: HouseRecipe, hosts: readonly Ho
       const { width, depth } = outer(volume);
       const walls = volume.thickness;
       const { family, axis } = volume.roof;
-      return { move: host.pulls ? moveOf(ground, host.id) : null, ...ownPart(host, edits, {
+      return { move: host.pulls ? moveOf(ground, host.id) : null, turn: host.pulls ? turnOf(ground, host.id) : null, ...ownPart(host, edits, {
         id: host.id, label: host.label, pulls: host.pulls, box: { x0: -width / 2, x1: width / 2, z0: -depth / 2, z1: depth / 2 }, top: volume.height, rise: volume.roof.rise,
         ridge: family === 'gable' || family === 'hip' ? { along: axis === 'width' ? 'x' : 'z', short: family === 'hip' ? Math.min(width, depth) / 2 - 0.05 : 0 } : null,
         others: hosts.filter((other) => other !== host && other.pulls).map((other) => ({ label: other.label, y: other.ridge + other.floor - host.floor, at: [other.at[0], other.ridge + other.floor, other.at[1]] as const })),

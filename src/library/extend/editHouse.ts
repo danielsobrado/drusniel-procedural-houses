@@ -30,11 +30,11 @@ export function stretched(recipe: HouseRecipe, edits: HouseEdits): Stretched {
     const volume = primitives.find((entry) => entry.id === id && entry.kind === 'curved-volume');
     if (!volume) continue;
     if (volume.footprint.family === 'rounded' && !refusal(volume, primitives, stretch)) primitives = primitives.map((entry) => (entry === volume ? stretchVolume(volume, stretch) : follow(entry, volume, stretch)));
-    if (!isRound(volume) && !stretch.x && !stretch.z) continue;
+    if (!isRound(volume) && !stretch.x && !stretch.z && !stretch.turn) continue;
     const ground = regrounded(primitives, primitives.find((entry) => entry.id === id)!, stretch);
     if (!groundRefusal(withoutBlind(ground, volumesOf(recipe)), id, volumesOf(recipe))) primitives = ground;
   }
-  if (Object.values(edits.stretches).some(({ x, z, wide }) => x || z || wide)) primitives = withoutBlind(primitives, volumesOf(recipe));
+  if (Object.values(edits.stretches).some(({ x, z, wide, turn }) => x || z || wide || turn)) primitives = withoutBlind(primitives, volumesOf(recipe));
   primitives = openedVolumes(primitives, edits);
   const pulled = primitives === recipe.composition.primitives ? recipe : normalizeHouseRecipe({ ...recipe, composition: { ...recipe.composition, primitives } });
   return { recipe: pulled, hosts: hostsOf(pulled).hosts };

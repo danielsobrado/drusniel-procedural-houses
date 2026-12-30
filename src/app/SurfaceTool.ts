@@ -17,6 +17,8 @@ export interface SurfaceHost {
   purpose(): 'choose' | 'paint' | 'part' | null;
   /** A surface was tapped to take hold of what it belongs to. */
   part(surface: Surface): void;
+  /** Fired after a tap or click resolves on the canvas, with the surface hit (or null on ground). */
+  clicked?(surface: Surface | null, pointerType: string): void;
   /** Another surface was chosen, or none, or the list is there. */
   changed(): void;
   /** Whether a newcomer should be told what can be tapped. */
@@ -57,16 +59,21 @@ export class SurfaceTool {
       from = null;
       if (!start || start.id !== event.pointerId || !host.purpose()) return;
       if (event.timeStamp - start.at > TAP_MS || Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_REACH) return;
-      const { clientX, clientY } = event;
+      const { clientX, clientY, pointerType } = event;
       void this.ready().then(() => {
         if (!host.purpose() || !this.built) return;
         const found = this.view.pick({ clientX, clientY });
+        const matched = this.surfaces.find((surface) => surface.id === found) ?? null;
         if (host.purpose() !== 'part') {
           const spot = this.view.spot({ clientX, clientY });
           this.choose(found);
           this.spot = spot;
+          host.clicked?.(matched, pointerType);
+        } else if (matched) {
+          host.part(matched);
+        } else {
+          host.clicked?.(null, pointerType);
         }
-        else for (const surface of this.surfaces) if (surface.id === found) host.part(surface);
       });
     });
     canvas.addEventListener('pointermove', (event) => {

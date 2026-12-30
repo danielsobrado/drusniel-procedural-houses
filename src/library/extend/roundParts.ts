@@ -4,7 +4,7 @@ import { withStretch } from './editHouse';
 import { clamp, RULES, snap, type HouseEdits, type HouseStretch } from './edits';
 import { canGrow, groundRefusal, isRound, rangeOf, regrounded, wallSurface, withoutBlind } from './groundEdits';
 import { intoHost, outer, outOfHost, type Volume } from './hosts';
-import type { EditablePart, PartGrip, PartMove, PartRing } from './parts';
+import type { EditablePart, PartGrip, PartMove, PartRing, PartTurn } from './parts';
 import type { PartStop } from './stops';
 
 type Triple = readonly [number, number, number];
@@ -72,10 +72,10 @@ function meeting(volume: Volume, others: readonly Volume[], to: Pair): (PartStop
   return found.sort((a, b) => b.walls - a.walls || a.away - b.away)[0] ?? null;
 }
 
-/** How a building is moved over the ground. Null for one that stands alone. */
+/** How a building is moved over the ground. */
 export function moveOf(ground: Ground, id: string): PartMove | null {
   const { designed, standing, edits } = ground;
-  if (buildingsOf(designed).length < 2) return null;
+  if (buildingsOf(designed).length < 1) return null;
   const [volume, now] = [designed.find((entry) => entry.id === id)!, standing.find((entry) => entry.id === id)!];
   const stretch = edits.stretches[id] ?? {};
   const value: Pair = [stretch.x ?? 0, stretch.z ?? 0];
@@ -99,6 +99,40 @@ export function moveOf(ground: Ground, id: string): PartMove | null {
       const { conflict } = direct;
       const [reached] = [direct.reached, ...slid].sort((a, b) => Math.hypot(a[0] - goal[0], a[1] - goal[1]) - Math.hypot(b[0] - goal[0], b[1] - goal[1])) as [Pair];
       return { edits: withStretch(edits, id, with2(reached)), value: reached, conflict, joint: conflict ? null : joint };
+    }
+  };
+}
+
+const wrapAngle = (degrees: number): number => {
+  const wrapped = ((((degrees + 180) % 360) + 360) % 360) - 180;
+  return wrapped === -180 ? 180 : Math.abs(wrapped) < 1e-6 ? 0 : Number(wrapped.toFixed(3));
+};
+
+/** How a building is turned in place, in degrees (-180..180). */
+export function turnOf(ground: Ground, id: string): PartTurn | null {
+  const { designed, standing, edits } = ground;
+  if (buildingsOf(designed).length < 1) return null;
+  const now = standing.find((entry) => entry.id === id);
+  if (!now) return null;
+  const stretch = edits.stretches[id] ?? {};
+  const value = stretch.turn ?? 0;
+  const { width, depth } = outer(now);
+  const radius = Math.max(width, depth) / 2 + 0.85;
+  const angle = (now.rotation * Math.PI) / 180;
+  const [cx, cz] = now.position;
+  const at: Triple = [Number((cx + Math.sin(angle) * radius).toFixed(3)), 0.06, Number((cz + Math.cos(angle) * radius).toFixed(3))];
+  const centre: Triple = [cx, 0.06, cz];
+  const withTurn = (turn: number): HouseStretch => ({ ...stretch, turn });
+  return {
+    at, centre, value,
+    pull: (asked, joins) => {
+      const step = joins ? 15 : 5;
+      const goal = wrapAngle(Math.round(asked / step) * step);
+      const delta = wrapAngle(goal - value);
+      const steps = Math.max(1, Math.round(Math.abs(delta) / 5));
+      const { share, conflict } = reach(steps, (part) => refuses(ground, id, withTurn(wrapAngle(value + delta * part))));
+      const reached = share === 1 ? goal : wrapAngle(value + delta * share);
+      return { edits: withStretch(edits, id, withTurn(reached)), value: reached, conflict };
     }
   };
 }
@@ -140,7 +174,7 @@ export function roundPart(ground: Ground, id: string, raise: string): EditablePa
     }
   });
   return {
-    id, label: volume.label, kind: 'house', posts: false, raise, outline: rings[0]!.points, frame: [], rings, move: moveOf(ground, id),
+    id, label: volume.label, kind: 'house', posts: false, raise, outline: rings[0]!.points, frame: [], rings, move: moveOf(ground, id), turn: turnOf(ground, id),
     grips: [
       // Out of the middle on both sides: the wall goes half as far as the width grows.
       grip('width', 'wide', 'Width', now.footprint.width, range.wide, [x + wide, top, z], [1, 0, 0], 0.5),

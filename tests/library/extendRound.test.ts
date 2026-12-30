@@ -95,3 +95,16 @@ test('edits of towers are written to a file and read back the same', () => {
   // Pulled back to where it was, nothing is left of it.
   expect(part(cottage, 'turret', edits).move!.pull([0, 0], false).edits.stretches).toEqual({});
 });
+
+test('shapes can be rotated in place, snap to 15 degrees with joins, and round-trip cleanly', () => {
+  const turret = part(cottage, 'turret');
+  expect(turret.turn).toBeTruthy();
+  const baseRotation = volume(cottage, 'turret').rotation;
+  const { edits, value } = turret.turn!.pull(43, true);
+  expect(value).toBe(45);
+  expect(edits.stretches.turret).toEqual({ turn: 45 });
+  expect(normalizeHouseEdits(JSON.parse(JSON.stringify(edits)))).toEqual(edits);
+  expect(volume(editHouse(cottage, edits), 'turret').rotation).toBeCloseTo(baseRotation + 45, 3);
+  // Turning back to 0 clears the stretch cleanly.
+  expect(part(cottage, 'turret', edits).turn!.pull(0, true).edits.stretches).toEqual({});
+});
