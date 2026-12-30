@@ -122,6 +122,7 @@ export class Shell {
           <div class="walk-stick" aria-hidden="true"><span></span></div>
           <p class="walk-help">W A S D to walk · Shift to run · drag to look</p>
           <p class="performance-hud" data-role="performance"></p>
+          <button class="repro-button" type="button" data-command="copy-repro" aria-label="Copy last 50 steps for bug report" data-tip="Copy last 50 steps & state for bug report">${icon('info')}<span>Repro</span></button>
         </main>
         <nav class="tabs" aria-label="Panels">${tabButton('library', 'Library')}${LAB.tabs.map(({ id, label }) => tabButton(id, label)).join('')}</nav>
         <aside class="sheet library-sheet" aria-label="Library"><button class="sheet-handle" type="button" aria-label="Resize panel"></button><div class="panel" data-role="library"></div></aside>

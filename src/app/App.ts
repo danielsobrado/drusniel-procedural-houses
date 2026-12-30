@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { siteKey, type HouseMesh, type HouseSite } from '../library/index';
+import { GENERATOR_VERSION, siteKey, type HouseMesh, type HouseSite } from '../library/index';
 import { createHouseBuilder, createWallBuilder } from '../library/three/index';
 import { HouseScene, boxOf } from '../engine/HouseScene';
 import { LabStage } from '../engine/LabStage';
@@ -39,6 +39,7 @@ import { ResizeEditor } from './ResizeEditor';
 import { withPartAction } from './partActions';
 import { readShareLink } from './ShareLink';
 import { isPainted, paintAll, paintFace, partOf, titleOf, type PaintScope } from './surfaces';
+import { ActionRecorder } from './ActionRecorder';
 import { SurfaceTool } from './SurfaceTool';
 import { TouchGestures, type TouchPoint } from './TouchGestures';
 import { finishRecovery, recoveredProject, restartGraphics } from './graphicsRecovery';
@@ -91,6 +92,7 @@ export class App {
   private readonly ring: DyeRing;
   private readonly quick: QuickBar;
   private readonly surfaces: SurfaceTool;
+  private readonly recorder = new ActionRecorder();
   private readonly raycaster = new THREE.Raycaster();
   private readonly preferences = new UiPreferences();
   private readonly exports: ExportDialog;
@@ -119,6 +121,8 @@ export class App {
   private constructor(project: Project, private readonly stage: LabStage, shell: Shell) {
     this.shell = shell;
     this.store = new ProjectStore(project);
+    this.recorder.recordInit(project);
+    this.store.onCommit = (after, before, source) => this.recorder.recordProject(before, after, source);
     this.house = new HouseScene(stage, this.builder);
     this.village = new VillageScene(stage, this.builder, DESIGNS_AT_HAND);
     this.walls = new WallScene(stage, createWallBuilder({
@@ -422,6 +426,7 @@ export class App {
         ? this.files.saveWalls()
         : this.exports.open(() => this.builder.build(recipeOf(store.project), { levels: ['near', 'middle', 'far'] }))))),
       'export-recipe': () => this.files.saveRecipe(),
+      'copy-repro': () => void this.copyRepro(),
       open: () => shell.fileInput.click(),
       save: () => {
         this.files.save();
@@ -1097,7 +1102,31 @@ export class App {
     }
   }
 
+  private async copyRepro(): Promise<void> {
+    const bundle = this.recorder.bundle({
+      project: this.store.project,
+      camera: this.stage.rig.view(),
+      generatorVersion: GENERATOR_VERSION
+    });
+    const text = JSON.stringify(bundle, null, 2);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.append(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    this.sounds.play('done');
+    this.shell.toast(`Copied repro (${bundle.stepCount} steps) to clipboard`);
+  }
+
   private report(error: unknown): void {
+    this.recorder.recordError(error);
     console.error(error);
     this.shell.toast(error instanceof Error ? error.message : 'That did not work.', 'error');
   }

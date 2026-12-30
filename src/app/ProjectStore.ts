@@ -19,6 +19,8 @@ export class ProjectStore {
   private trouble: StorageTrouble | null = null;
   /** Hears when the browser stops keeping the project, and with null when it does so again. */
   public onTrouble: ((trouble: StorageTrouble | null) => void) | null = null;
+  /** Hears every committed step (update, undo, redo) for troubleshooting/repro recording. */
+  public onCommit: ((after: Project, before: Project, source: 'update' | 'undo' | 'redo') => void) | null = null;
 
   public constructor(project: Project) {
     this.present = project;
@@ -46,13 +48,16 @@ export class ProjectStore {
     this.pending ??= before;
     this.present = next;
     if (commit) {
-      if (this.pending !== next && JSON.stringify(this.pending) !== JSON.stringify(next)) {
+      const changed = this.pending !== next && JSON.stringify(this.pending) !== JSON.stringify(next);
+      const committedFrom = this.pending;
+      if (changed) {
         this.past.push(this.pending);
         this.past.splice(0, this.past.length - LAB.limits.history);
         this.future = [];
       }
       this.pending = null;
       this.keep();
+      if (changed && committedFrom) this.onCommit?.(next, committedFrom, 'update');
     }
     this.tell(before);
   }
@@ -82,6 +87,7 @@ export class ProjectStore {
     this.future.push(before);
     this.present = last;
     this.keep();
+    this.onCommit?.(last, before, 'undo');
     this.tell(before);
   }
 
@@ -92,6 +98,7 @@ export class ProjectStore {
     this.past.push(before);
     this.present = next;
     this.keep();
+    this.onCommit?.(next, before, 'redo');
     this.tell(before);
   }
 
