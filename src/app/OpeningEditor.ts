@@ -19,6 +19,10 @@ export interface OpeningHost {
   refused(reason: string | null): void;
   /** A step of a drag, to be heard. */
   stepped(): void;
+  /** Whether clicking a window directly should activate Shape mode and select it. */
+  canSelect?(): boolean;
+  /** Activates Shape mode when a window is clicked directly. */
+  activate?(): void;
 }
 
 type Grip = 'body' | 'wide' | 'tall';
@@ -35,8 +39,8 @@ interface Drag {
 }
 
 /** Slack round a small window, metres, and how far behind the face of the house it may lie. */
-const SLACK = 0.12;
-const BEHIND = 0.7;
+const SLACK = 0.18;
+const BEHIND = 1.1;
 /** Pixels a finger moves before it drags. */
 const STILL = 4;
 const STEP = 0.1;
@@ -66,7 +70,7 @@ export class OpeningEditor {
     // Before the camera controls hear of it, so that a finger on a window does not turn the camera too.
     this.canvas.addEventListener('pointerdown', (event) => this.press(event), { capture: true });
     this.canvas.addEventListener('pointermove', (event) => {
-      if (this.active && !this.drag && event.pointerType === 'mouse' && event.buttons === 0) this.point(this.find(event)?.key ?? null);
+      if ((this.active || this.host.canSelect?.()) && !this.drag && event.pointerType === 'mouse' && event.buttons === 0) this.point(this.find(event)?.key ?? null);
     });
     this.canvas.addEventListener('pointerleave', () => this.point(null));
     window.addEventListener('pointermove', (event) => {
@@ -116,7 +120,8 @@ export class OpeningEditor {
   /** Puts frame and grips where the window of the project is. */
   public render(): void {
     if (!this.active) {
-      this.overlay.frame([]);
+      const near = this.pointed ? this.openings().find((opening) => opening.key === this.pointed) : undefined;
+      this.overlay.frame(near ? near.corners.map((corner, index) => [corner, near.corners[(index + 1) % 4]!] as const) : []);
       this.overlay.set([]);
       return;
     }
@@ -185,12 +190,15 @@ export class OpeningEditor {
   }
 
   private press(event: PointerEvent): void {
-    if (!this.active || this.drag || event.button !== 0 || !event.isPrimary) return;
+    if (this.drag || event.button !== 0 || !event.isPrimary) return;
+    if (!this.active && !this.host.canSelect?.()) return;
     const found = this.find(event);
     if (!found) {
-      if (this.key !== null) this.choose(null);
+      if (this.active && this.key !== null) this.choose(null);
       return;
     }
+    if (!this.active) this.host.activate?.();
+    if (!this.active) return;
     event.stopImmediatePropagation();
     event.preventDefault();
     this.choose(found.key);

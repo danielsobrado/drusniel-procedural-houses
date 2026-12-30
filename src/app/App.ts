@@ -159,7 +159,9 @@ export class App {
         this.draw();
       },
       refused: (reason) => this.refuse(reason),
-      stepped: () => this.sounds.play('stretch')
+      stepped: () => this.sounds.play('stretch'),
+      canSelect: () => this.store.project.mode === 'house' && !this.walker && !this.painting && !this.resizer.pulling && !this.resizer.reason(),
+      activate: () => this.setResizing(true)
     });
     this.parts = new PartBar(shell.viewport, {
       opening: (action) => (action === 'restore' ? this.openings.restore() : void this.openings.clear()), select: (id) => this.choosePart(id), act: (action) => this.actOnPart(action), join: (on) => { this.resizer.joins = on; }, close: () => this.setResizing(false) });

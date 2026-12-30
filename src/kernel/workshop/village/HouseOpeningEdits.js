@@ -143,11 +143,19 @@ export function editOpenings(storeys, openings, edits) {
   const placed = openings.map((opening) => {
     const edit = moved.get(opening.key), wall = walls.get(opening.hostId);
     if (!edit || !wall) return opening;
-    const width = clamp(opening.width + edit.wide, 0.3, wall.length * 0.42), height = clamp(opening.springHeight + opening.radius + edit.tall, 0.35, wall.height - 0.2);
+    const width = clamp(opening.width + edit.wide, 0.3, wall.length * 0.42);
+    const rawBottom = opening.bottom + edit.up;
+    const becomesDoor = !opening.door && wall.storey.box.y0 <= 0.1 && rawBottom <= 0.35;
+    const isDoor = opening.door || becomesDoor;
+    const rawHeight = opening.springHeight + opening.radius + edit.tall;
+    const height = becomesDoor
+      ? clamp(Math.max(rawHeight, 1.9), 1.55, wall.height - 0.18)
+      : clamp(rawHeight, 0.35, wall.height - 0.2);
+    const bottom = isDoor ? 0 : clamp(rawBottom, 0, wall.height - height - CORNER);
     const reach = Math.max(0, wall.length / 2 - width / 2 - CORNER);
     return Object.freeze({
-      ...opening, placed: true,
-      ...openingShape({ centerX: clamp(opening.centerX + edit.along * TURNED[wall.side], -reach, reach), bottom: clamp(opening.bottom + edit.up, 0, wall.height - height - CORNER), width, height, arch: !opening.rectangular, door: opening.door }),
+      ...opening, placed: true, door: isDoor,
+      ...openingShape({ centerX: clamp(opening.centerX + edit.along * TURNED[wall.side], -reach, reach), bottom, width, height, arch: !opening.rectangular, door: isDoor }),
     });
   });
   const made = cuts.flatMap((cut) => {

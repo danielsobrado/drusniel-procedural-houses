@@ -123,6 +123,26 @@ describe('windows moved by hand', () => {
       }
     }
   });
+
+  it('morphs a ground-floor window into a door of the same style when dragged near the ground, and back to a window when raised', () => {
+    const recipe = createHouseRecipe('house-cottage');
+    const groundWindow = editableOpenings(recipe, NO_EDITS).find((one) => !one.door && one.foot < 2.2)!;
+    expect(groundWindow).toBeDefined();
+    // Drag down near the ground (<= 0.35 m) -> becomes a grounded door
+    const lowered = moveOpening(recipe, NO_EDITS, groundWindow.key, { ...groundWindow, foot: 0.2 });
+    expect(lowered.place).not.toBeNull();
+    expect(lowered.place!.foot).toBe(0);
+    const asDoor = editableOpenings(recipe, lowered.edits).find((one) => one.key === groundWindow.key)!;
+    expect(asDoor.door).toBe(true);
+    expect(asDoor.foot).toBe(0);
+    expect(generateHouse(editHouse(recipe, lowered.edits)).stats.triangles).toBeGreaterThan(1000);
+    // Drag back up above 0.35 m -> returns to being a window
+    const raised = moveOpening(recipe, lowered.edits, groundWindow.key, { ...asDoor, foot: 1.1, height: groundWindow.height });
+    expect(raised.place).not.toBeNull();
+    const asWindow = editableOpenings(recipe, raised.edits).find((one) => one.key === groundWindow.key)!;
+    expect(asWindow.door).toBe(false);
+    expect(asWindow.foot).toBeGreaterThan(0.35);
+  });
 });
 
 describe('paths that open a house', () => {

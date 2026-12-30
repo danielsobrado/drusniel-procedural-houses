@@ -234,16 +234,25 @@ export function moveOpening(recipe: HouseRecipe, input: HouseEditsInput, key: st
   const own = host?.openings.find((opening) => nameOf(host, opening) === key);
   if (!host || !own) return { edits, place: null, conflict: 'It cannot be moved.' };
   const { corner, gap, sill, width: widths, height: heights } = RULES.window;
+  const DOOR_SNAP = 0.35;
   // It stays in its storey.
   const middle = (own.y0 + own.y1) / 2;
   const storey = Math.max(0, host.tops.findIndex((top) => middle < top));
   const [floor, ceiling] = [storey === 0 ? 0 : host.tops[storey - 1]!, host.tops[storey]!];
   const half = host.reach(own.side) + RULES.corner - corner;
-  const width = own.door ? own.width : clamp(asked.width, [widths[0]!, Math.min(widths[1]!, half * 0.8)]);
+  const prevEdit = edits.openings?.[key];
+  const morphedDoor = own.door && Boolean(prevEdit && prevEdit.up < -0.2);
+  const originalDoor = own.door && !morphedDoor;
+  const width = originalDoor ? own.width : clamp(asked.width, [widths[0]!, Math.min(widths[1]!, half * 0.8)]);
   // The frames of village houses are never lower than this.
   const least = host.merges ? heights[0]! : Math.max(heights[0]!, 0.3 + width / 2);
-  const height = own.door ? own.y1 - own.y0 : clamp(asked.height, [least, Math.max(least, Math.min(heights[1]!, ceiling - floor - sill - 0.25))]);
-  const foot = own.door ? own.y0 : clamp(asked.foot, [floor + sill, ceiling - 0.25 - height]);
+  const toDoor = !originalDoor && storey === 0 && asked.foot <= floor + DOOR_SNAP;
+  const height = originalDoor
+    ? own.y1 - own.y0
+    : toDoor
+      ? clamp(Math.max(asked.height, 1.9), [1.55, Math.max(1.55, ceiling - floor - 0.18)])
+      : clamp(asked.height, [least, Math.max(least, Math.min(heights[1]!, ceiling - floor - sill - 0.25))]);
+  const foot = originalDoor ? own.y0 : toDoor ? floor : clamp(asked.foot, [floor + sill, ceiling - 0.25 - height]);
   const far = half - width / 2;
   const builtExtensions = settled(hosts, edits.extensions);
   const solidWalls = solids(host, builtExtensions, own, foot, foot + height).map(([from, to]) => [from - width / 2, to + width / 2] as const);
@@ -288,7 +297,16 @@ function openedVolume(volume: Volume, openings: HouseEdits['openings'], cuts: re
   const moved = volume.openings.map((opening): Opening => {
     const [edit, at] = [openings?.[nameOf(host, opening)], found.get(opening.id)];
     if (!edit || !at) return opening;
-    return { ...opening, at: Number(shareOf(volume, at.side, at.along + edit.along).toFixed(5)), bottom: Math.max(0, opening.bottom + edit.up), width: opening.width + edit.wide, height: opening.height + edit.tall };
+    const rawBottom = opening.bottom + edit.up;
+    const becomesDoor = opening.role === 'window' && rawBottom <= 0.35;
+    return {
+      ...opening,
+      ...(becomesDoor ? { role: 'door' as const } : {}),
+      at: Number(shareOf(volume, at.side, at.along + edit.along).toFixed(5)),
+      bottom: becomesDoor ? 0 : Math.max(0, rawBottom),
+      width: opening.width + edit.wide,
+      height: becomesDoor ? Math.max(opening.height + edit.tall, 1.9) : opening.height + edit.tall
+    };
   });
   // Where a path goes in there is no window and no smaller door.
   const kept = cuts.length === 0 ? moved : moved.filter((opening) => {

@@ -119,7 +119,7 @@ function timberSurround(facade, frame, d, size, { sill = false } = {}) {
  * Glazing bars: a transom and mullions. The diamond leading is drawn in the glass
  * (render/materials/townGlass.js); timber diagonals over it read as a tangle.
  */
-function glazingBars(facade, frame, opening, d, { toArch = false } = {}) {
+function glazingBars(facade, frame, opening, d) {
   const bars = [];
   const bar = (a, b, size = 0.045, proud = 0.035) => bars.push(facadeBeam(facade, a, b, size, { proud }));
   const members = opening.memberOpenings ?? [];
@@ -131,10 +131,16 @@ function glazingBars(facade, frame, opening, d, { toArch = false } = {}) {
     boundaries.push(frame.u + edge - opening.centerX);
   }
   if (boundaries.length === 0 && frame.width > 0.5) boundaries.push(frame.u);
-  const headAt = (u) => frame.springY + (toArch ? Math.sqrt(Math.max(0, frame.radius ** 2 - (u - frame.u) ** 2)) : 0);
+  const headAt = (u) => {
+    if (!frame.arched) return frame.springY;
+    const archRise = Math.sqrt(Math.max(0, frame.radius ** 2 - (u - frame.u) ** 2));
+    return frame.springY + Math.max(0, archRise - 0.02);
+  };
   for (const u of boundaries) bar([u, frame.bottom, d], [u, headAt(u), d]);
-  const transom = frame.bottom + (frame.springY - frame.bottom) * 0.62;
-  bar([frame.u - frame.width / 2, transom, d], [frame.u + frame.width / 2, transom, d]);
+  const transom = frame.arched ? frame.springY : frame.bottom + (frame.springY - frame.bottom) * 0.62;
+  if (!frame.arched || frame.springY - frame.bottom > 0.16) {
+    bar([frame.u - frame.width / 2, transom, d], [frame.u + frame.width / 2, transom, d]);
+  }
   return bars;
 }
 
@@ -343,7 +349,7 @@ export function buildWindow(kit, facade, opening, {
   if (wall === 'stone') {
     const d = -thickness * 0.6;
     pieces.push(['recess', panel(facade, frame, d, 0.04, { glass, leaded: true })]);
-    for (const bar of glazingBars(facade, frame, opening, d + 0.03, { toArch: hewn })) pieces.push(['wood', bar]);
+    for (const bar of glazingBars(facade, frame, opening, d + 0.03)) pieces.push(['wood', bar]);
     if (!hewn && !frame.arched) {
       for (const beam of timberSurround(facade, frame, 0.015, FRAME * 0.85, { sill: true })) pieces.push(['wood', beam]);
     }
@@ -351,12 +357,12 @@ export function buildWindow(kit, facade, opening, {
     else stoneDressings(kit, facade, frame, thickness, { sill: true, door: false });
   } else if (trim === 'stone') {
     pieces.push(['recess', panel(facade, frame, 0.015, 0.03, { glass, leaded: true })]);
-    for (const bar of glazingBars(facade, frame, opening, 0.04, { toArch: hewn })) pieces.push(['wood', bar]);
+    for (const bar of glazingBars(facade, frame, opening, 0.04)) pieces.push(['wood', bar]);
     hewnDressings(kit, facade, frame, RENDER_BED, { sill: true, ceiling });
   } else {
     pieces.push(['recess', panel(facade, frame, 0.015, 0.03, { glass, leaded: true })]);
     for (const beam of timberSurround(facade, frame, 0.03, FRAME, { sill: true })) pieces.push(['wood', beam]);
-    for (const bar of glazingBars(facade, frame, opening, 0.04, { toArch: hewn })) pieces.push(['wood', bar]);
+    for (const bar of glazingBars(facade, frame, opening, 0.04)) pieces.push(['wood', bar]);
     pieces.push(['wood', beveledBox({
       width: frame.width + 0.28,
       height: 0.08,
