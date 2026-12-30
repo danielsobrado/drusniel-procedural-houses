@@ -5,6 +5,7 @@ export {
   serializeHouseRecipe,
   type HouseArchetype,
   type HouseComponentTransform,
+  type HouseDressing,
   type HouseFinish,
   type HouseRecipe,
   type HouseRecipeInput,
