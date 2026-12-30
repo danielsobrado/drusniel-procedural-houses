@@ -9,10 +9,10 @@ import type { LabStage } from './LabStage';
 import { floorUnder, intoFrame, type Obstacle } from './walkGround';
 
 /** A house opens when somebody comes this near its walls, in metres, and closes again this far away. */
-const OPENS_AT = 14;
-const CLOSES_AT = 30;
+const OPENS_AT = 7;
+const CLOSES_AT = 18;
 /** Houses that are open at once: the inside of one is as much as the whole outside. */
-const MOST_OPEN = 3;
+const MOST_OPEN = 2;
 
 /** One house of a scene that can be walked into. */
 export interface Visitable {
