@@ -40,3 +40,20 @@ export function roofRelief(faces, length, frameAt) {
   result?.deleteAttribute('color');
   return result;
 }
+
+/** Project in roof metres so courses meet across a hip and never converge to a zero-width UV. */
+export function mapRoofCourses(deck, face) {
+  const { tileColumns, tileRows } = craft.bake;
+  const uv = deck.getAttribute('uv'), position = deck.getAttribute('position');
+  const along = face.alongOutward ?? [face.outward[2], 0, -face.outward[0]];
+  const origin = face.point(0.5, 0), eave = face.point(0.5, 1);
+  const dx = eave[0] - origin[0], dz = eave[2] - origin[2];
+  const run = Math.hypot(dx, dz) || 1;
+  const slope = Math.hypot(run, eave[1] - origin[1]) / run;
+  for (let i = 0; i < uv.count; i++) {
+    const x = position.getX(i) - origin[0], z = position.getZ(i) - origin[2];
+    uv.setXY(i, (x * along[0] + z * along[2]) / (tileColumns * craft.courses.width),
+      (x * dx + z * dz) * slope / (run * tileRows * craft.courses.exposure));
+  }
+  deck.userData.distanceRelief = 'tiles';
+}

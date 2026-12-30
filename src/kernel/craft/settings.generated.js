@@ -258,5 +258,22 @@ export const craft = {
     "course": 0.34,
     "lip": 0.09,
     "relief": 0.036
+  },
+  "projection": {
+    "referenceHeight": 1080,
+    "errorPixels": 1.5,
+    "middleError": 0.0045,
+    "farError": 0.012,
+    "hysteresis": 0.1,
+    "minimumSize": 6
+  },
+  "bake": {
+    "enabled": true,
+    "resolution": 128,
+    "tileColumns": 4,
+    "tileRows": 4,
+    "logLength": 2,
+    "logDepth": 0.13,
+    "tileDepth": 0.036
   }
 };

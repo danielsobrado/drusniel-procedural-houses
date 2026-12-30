@@ -62,6 +62,7 @@ export function buildRegisteredShape(
   domains = shapeProductDomains(plan, recipe),
 ) {
   const meshes = Object.fromEntries(Object.keys(slots).map((key) => [key, new ShapeMesh()]));
+  if (plan.primitive.boarding === 'logs') meshes.logSkin = new ShapeMesh();
   for (const domain of domains) {
     const build = builders.get(domain);
     if (!build) throw new Error(`Unknown shape product domain: ${domain}.`);
@@ -69,9 +70,11 @@ export function buildRegisteredShape(
   }
   const parts = [];
   try {
-    for (const [family, mesh] of Object.entries(meshes)) {
+    for (const [name, mesh] of Object.entries(meshes)) {
+      const family = name === 'logSkin' ? 'boards' : name;
       const geometry = mesh.geometry();
       if (!geometry) continue;
+      if (name === 'logSkin') geometry.userData.distanceRelief = 'logs';
       geometry.userData.workshopSemantic = {
         id: plan.id,
         label: plan.primitive.label,

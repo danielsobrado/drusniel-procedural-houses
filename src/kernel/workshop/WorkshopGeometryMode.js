@@ -16,3 +16,18 @@ export function withGeometryOnly(generate) {
 }
 
 export const isGeometryOnly = () => active;
+
+let distant = false;
+
+/** @template T @param {boolean} enabled @param {() => T} generate @returns {T} */
+export function withDistanceBake(enabled, generate) {
+  const previous = distant;
+  distant = enabled;
+  try {
+    return generate();
+  } finally {
+    distant = previous;
+  }
+}
+
+export const distanceBake = () => distant;

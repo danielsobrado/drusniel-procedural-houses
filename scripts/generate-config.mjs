@@ -24,6 +24,14 @@ const policies = {
     }).refine(({ layers }) => layers.reduce((sum, layer) => sum + layer.segments * 4, 0) < 8000)
   }),
   'config/craftsmanship.yaml': z.object({
+    projection: z.strictObject({
+      referenceHeight: count, errorPixels: positive, middleError: positive, farError: positive,
+      hysteresis: z.number().min(0).max(0.4), minimumSize: positive
+    }).refine(v => v.middleError < v.farError),
+    bake: z.strictObject({
+      enabled: z.boolean(), resolution: z.literal([64,128,256]), tileColumns: count.max(8), tileRows: count.max(8),
+      logLength: positive, logDepth: positive.max(0.2), tileDepth: positive.max(0.1)
+    }),
     distance: z.strictObject({
       straightStep: positive, archStep: positive, archMinPairs: count.min(2).max(12),
       maxPairs: count.max(24), logSides: count.min(3).max(7), roofRings: count.min(5).max(10),

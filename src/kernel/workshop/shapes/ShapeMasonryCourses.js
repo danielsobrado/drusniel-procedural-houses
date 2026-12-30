@@ -1,3 +1,4 @@
+import { distanceBake } from '../WorkshopGeometryMode.js';
 import { addShapeLog, addShapeLogTails, BOARD_COURSE, BOARD_LENGTH, shapeBoardTone, shapeStakeTop, STAKE } from './ShapeBoarding.js';
 import { addWallPatch, wallSolidBands } from './ShapeWallSurface.js';
 import { createShapeRoofSurface } from './ShapeRoofSurface.js';
@@ -215,7 +216,8 @@ export function buildShapeMasonryCourses(plan, meshes, recipe, surface, distance
     const face = (side) => ({ offset: side * (p.thickness / 2 + 0.045), thickness: side * 0.055 });
     const common = { distances, openingEdges, faces: (twoSided ? [-1, 1] : [1]).map(face) };
     if (stones) buildShapeCourseBand(plan, meshes.trim, recipe, surface, { ...common, top: stones, ceiling: () => p.height, domain: 'masonry' });
-    buildShapeCourseBand(plan, meshes.boards, recipe, surface, { ...common, bottom: stones, top: Math.max(p.height, ...distances.map(climb)), ceiling: climb,
+    const skin = distanceBake() && lying === 'logs' && meshes.logSkin;
+    buildShapeCourseBand(plan, skin || meshes.boards, recipe, surface, { ...common, bottom: stones, top: Math.max(p.height, ...distances.map(climb)), ceiling: climb,
       domain: 'planks', course: BOARD_COURSE[lying], cellWidth: BOARD_LENGTH[lying], stagger: false, boarding: lying });
     return;
   }

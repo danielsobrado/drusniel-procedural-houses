@@ -1,4 +1,6 @@
-import { Group, LOD, Mesh, type Material, type Object3D, type Vector4 } from 'three/webgpu';
+import { distanceMaterials } from '../../kernel/materials/distanceBake.js';
+import { detailBounds, detailError, ProjectedHouseLOD, type ViewportHeight } from './projectedDetail';
+import { Group, Mesh, type Material, type Object3D, type Vector4 } from 'three/webgpu';
 import { createHouseMaterialSet } from '../../kernel/houseMaterialSet.js';
 import type { HouseLevel, HouseMesh, HousePart } from '../HouseMesh';
 import type { HouseRecipe } from '../HouseRecipe';
@@ -23,6 +25,8 @@ export interface HouseObjectOptions {
   readonly moving?: true | HouseObject;
   /** Multiplies the distances at which plainer levels take over. */
   readonly lodScale?: number;
+  /** Physical viewport height, or a getter for a resizable canvas. */
+  readonly viewportHeight?: ViewportHeight;
 }
 
 export interface HouseObject {
@@ -61,11 +65,11 @@ export function housePartOf(object: Object3D): HousePart | undefined {
   return object.userData.housePart as HousePart | undefined;
 }
 
-function levelObject(mesh: HouseMesh, materials: MaterialSet, source?:Group): Group {
+function levelObject(mesh: HouseMesh, materials: MaterialSet, baked: ReturnType<typeof distanceMaterials>, source?:Group): Group {
   const group = new Group();
   group.name = `house-${mesh.level}`;
   for (const part of mesh.parts) {
-    const child = new Mesh((source?.children[group.children.length] as Mesh | undefined)?.geometry ?? createHouseGeometry(part), materials.get(part.slot, part.preset));
+    const child = new Mesh((source?.children[group.children.length] as Mesh | undefined)?.geometry ?? createHouseGeometry(part), baked.get(materials.get(part.slot, part.preset), part.relief));
     child.name = part.region?.label ?? part.slot;
     child.castShadow = part.slot !== 'glow' && part.slot !== 'water' && part.slot !== 'recess';
     child.receiveShadow = part.slot !== 'glow';
@@ -88,7 +92,8 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
   }) as unknown as MaterialSet;
   placeEaveStone(first, materials.eave);
   if(options.geometrySource && (options.geometrySource.meshes!==meshes || options.moving || options.geometrySource.motion)) throw Error('Geometry sharing requires the same static design');
-  const levels = meshes.map((mesh,i) => levelObject(mesh, materials,options.geometrySource?.levels[i]));
+  const baked = distanceMaterials(weather);
+  const levels = meshes.map((mesh,i) => levelObject(mesh, materials, baked, options.geometrySource?.levels[i]));
   const airs = meshes.flatMap(({ interior }, index) => {
     const air = interior && createDoorAir(interior, shaftUniforms(shafts) as object);
     if (air) levels[index]?.add(air);
@@ -110,7 +115,8 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
   }
   let object: Object3D = levels[0] as Group;
   if (levels.length > 1) {
-    const lod = new LOD();
+    const errors = meshes.map(mesh => detailError(mesh, first, lodScale)).sort((a,b) => a-b);
+    const lod = new ProjectedHouseLOD(detailBounds(meshes), errors, options.viewportHeight);
     levels.forEach((level, index) => {
       lod.addLevel(level, levelDistance(meshes[index] as HouseMesh, first) * lodScale, 0.08);
     });
@@ -122,12 +128,13 @@ export function createHouseObject(recipe: HouseRecipe, meshes: readonly HouseMes
     object,
     meshes,
     levels,
-    materials: materials.materials,
+    materials: [...materials.materials, ...baked.materials()],
     motion,
     dispose() {
       object.removeFromParent();
       for (const level of levels) for (const child of level.children) if (!options.geometrySource || !housePartOf(child)) (child as Mesh).geometry.dispose();
       for (const extra of [...airs, ...ices]) extra.dispose();
+      baked.dispose();
       materials.dispose();
     }
   };

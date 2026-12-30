@@ -1,4 +1,5 @@
-import { roofRelief } from './RoofRelief.js';
+import { distanceBake } from '../WorkshopGeometryMode.js';
+import { mapRoofCourses, roofRelief } from './RoofRelief.js';
 import { repairField, ridgeCrest } from '../../craft/RoofCharacter.js';
 import { ShapeMesh } from '../shapes/ShapeMesh.js';
 import { detailedEnvelope, runoff, shadeVertices } from '../../craft/Weathering.js';
@@ -125,6 +126,7 @@ function deckGeometries(face, rows, columns, gabled) {
     gridGeometry(bottom, columns, rows, [0, -1, 0]),
     rimGeometry(eaveEdge, face.outward),
   ];
+  if (distanceBake()) mapRoofCourses(result[0], face);
   if (face.shed) result.push(rimGeometry(top.slice(0, columns + 1), face.outward.map((v) => -v)));
   if ((gabled || face.shed) && face.kind === 'side') {
     for (const column of [0, columns]) {
@@ -385,6 +387,6 @@ function dressRoof(kit, surface, faces, { gabled, gableEnds }) {
   // Wings and dormers share the house's budget: past it, a roof is laid in battens.
   const courses = hasLaidTiles(kit.recipe) && roofCourses(faces, slantLength, kit.stats.roofTiles);
   if (courses) addTiles(kit, faces, slantLength, courses);
-  else kit.add('roof', roofRelief(faces, slantLength, faceBasis));
+  else if (!distanceBake()) kit.add('roof', roofRelief(faces, slantLength, faceBasis));
   addRoofTrim(kit, surface, faces, { gabled, gableEnds, deck: DECK_THICKNESS });
 }

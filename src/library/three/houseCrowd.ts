@@ -1,7 +1,8 @@
-import { Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D, Sphere, Vector3, type Camera, type Mesh } from 'three/webgpu';
+import { Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D, Sphere, type Camera, type Mesh } from 'three/webgpu';
 import type { HouseLevel, HouseMesh } from '../HouseMesh';
 import type { GroundContact } from './groundContact';
-import { levelDistance, type HouseObject } from './houseObject';
+import type { HouseObject } from './houseObject';
+import { detailBounds, detailError, focalPixels, projectedLevel } from './projectedDetail';
 
 /** What only a light sees: turn this layer on for the camera of its shadow. */
 export const HOUSE_SHADOW_LAYER = 2;
@@ -27,18 +28,16 @@ export interface HouseCrowd {
   show(copy: number, visible: boolean): void;
   refreshWindows(): void;
   /** Call it before drawing. It picks a level for each copy and leaves out what the camera does not see. */
-  update(camera: Camera): void;
+  update(camera: Camera, viewportHeight?: number): void;
   /** The house stays; its owner disposes of it. */
   dispose(): void;
 }
 
-/** A plainer level comes this share later than it goes. */
-const LINGER = 0.08;
-
 interface Level {
-  readonly from: number;
+  readonly error: number;
   readonly meshes: readonly InstancedMesh[];
-  shown: string;
+  shown: number[];
+  revision: number;
 }
 
 export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[], { contact, lodScale = 1, windowLevel }: HouseCrowdOptions = {}): HouseCrowd {
@@ -51,10 +50,8 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
     place.updateMatrix();
     return place.matrix.clone();
   });
-  const { min, max } = (house.meshes[0] as HouseMesh).bounds;
-  const middle = new Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
-  const radius = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2;
-  const spheres = matrices.map((matrix) => new Sphere(middle.clone().applyMatrix4(matrix), radius));
+  const bounds = detailBounds(house.meshes);
+  const spheres = matrices.map(matrix => bounds.clone().applyMatrix4(matrix));
   const visible = copies.map(() => true);
   const all: InstancedMesh[] = [];
 
@@ -80,12 +77,14 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
   }
   const partsOf = (level: number): Mesh[] => (house.levels[level]?.children ?? []) as Mesh[];
   const levels: Level[] = house.meshes.map((mesh, index) => ({
-    from: levelDistance(mesh, house.meshes[0] as HouseMesh) * lodScale, meshes: partsOf(index).map(instanced), shown: ''
+    error: detailError(mesh, house.meshes[0] as HouseMesh, lodScale), meshes: partsOf(index).map(instanced), shown: [], revision: 0
   }));
+  levels.sort((a, b) => a.error - b.error);
+  const errors = levels.map(level => level.error);
   // A shadow does not tell a bevelled stone from a plain one.
   const caster = Math.max(0, house.meshes.findIndex(({ level }: { level: HouseLevel }) => level === 'middle'));
   const shadow: Level = {
-    from: 0, shown: '',
+    error: 0, shown: [], revision: 0,
     meshes: partsOf(caster).filter(({ castShadow }) => castShadow).map((part) => {
       const mesh = instanced(part);
       Object.defineProperty(mesh.userData, 'proxyPart', { value: part.userData.housePart });
@@ -94,26 +93,31 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
       return mesh;
     })
   };
-  const ground: Level | null = contact ? { from: 0, shown: '', meshes: [instanced(contact.mesh)] } : null;
+  const ground: Level | null = contact ? { error: 0, shown: [], revision: 0, meshes: [instanced(contact.mesh)] } : null;
   for (const mesh of ground?.meshes ?? []) {
     mesh.position.copy((contact as GroundContact).mesh.position);
     mesh.renderOrder = (contact as GroundContact).mesh.renderOrder;
   }
 
   function set(level: Level, wanted: readonly number[]): void {
-    const key = wanted.join() + (windowLevel && level.meshes.some(mesh => windows.has(mesh)) ? '/' + windowRevision : '');
-    if (key === level.shown) return;
-    level.shown = key;
+    const changed = level.shown.length !== wanted.length || wanted.some((copy, i) => level.shown[i] !== copy);
+    if (!changed && level.revision === windowRevision) return;
+    level.revision = windowRevision;
+    if (changed) level.shown = wanted.slice();
     for (const mesh of level.meshes) {
       const gain = windows.get(mesh);
-      wanted.forEach((copy, index) => {
-        mesh.setMatrixAt(index, matrices[copy] as Matrix4);
-        if (gain && windowLevel) gain.setX(index, windowLevel(copy));
-      });
+      if (!changed && !gain) continue;
+      for (let i = 0; i < wanted.length; i++) {
+        const copy = wanted[i] as number;
+        if (changed) mesh.setMatrixAt(i, matrices[copy] as Matrix4);
+        if (gain && windowLevel) gain.setX(i, windowLevel(copy));
+      }
       if (gain) gain.needsUpdate = true;
-      mesh.count = wanted.length;
-      mesh.visible = wanted.length > 0;
-      mesh.instanceMatrix.needsUpdate = true;
+      if (changed) {
+        mesh.count = wanted.length;
+        mesh.visible = wanted.length > 0;
+        mesh.instanceMatrix.needsUpdate = true;
+      }
     }
   }
 
@@ -124,8 +128,9 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
   }
   setStanding();
 
-  const chosen = copies.map(() => 0);
-  const [eye, view, frustum] = [new Vector3(), new Matrix4(), new Frustum()];
+  const chosen = new Uint8Array(copies.length);
+  const wanted: number[][] = levels.map(() => []);
+  const [world, view, frustum] = [new Sphere(), new Matrix4(), new Frustum()];
   return {
     object,
     refreshWindows() { windowRevision++; },
@@ -134,22 +139,23 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
       visible[copy] = on;
       setStanding();
     },
-    update(camera) {
-      camera.updateMatrixWorld();
-      eye.setFromMatrixPosition(camera.matrixWorld);
+    update(camera, viewportHeight) {
+      camera.updateWorldMatrix(true, false);
+      object.updateWorldMatrix(true, false);
+      const scale = object.matrixWorld.getMaxScaleOnAxis();
+      const focal = focalPixels(camera, viewportHeight);
       frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
-      const wanted: number[][] = levels.map(() => []);
-      spheres.forEach((sphere, copy) => {
-        if (!visible[copy] || !frustum.intersectsSphere(sphere)) return;
-        const away = eye.distanceTo(place.position.setFromMatrixPosition(matrices[copy] as Matrix4));
-        let pick = 0;
-        for (let level = 1; level < levels.length; level += 1) {
-          const { from } = levels[level] as Level;
-          if (away >= (level <= (chosen[copy] as number) ? from * (1 - LINGER) : from)) pick = level;
-        }
+      for (const list of wanted) list.length = 0;
+      for (let copy = 0; copy < spheres.length; copy++) {
+        if (!visible[copy]) continue;
+        const sphere = spheres[copy] as Sphere;
+        world.center.copy(sphere.center).applyMatrix4(object.matrixWorld);
+        world.radius = sphere.radius * scale;
+        if (!frustum.intersectsSphere(world)) continue;
+        const pick = projectedLevel(camera, world, focal, errors, chosen[copy] as number, scale);
         chosen[copy] = pick;
         wanted[pick]?.push(copy);
-      });
+      }
       levels.forEach((level, index) => set(level, wanted[index] as number[]));
     },
     dispose() {

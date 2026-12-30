@@ -37,7 +37,7 @@ export type PieceCache = Map<OpenPart, readonly Piece[]>;
 
 function lighterPart(part: OpenPart, shortest: number, cache: PieceCache): OpenPart {
   // Preserve the outline and UVs of arched glass. Each level owns transferable buffers.
-  if (part.slot === 'recess') return { ...part, positions: part.positions.slice(), normals: part.normals.slice(),
+  if (part.relief || part.slot === 'recess') return { ...part, positions: part.positions.slice(), normals: part.normals.slice(),
     indices: part.indices.slice(), uvs: part.uvs && part.uvs.slice(), colors: part.colors && part.colors.slice() };
   let pieces = cache.get(part);
   if (!pieces) {

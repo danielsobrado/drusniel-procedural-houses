@@ -72,7 +72,7 @@ export class VillageScene {
     this.group.add(this.fires.object, this.smoke.object);
     this.group.visible = false;
     stage.beforeDrawing.add((camera) => {
-      if (this.group.visible) for (const crowd of this.crowds) crowd.update(camera);
+      if (this.group.visible) for (const crowd of this.crowds) crowd.update(camera, stage.renderer.domElement.height);
     });
     stage.tasks.add((seconds) => {
       if (!this.group.visible || !this.town) return false;

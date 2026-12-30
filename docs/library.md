@@ -60,11 +60,11 @@ const crowd = createHouseCrowd(house, [{ x: 0, z: 0, yaw: 0 }, { x: 18, z: 4, ya
 scene.add(crowd.object);
 sun.shadow.camera.layers.enable(HOUSE_SHADOW_LAYER);
 
-crowd.update(camera); // before every frame
+crowd.update(camera, renderer.domElement.height); // before every frame
 ```
 
 Each part of a design is one draw call, however many copies stand there. Every copy has its own level of detail, copies out of
-sight are left out, and shadows come from the `middle` level. In the Lab's village of 40 houses this took 79 draw calls instead of
+sight are left out, and shadows come from the `middle` level. An earlier benchmark of 40 houses before baked relief took 79 draw calls instead of
 287, and a third of the time to give the orders for a frame. `crowd.show(index, false)` hides a copy while something else stands
 in its place, such as the same house opened up for a visitor.
 
@@ -81,7 +81,8 @@ on the ground's colour as well: set `HOUSE_WEATHER.soilColor.value`, and `HOUSE_
 |---|---|---|
 | `builder` | calling thread | A shared builder, with workers |
 | `levels` | all three | Any of `near`, `middle`, `far`. With several, `object` is a `THREE.LOD` |
-| `lodScale` | 1 | Multiplies the distances at which plainer levels take over |
+| `lodScale` | 1 | Multiplies estimated feature error. Values above 1 retain detail longer |
+| `viewportHeight` | 1080 | Physical render height or a getter such as `() => renderer.domElement.height` for a resizable canvas |
 | `weather` | `HOUSE_WEATHER` | From `createHouseWeather`, for houses with a weather of their own |
 | `components` | `false` | Keep each region a mesh of its own, to pick or paint; more draw calls |
 | `signal` | none | An `AbortSignal` that drops the request |
@@ -99,10 +100,14 @@ These figures are for `house-cottage`, seed 7, default detail, without interiors
 | Level | What is left | Triangles | Mesh bytes |
 |---|---|---:|---:|
 | `near` | Full model with individually laid tiles | 251,901 | 19,497,246 |
-| `middle` | Simpler blocks, continuous roof courses and glazed openings | 35,672 | 3,047,724 |
-| `far` | Main walls, roof, beams and glazing | 17,080 | 1,355,676 |
+| `middle` | Simpler blocks, continuous roof courses and glazed openings | 33,992 | 2,814,084 |
+| `far` | Main walls, roof, beams and glazing | 15,400 | 1,122,036 |
 
 Request `middle` and `far` together with `generateHouseLevels` to share the plain build and connected-component analysis. The analysis lives for one request. Each level gets separate transferable buffers. Coarse freeform walls use the same sampling pattern for openings, reveals and glass. Arch samples concentrate near the spring points. Roof decks reuse adjacent rows of vertices, UVs and normals during construction. The lower-detail settings in `config/craftsmanship.yaml` also apply to manually selected detail 1.
+
+Multi-level objects and crowds use the same projected error estimate. Supply the physical height of the active viewport, including render scaling. For crowds pass it to each update. For perspective cameras the estimate in pixels is half the height times the absolute vertical projection coefficient times the world-space feature size divided by depth to the front of the bounding sphere. Orthographic views omit the depth division. The estimate uses 0.45% and 1.2% of the reference model's longest extent (minimum 6 m), scaled by the largest world scale. These fractions are tuning parameters, not measured mesh deviations. Switch down at 1.5 px and back up above 1.65 px. A single requested level stays fixed.
+
+Middle and far village tile decks and freeform log spans can carry `HousePart.relief`. The Three adapter shares one repeating normal and cavity map per profile. Custom renderers should use the part UVs, decode RGB as a tangent normal and use alpha for cavity shading. To retain geometric relief on those levels, set `bake.enabled` to false in `config/craftsmanship.yaml` and rebuild. Near models and direct detail 1 authoring keep their geometry. Dispose crowds before their source houses. The last house using a profile releases its texture.
 
 The [distance QA checklist](House-Character-Visual-QA.md#distance-geometry-acceptance) covers the impact on instanced streets and middle-distance shadows.
 

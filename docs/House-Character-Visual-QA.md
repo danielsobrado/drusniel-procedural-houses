@@ -81,4 +81,28 @@ These are generated meshes, one per building. Add the rows to compare geometry c
 | Total triangles | 288,943 | 203,294 | 213,979 | 150,374 |
 | Total mesh bytes | 22,830,705 | 15,507,816 | 16,145,499 | 10,672,644 |
 
-Frostgard still has 63,973 triangles at far distance. Before adopting a cheaper town proxy, test whether its log courses are resolvable at the actual transition distance. If they are subpixel, a continuous wall carrying a baked normal and colour field is a candidate. Keep the true corners and opening silhouettes. Measure texture residency, cache churn and transition shimmer against this revision before adopting it.
+## P0 relief and projected detail acceptance
+
+Use `ce5452f` as the control for this section. Follow the two-build setup above with that revision. Record backend, GPU, resolution, render scale, FOV, lighting, weather, seed, camera transform and level with each capture. Verify native WebGPU on the RTX 4080 and repeat on WebGL 2. A one-off software WebGL smoke check rendered the cottage and Frostgard at middle detail. Native performance and visual approval remain open.
+
+### Geometry reference
+
+Generate closed houses with seed 7 and default detail for `house-cottage`, `house-generated`, `timber-cottage`, `lumeshire-inn-tavern` and `frostgard-inn-tavern`. Sum triangles and `mesh.stats.bytes` separately by level. These are model totals, excluding textures and renderer allocations.
+
+| Metric | Control | Candidate |
+|---|---:|---:|
+| Middle triangles | 203,294 | 184,066 |
+| Far triangles | 150,374 | 134,041 |
+| Middle bytes | 15,507,816 | 14,546,223 |
+| Far bytes | 10,672,644 | 9,889,611 |
+| Frostgard far triangles | 63,973 | 50,280 |
+| Cottage far triangles | 17,080 | 15,400 |
+
+### Capture and reject criteria
+
+1. Force each level separately with `levels: ['near']`, then middle and far at the same camera. Orbit the cottage at eave height and look down the roof slope at grazing angles. Compare tile overlap direction on both slopes, dormer edges, ridge, valleys and gable ends. Reject exposed gaps, inverted highlights or flashing stripes. Near must keep physical tiles.
+2. Follow a horizontal course around Frostgard at a corner, then across a door and dormer. Inspect under side light at noon and dusk. Sweep snow from zero to full and back. Reject blocked openings, disconnected corners, relief swimming with camera movement, harsh repeating seams or persistent black grooves in snow. Check timber cottage and Lumeshire as unaffected controls. To isolate shading, repeat with `bake.enabled` false in a separate candidate build.
+3. Enable all levels. Use a 50° perspective camera and move continuously from the doorstep to 400 m and back at 720, 1080 and 2160 physical pixels high. Pass live height as described in [library.md](library.md#levels-of-detail). Log `object.getCurrentLevel()` each frame. Stop just after each outward switch and move back and forth by 1% of depth for five seconds. Reject oscillation or a visible silhouette jump. Doubling height or zoom should retain finer detail longer. With an orthographic camera, dollying alone should preserve the level until clipping. Changing zoom should affect it.
+4. Repeat in the village with mixed distances. Rotate and scale the crowd parent, pan across frustum edges and hide then restore copies. Reject early disappearance, ghost shadows, changed window ownership or multiple visible levels of one copy. Inspect middle shadow alignment at both transitions. Change only window intensity and check that instance matrices stay untouched.
+5. Compare the same 40-house route after one warm pass, three runs of 60 seconds each. Record median and p95 CPU and GPU frame times, draws, triangles and texture counts separately for fixed levels and automatic selection. Investigate any repeatable p95 regression before sign-off. Each affected design can add a batch per visible level and a shadow batch. Both 128-square RGBA8 maps together cost 128 KiB of base pixels and about 171 KiB with GPU mips before overhead.
+6. Mount two houses sharing each profile. Dispose the first and render the other, then dispose the last and render an empty frame. Repeat ten times. Require stable texture and geometry counts after warmup and no missing texture warnings. Attach paired images, transition footage, traces and any failing seed to the QA result.

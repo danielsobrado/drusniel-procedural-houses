@@ -1,9 +1,10 @@
+import { craft } from '../kernel/craft/settings.generated.js';
 import type { BufferAttribute, BufferGeometry } from 'three';
 import { bakeOcclusion } from '../kernel/occlusion.js';
 import { weldGeometry } from '../kernel/weldGeometry.js';
 import { createProceduralWorkshopComponentParts } from '../kernel/workshop/ProceduralWorkshopComponentParts.js';
 import { withOpenHouse, withShutHouse } from '../kernel/workshop/OpenHouseMode.js';
-import { withGeometryOnly } from '../kernel/workshop/WorkshopGeometryMode.js';
+import { withDistanceBake, withGeometryOnly } from '../kernel/workshop/WorkshopGeometryMode.js';
 import { meshBytes, type HouseComponent, type HouseFire, type HouseLevel, type HouseMesh, type HousePart, type HouseSlot } from './HouseMesh';
 import { buildInterior, type NotedOpenings } from './interior/buildInterior';
 import { findEaves } from './eaves';
@@ -25,6 +26,7 @@ export interface GenerateHouseOptions {
 }
 
 interface KernelPart {
+  readonly relief?: HousePart['relief'];
   readonly geometry: BufferGeometry;
   readonly material: { readonly userData: { readonly workshopSlot: HouseSlot } };
   readonly component?: { readonly id: string };
@@ -70,6 +72,7 @@ function packPart(part: KernelPart): OpenPart {
   geometry.dispose();
   return {
     ...welded,
+    ...(part.relief ? { relief: part.relief } : {}),
     slot: material.userData.workshopSlot,
     preset: region?.presetId ?? null,
     region: region ? { id: region.id, label: region.label, family: region.family } : null,
@@ -90,7 +93,8 @@ interface OpenHouse {
 /** Everything but shade and levels. The middle and the far level start from the same plain house. */
 function build(recipe: HouseRecipe, plain: boolean, components: boolean, interior = false): OpenHouse {
   const watch = stopwatch();
-  const { built, noted, fires } = kernelParts(plain ? normalizeHouseRecipe({ ...recipe, detail: 1, ivy: false }) : recipe, components, interior);
+  const { built, noted, fires } = withDistanceBake(plain && craft.bake.enabled, () =>
+    kernelParts(plain ? normalizeHouseRecipe({ ...recipe, detail: 1, ivy: false }) : recipe, components, interior));
   watch.lap('shape');
   const parts = built.map(packPart).filter(({ indices }) => indices.length > 0);
   watch.lap('weld');

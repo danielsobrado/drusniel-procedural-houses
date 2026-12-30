@@ -1,3 +1,4 @@
+import { distanceBake } from '../WorkshopGeometryMode.js';
 import { craft } from '../../craft/settings.generated.js';
 import { shapeChoice } from './ShapeValidation.js';
 import { shapeRandom } from './ShapeMesh.js';
@@ -37,6 +38,14 @@ export function shapeBoardTone(recipe, plan, key) {
 
 /** One log between two places on a wall: a rounded front that keeps to the wall's curve. */
 export function addShapeLog(mesh, surface, { u0, u1, low, high, offset, color, thick = 1, ends = [false, false], shift = 0, detail = 2 }) {
+  if (distanceBake()) {
+    const depth = offset + craft.bake.logDepth * thick * 0.64;
+    const corners = [[u0, low[0], 0], [u1, low[1], 0], [u1, high[1], 1], [u0, high[0], 1]];
+    if (!surface.clockwise) corners.reverse();
+    mesh.quad(...corners.map(([u,y]) => surface.point(u,y,depth)), color,
+      corners.map(([u,,t]) => [u / craft.bake.logLength + shift, t]));
+    return;
+  }
   const sides = detail >= 2 ? ROUND : craft.distance.logSides;
   const ring = (u, side) => {
     const middle = (low[side] + high[side]) / 2, half = (high[side] - low[side]) / 2;

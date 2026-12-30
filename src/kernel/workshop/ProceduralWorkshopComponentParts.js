@@ -832,8 +832,10 @@ function buildRuntimeParts(entries, components, remesh, separate = false) {
     entry.geometry.applyMatrix4(componentGeometryMatrix(component, components, worldMatrices));
     // Polygon roof pieces can omit UVs while primitive roofs supply them.
     // Keep separate batches to preserve both streams without inventing mapping.
-    const key = `${separate ? entry.materialRegion.id : ''}|${entry.slot}|${entry.materialRegion.presetId ?? 'inherited'}|uv:${!!entry.geometry.getAttribute('uv')}`;
+    const relief = entry.geometry.userData.distanceRelief;
+    const key = (relief ?? '') + '|' + `${separate ? entry.materialRegion.id : ''}|${entry.slot}|${entry.materialRegion.presetId ?? 'inherited'}|uv:${!!entry.geometry.getAttribute('uv')}`;
     const group = groups.get(key) ?? {
+      relief,
       ...(separate ? { component: componentMetadata(component) } : {}),
       material: entry.material,
       materialRegion: entry.materialRegion,
@@ -856,6 +858,7 @@ function buildRuntimeParts(entries, components, remesh, separate = false) {
             group.geometries,
             'The workshop could not merge transformed component geometry.',
           ),
+          ...(group.relief ? { relief: group.relief } : {}),
           ...(group.component ? { component: group.component } : {}),
           material: group.material,
           matrix: new THREE.Matrix4(),
@@ -865,6 +868,7 @@ function buildRuntimeParts(entries, components, remesh, separate = false) {
         for (const geometry of group.geometries) {
           parts.push({
             geometry,
+            ...(group.relief ? { relief: group.relief } : {}),
             material: group.material,
             matrix: new THREE.Matrix4(),
             materialRegion: group.materialRegion,
