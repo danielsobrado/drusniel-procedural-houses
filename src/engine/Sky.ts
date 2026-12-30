@@ -1,12 +1,14 @@
 import * as THREE from 'three/webgpu';
 import { atan, color, densityFogFactor, float, fog, max, mix, normalWorldGeometry, smoothstep, texture, uniform, vec2 } from 'three/tsl';
-import { LAB, type TimeId } from '../config/labConfig';
+import { LAB, type Palette, type TimeId } from '../config/labConfig';
 import { houseNoiseTexture } from '../kernel/materials/houseNoise.js';
 
 const ENVIRONMENT = { width: 128, height: 64 };
 /** Enough to melt the land into the horizon, and enough to hide a house at about 60 m. */
 const THINNEST_FOG = 0.0042;
 const THICKEST_FOG = 0.022;
+/** How far the horizon goes toward the air of a palette. */
+const AIR = 0.45;
 
 /** Sky, haze and the light they throw. Only a new time of day repaints the light map; the rest is uniforms. */
 export class Sky {
@@ -17,7 +19,7 @@ export class Sky {
   private readonly clouds = uniform(1);
   private readonly density = uniform(0);
   private environment: THREE.DataTexture | null = null;
-  private time: TimeId | null = null;
+  private shown = '';
 
   public constructor(private readonly scene: THREE.Scene) {
     const direction = normalWorldGeometry.normalize();
@@ -43,17 +45,24 @@ export class Sky {
   }
 
   /** `reach` is the size of the scene in metres: one is seen from farther away the larger it is, and stays as clear. */
-  public set(time: TimeId, sun: THREE.Vector3, haze: number, reach: number): void {
+  public set(time: TimeId, sun: THREE.Vector3, haze: number, reach: number, palette: Palette | null = null): void {
     this.sunAt.value.copy(sun).normalize();
     this.density.value = (THINNEST_FOG + haze * haze * THICKEST_FOG) * Math.min(1, Math.max(0.3, 16 / reach));
-    if (time === this.time) return;
-    this.time = time;
+    const shown = `${time} ${palette?.air ?? ''}`;
+    if (shown === this.shown) return;
+    this.shown = shown;
     const look = LAB.times[time];
+    // The palette lies on the haze as light would: it changes its hue and not how bright the hour is.
+    const low = new THREE.Color(look.skyLow);
+    if (palette) {
+      const air = new THREE.Color(palette.air);
+      low.lerp(air.multiplyScalar((low.r + low.g + low.b) / Math.max(0.01, air.r + air.g + air.b)), AIR);
+    }
     this.top.value.set(look.skyTop);
-    this.low.value.set(look.skyLow);
+    this.low.value.copy(low);
     this.sunColor.value.set(look.sunColor);
     this.clouds.value = time === 'overcast' ? 1.7 : 1;
-    this.paintEnvironment(new THREE.Color(look.skyTop), new THREE.Color(look.skyLow), new THREE.Color(look.ground));
+    this.paintEnvironment(new THREE.Color(look.skyTop), low, new THREE.Color(look.ground));
     this.scene.environmentIntensity = look.fill * 0.62;
   }
 

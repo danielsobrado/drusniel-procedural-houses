@@ -251,6 +251,14 @@ const stageGroups = (): ControlGroup[] => [
     }]
   },
   {
+    id: 'palette', tab: 'look', label: 'Palette', controls: [{
+      type: 'chips', id: 'scene-palette', label: 'Palette', words: 'colour color scheme paint plaster timber roof flowers meadow cohesive',
+      options: [{ id: 'people', label: 'Of its people' }, { id: 'built', label: 'As built' }, ...Object.entries(LAB.palettes).map(([id, { label }]) => ({ id, label }))],
+      read: ({ scene }) => scene.palette,
+      write: (project, value) => ({ ...project, scene: { ...project.scene, palette: value as SceneLook['palette'] } })
+    }]
+  },
+  {
     id: 'weather', tab: 'surface', label: 'Weather', controls: [look('snow', 'Snow', SHARE, { words: 'winter' }), look('flakes', 'Snowfall', SHARE, { words: 'winter weather' }), look('wet', 'Rain wet', SHARE, { words: 'puddles' })]
   },
   {

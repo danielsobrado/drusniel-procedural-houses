@@ -29,7 +29,7 @@ import type { ControlGroup } from '../ui/controls';
 import { controlGroups } from '../ui/parameters';
 import { Shell, type ShownMode } from '../ui/Shell';
 import { downloadBlob } from '../utils/download';
-import { baseRecipe, isAltered, presetLabel, recipeOf, resetHouse, startProject, withPreset, withSite, type Project, type StageMode, pathsInto } from './Project';
+import { baseRecipe, isAltered, paletteOf, presetLabel, recipeOf, resetHouse, startProject, withPreset, withSite, type Project, type StageMode, pathsInto } from './Project';
 import { differences, withMaterialsOf, withShapeOf } from './compare';
 import { FLAT_LAND } from './land';
 import { ProjectStore } from './ProjectStore';
@@ -264,7 +264,7 @@ export class App {
       app.panels = insets;
       app.clearView();
     });
-    app.stage.setLook(project.scene);
+    app.stage.setLook(project.scene, paletteOf(project));
     app.draw();
     // A village takes seconds, and says so on the stage.
     const building = app.attempt(() => app.refresh());
@@ -502,8 +502,8 @@ export class App {
   }
 
   private follow(project: Project, before: Project): void {
-    if (project.scene !== before.scene) {
-      this.stage.setLook(project.scene);
+    if (project.scene !== before.scene || paletteOf(project) !== paletteOf(before)) {
+      this.stage.setLook(project.scene, paletteOf(project));
       this.walker?.relight();
       this.house.relight();
       this.village.setWeather();

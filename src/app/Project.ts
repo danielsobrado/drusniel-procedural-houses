@@ -1,4 +1,4 @@
-import { LAB, type Climate, type GroundId, type PeopleId, type TimeId } from '../config/labConfig';
+import { LAB, type Climate, type GroundId, type Palette, type PaletteId, type PeopleId, type TimeId } from '../config/labConfig';
 import {
   HOUSE_BIOMES, HOUSE_RESHAPE_LIMITS, NO_EDITS, editHouse, isEdited, normalizeHouseEdits, normalizeHouseRecipe, normalizeHouseSite, pathCuts, reshapeHouse, siteKey, siteWeather, withLastingEdits,
   type HouseCut, type HouseEdits, type HouseLevel, type HouseRecipe, type HouseRecipeInput, type HouseReshape, type HouseSite
@@ -15,6 +15,8 @@ const MODES: readonly StageMode[] = ['house', 'village', 'walls'];
 export interface SceneLook {
   /** How the houses are finished. */
   readonly look: HouseLookId;
+  /** The colours of the scene: those of whoever lives here, none but the houses' own, or one by name. */
+  readonly palette: 'people' | 'built' | PaletteId;
   readonly time: TimeId;
   readonly sun: number;
   readonly turn: number;
@@ -76,7 +78,7 @@ export function lookOf(time: TimeId): Pick<SceneLook, 'time' | 'sun' | 'turn' | 
 }
 
 const SCENE: SceneLook = {
-  look: 'drusniel', ...lookOf('morning'), rays: 0.5, snow: 0, flakes: 0, wet: 0, moss: 1, grime: 1, wear: 1,
+  look: 'drusniel', palette: 'people', ...lookOf('morning'), rays: 0.5, snow: 0, flakes: 0, wet: 0, moss: 1, grime: 1, wear: 1,
   ground: 'grass', blades: 0.7, figure: true, wireframe: false
 };
 const VILLAGE: VillageLook = { people: 'village', houses: 16, spacing: 1, props: 0.6, folk: 24, greenery: 0.6, hills: LAB.peoples.village.hills, seed: 3 };
@@ -90,6 +92,14 @@ export function startProject(preset: string = LAB.app.startPreset): Project {
 
 /** The snow of the land a design comes from: its name begins with its people's. */
 const snowOf = (preset: string): Climate => ({ snow: LAB.peoples[preset.split('-')[0] as PeopleId]?.climate?.snow ?? SCENE.snow });
+
+/** The colours a project's scene is held in. Null leaves everything as it was built. */
+export function paletteOf({ scene, mode, preset, village }: Pick<Project, 'scene' | 'mode' | 'preset' | 'village'>): Palette | null {
+  if (scene.palette === 'built') return null;
+  if (scene.palette !== 'people') return LAB.palettes[scene.palette];
+  const people = mode === 'village' ? village.people : preset.split('-')[0] as PeopleId;
+  return LAB.palettes[(LAB.peoples[people] ?? LAB.peoples.village).palette];
+}
 
 /** What the weather and the ground of a place decide about the scene. */
 type Air = Partial<Pick<SceneLook, 'snow' | 'flakes' | 'time' | 'moss' | 'grime' | 'wear' | 'wet' | 'ground' | 'blades'>>;
@@ -266,7 +276,7 @@ export function normalizeProject(data: unknown): Project {
   const start = startProject();
   const custom = isRecord(data.custom) ? (data.custom as HouseRecipeInput) : null;
   const preset = typeof data.preset === 'string' && HOUSE_PRESETS.some(({ id }) => id === data.preset) ? data.preset : start.preset;
-  const scene = fitted<SceneLook>({ ...SCENE, look: 'designed' }, data.scene);
+  const scene = fitted<SceneLook>({ ...SCENE, look: 'designed', palette: 'built' }, data.scene);
   const people = isRecord(data.village) ? data.village.people as PeopleId : VILLAGE.people;
   // A village from before the ground was uneven gets the land of its people.
   const village = fitted({ ...VILLAGE, hills: LAB.peoples[people]?.hills ?? VILLAGE.hills }, data.village);
@@ -286,6 +296,7 @@ export function normalizeProject(data: unknown): Project {
     scene: {
       ...scene,
       look: Object.hasOwn(HOUSE_LOOKS, scene.look) ? scene.look : 'designed',
+      palette: scene.palette === 'people' || Object.hasOwn(LAB.palettes, scene.palette) ? scene.palette : 'built',
       time: scene.time in LAB.times ? scene.time : SCENE.time,
       ground: scene.ground in LAB.grounds ? scene.ground : SCENE.ground,
       sun: clamp(scene.sun, 2, 88),

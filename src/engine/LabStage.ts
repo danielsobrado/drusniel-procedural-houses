@@ -3,7 +3,7 @@ import { forcedGL, lighting } from './lighting/LightingPolicy';
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { SceneLook } from '../app/Project';
-import { LAB } from '../config/labConfig';
+import { LAB, type Palette } from '../config/labConfig';
 import { HOUSE_SHADOW_LAYER, HOUSE_WEATHER, houseLook } from '../library/three/index';
 import { CameraRig } from './CameraRig';
 import { FrameGovernor } from './FrameGovernor';
@@ -22,6 +22,7 @@ interface GPUDeviceLike {
 const FIELD_OF_VIEW = 40;
 /** Trodden earth: what splashes on a wall, whatever grows round it. */
 const EARTH = new THREE.Color(0.19, 0.13, 0.075);
+const NIGHT_MEADOW = new THREE.Color('#5b5a9c');
 /** Frames drawn after the last change, for textures and pipelines that arrive late. */
 const SETTLE_FRAMES = lighting.settleFrames;
 /** Frames that draw the shadows again after a change: one more than needed, for what arrives a frame late. */
@@ -77,6 +78,7 @@ export class LabStage {
   private size = { width: 0, height: 0 };
   private reach = 0;
   private shownLook: SceneLook | null = null;
+  private palette: Palette | null = null;
   private reachAt = new THREE.Vector3();
   private exposure = 1;
   private adapted = 1;
@@ -156,7 +158,7 @@ export class LabStage {
     if (look) this.woodland.setLook(standalone && look.look === 'drusniel' && look.ground === 'grass' && look.blades > 0, look.snow, this.reach);
   }
 
-  public setLook(look: SceneLook): void {
+  public setLook(look: SceneLook, palette: Palette | null = null): void {
     this.lightingRevision++;
     const time = LAB.times[look.time];
     const height = THREE.MathUtils.degToRad(look.sun);
@@ -165,13 +167,17 @@ export class LabStage {
     this.sun.color.set(time.sunColor);
     this.sun.intensity = time.sunPower * look.power;
     this.shownLook = look;
+    this.palette = palette;
     this.setStandalone(this.standalone);
-    this.sky.set(look.time, this.sunFrom, look.fog, this.reach || 16);
+    this.sky.set(look.time, this.sunFrom, look.fog, this.reach || 16, palette);
     this.exposure = time.exposure * look.exposure;
     this.renderer.toneMappingExposure = this.exposure * this.adapted;
-    this.ground.setLook(look.ground, look.snow, look.wet);
-    this.grass.setLook(LAB.grounds[look.ground].blades ? look.blades : 0, look.snow);
-    HOUSE_WEATHER.set({ ...houseLook(look.look), dusk: look.dusk, snow: look.snow, wet: look.wet, moss: look.moss, grime: look.grime, wear: look.wear, soil: look.ground === 'cobble' ? 0.45 : 1 });
+    // Eyes lose green by night: a meadow goes the way of the sky over it.
+    const meadow = palette && look.time === 'night' ? { ...palette, grass: palette.grass.map((green) => `#${new THREE.Color(green).lerp(NIGHT_MEADOW, 0.62).getHexString()}`) as [string, string] } : palette;
+    this.ground.setLook(look.ground, look.snow, look.wet, meadow);
+    this.grass.setLook(LAB.grounds[look.ground].blades ? look.blades : 0, look.snow, meadow);
+    if (palette) for (const [name, color] of Object.entries(palette.paint)) HOUSE_WEATHER.paints[name as keyof Palette['paint']].value.set(color);
+    HOUSE_WEATHER.set({ ...houseLook(look.look), paint: palette ? 0.88 : 0, dusk: look.dusk, snow: look.snow, wet: look.wet, moss: look.moss, grime: look.grime, wear: look.wear, soil: look.ground === 'cobble' ? 0.45 : 1 });
     HOUSE_WEATHER.soilColor.value.set(LAB.grounds[look.ground].color).lerp(EARTH, 0.72);
     this.snowfall.set(this.adapted > INDOORS ? 0 : look.flakes);
     this.figure.visible = look.figure;
@@ -210,7 +216,7 @@ export class LabStage {
     this.reach = radius;
     this.setStandalone(this.standalone);
     this.reachAt.copy(centre);
-    if (this.shownLook) this.sky.set(this.shownLook.time, this.sunFrom, this.shownLook.fog, radius);
+    if (this.shownLook) this.sky.set(this.shownLook.time, this.sunFrom, this.shownLook.fog, radius, this.palette);
     this.aimShadow();
   }
 

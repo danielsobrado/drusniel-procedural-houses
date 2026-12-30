@@ -47,6 +47,13 @@ function vertexMean(geometry) {
   return mean;
 }
 
+/** The scanned timber that the Lab lays under every house: a grain to paint on, and not a colour that was chosen. */
+const BARE = 'pbr-timber-beam';
+/** 1 where a mesh is as it was built, 0 where its design or somebody chose a material: that one keeps its colour. */
+export const unchosen = () => uniform(1).onObjectUpdate(({ material }, self) => {
+  self.value = (material?.userData.workshopPresetId ?? BARE) === BARE ? 1 : 0;
+});
+
 /** As a uniform of each mesh. A preset gives a material its colour after the shader was put together, so it is looked up when it is drawn. */
 export const familyMean = () => uniform(new THREE.Color(1, 1, 1)).onObjectUpdate(({ material, object }, self) => {
   // A shadow is drawn with a material that has no colour.

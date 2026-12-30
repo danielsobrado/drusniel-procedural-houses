@@ -2,9 +2,12 @@ import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, cos, distance, fract, mix, positionGeometry, sin, smoothstep, step, transformNormalToView, uniform, vec3 } from 'three/tsl';
 import { FLAT_LAND, type Land } from '../app/land';
 import { seededRandom } from '../app/villageLayout';
+import type { Palette } from '../config/labConfig';
+import { Flowers } from './Flowers';
 import { GRASS_BLEND, GRASS_REACHES, GrassCells, TUFT } from './grassCells';
 
 const MOST = 26000;
+const OWN_GREENS = ['#496d36', '#a5af54'] as const;
 
 interface TuftKind {
   readonly blades: number;
@@ -48,8 +51,10 @@ function tuftGeometry({ blades, half, bent }: TuftKind): THREE.InstancedBufferGe
 export class Grass {
   public readonly object = new THREE.Group();
 
-  private readonly first = uniform(new THREE.Color('#496d36'));
-  private readonly second = uniform(new THREE.Color('#a5af54'));
+  private readonly first = uniform(new THREE.Color());
+  private readonly second = uniform(new THREE.Color());
+  private readonly flowers = new Flowers();
+  private blooming: Palette['flowers'] | undefined;
   private readonly snow = uniform(0);
   private readonly cells = new GrassCells();
   private readonly kinds: readonly { readonly mesh: THREE.Mesh; readonly geometry: THREE.InstancedBufferGeometry; readonly tufts: THREE.InstancedBufferAttribute }[];
@@ -57,6 +62,7 @@ export class Grass {
 
   public constructor() {
     this.object.name = 'grass';
+    this.object.add(this.flowers.object);
     this.kinds = KINDS.map((kind, index) => {
       const geometry = tuftGeometry(kind);
       const tufts = new THREE.InstancedBufferAttribute(new Float32Array(MOST * TUFT), TUFT);
@@ -97,10 +103,15 @@ export class Grass {
     return material;
   }
 
-  public setLook(amount: number, snow: number): void {
+  public setLook(amount: number, snow: number, palette: Palette | null = null): void {
+    this.first.value.set(palette?.grass[0] ?? OWN_GREENS[0]);
+    this.second.value.set(palette?.grass[1] ?? OWN_GREENS[1]);
+    this.blooming = palette?.flowers;
     this.snow.value = snow;
     // Deep snow lies over the short blades.
     this.amount = Math.max(0, amount * (1 - Math.max(0, snow - 0.35) * 1.1));
+    // Nothing blooms in the snow.
+    this.flowers.setLook(snow > 0.05 ? 0 : this.amount, this.blooming);
   }
 
   /** Call it before drawing: it leaves out what the camera does not see. */
@@ -144,9 +155,12 @@ export class Grass {
       set(place[0], place[1], 0.2 + random() ** 2 * 0.42);
     }
     this.cells.fill(tufts, count);
+    this.flowers.plant(tufts, count);
+    this.flowers.setLook(this.snow.value > 0.05 ? 0 : this.amount, this.blooming);
   }
 
   public dispose(): void {
+    this.flowers.dispose();
     for (const { mesh, geometry } of this.kinds) {
       geometry.dispose();
       (mesh.material as THREE.Material).dispose();

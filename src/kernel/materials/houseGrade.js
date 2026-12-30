@@ -4,7 +4,7 @@ import {
   abs, attribute, cameraPosition, clamp, dot, float, materialAO, materialColor, materialEmissive, materialNormal, materialRoughness, mix, normalGeometry, normalView, normalWorld, normalWorldGeometry,
   distance, normalize, positionGeometry, positionWorld, pow, reflect, smoothstep, step, uniform, vec2, vec3, vertexColor,
 } from 'three/tsl';
-import { familyMean } from './houseMean.js';
+import { familyMean, unchosen } from './houseMean.js';
 import { lightRooms, sheltered } from './houseRooms.js';
 import { NOISE, planarNoise, triplanarLayers, triplanarNoise } from './houseNoise.js';
 import { gradeWater } from './stillWater.js';
@@ -34,7 +34,19 @@ const WEATHER = Object.freeze({
   plaster: Object.freeze({ moss: 0.14, streaks: 0.5, damp: 0.65, dust: 0.28, cracks: 0.7, wash: 1 }),
   mortar: Object.freeze({ moss: 0.26, streaks: 0.45, damp: 0.75, dust: 0.32, cracks: 0.35, wash: 0.5 }),
   wood: Object.freeze({ moss: 0.18, streaks: 0.35, damp: 0.55, dust: 0.24, cracks: 0, wash: 0.3 }),
-  roof: Object.freeze({ moss: 0.42, streaks: 0, damp: 0, dust: 0.32, cracks: 0, wash: 0.45 }),
+  roof: Object.freeze({ moss: 0.24, streaks: 0, damp: 0, dust: 0.32, cracks: 0, wash: 0.45 }),
+});
+/**
+ * How a family takes the colour of the scene's palette: which one, how much of its light and dark and of its own hues stays, and how much
+ * of its relief a coat of paint fills.
+ */
+const PAINT = Object.freeze({
+  stone: Object.freeze({ with: 'stone', contrast: 0.85, hues: 0.7, fills: 0 }),
+  rubble: Object.freeze({ with: 'stone', contrast: 0.85, hues: 0.5, fills: 0 }),
+  mortar: Object.freeze({ with: 'stone', contrast: 1, hues: 0.4, fills: 0 }),
+  plaster: Object.freeze({ with: 'plaster', contrast: 0.7, hues: 0.5, fills: 0.6 }),
+  wood: Object.freeze({ with: 'timber', contrast: 0.5, hues: 0.25, fills: 0.45 }),
+  roof: Object.freeze({ with: 'roof', contrast: 0.9, hues: 0.95, fills: 0 }),
 });
 const LUMA = vec3(0.3, 0.55, 0.15);
 const FORGED_IRON = '#464039';
@@ -57,6 +69,13 @@ function hued(albedo, { hue, keep, gain }) {
   if (!hue) return albedo;
   const scale = gain / (hue[0] * 0.3 + hue[1] * 0.55 + hue[2] * 0.15);
   return mix(vec3(...hue.map((channel) => channel * scale)).mul(luminance(albedo)), albedo.mul(gain), keep);
+}
+
+/** The colour of the palette in the lights and darks of what lies under it, and with some of what its hues stray from their mean. */
+function coat(color, mean, colour, { contrast, hues }) {
+  const light = luminance(color).max(1e-3), middle = luminance(mean).max(1e-3);
+  const stray = color.div(light).sub(mean.div(middle)).mul(hues).mul(luminance(colour));
+  return colour.add(stray).mul(pow(light.div(middle), float(contrast))).max(0);
 }
 
 /** The same without a shader: what a family's palette makes of a linear colour, in place. */
@@ -199,15 +218,17 @@ export function gradeHouseMaterial(material, slot, { plastered, weather: around,
   const grade = GRADE[family];
   material.userData.houseFamily = family;
   const open = bakedAo ? attribute(HOUSE_AO_ATTRIBUTE, 'float').clamp(0, 1) : float(1);
+  const coated = grade ? weather.paint.mul(unchosen()) : float(0);
   let surface;
   if (grade) {
     const amount = uniform(0.25 + 0.75 * weathering / PLAIN_WEATHERING);
-    surface = weathered(hued(painted.mul(vec3(...grade.tone)), grade), WEATHER[family], { place, height: positionGeometry.y, up, weather, amount, growth, cavity: open.oneMinus() });
+    const finish = hued(painted.mul(vec3(...grade.tone)), grade);
+    surface = weathered(mix(finish, coat(gathered, mean, weather.paints[PAINT[family].with], PAINT[family]), coated), WEATHER[family], { place, height: positionGeometry.y, up, weather, amount, growth, cavity: open.oneMinus() });
   } else {
     surface = { color: painted, patch: signed(triplanarNoise(NOISE.patch, place.mul(0.6), blend)), fine: signed(triplanarNoise(NOISE.fbm, place.mul(3.1), blend)) };
   }
   material.vertexColors = false;
-  if (material.normalMap || material.bumpMap || material.normalNode) material.normalNode = normalize(mix(normalView, material.normalNode ?? materialNormal, weather.relief));
+  if (material.normalMap || material.bumpMap || material.normalNode) material.normalNode = normalize(mix(normalView, material.normalNode ?? materialNormal, weather.relief.mul(coated.mul(PAINT[family]?.fills ?? 0).oneMinus())));
   const given = clamp(material.roughnessNode ?? materialRoughness, 0.22, 1);
   // From afar a slab is smaller than what the eye tells apart: polished roofs would glitter, each slab a mirror of its own.
   const roughness = slot === 'roof' ? max(given, smoothstep(10, 42, distance(cameraPosition, positionWorld)).mul(0.62)) : given;

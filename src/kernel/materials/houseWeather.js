@@ -24,6 +24,8 @@ export const HOUSE_WEATHER_DEFAULTS = Object.freeze({
   traces: 1,
   amber: 0,
   heraldry: 0,
+  /** How far surfaces that nobody gave a material take the colours of `paints`. */
+  paint: 0,
 });
 /** Earth, until one says what the house stands on. */
 const EARTH = [0.17, 0.118, 0.068];
@@ -35,6 +37,8 @@ export function createHouseWeather(values = {}) {
     ...nodes,
     /** The colour of the ground, linear. */
     soilColor: uniform(new THREE.Color(...EARTH)),
+    /** What each family of surfaces is painted, linear. */
+    paints: Object.freeze(Object.fromEntries(['plaster', 'timber', 'roof', 'stone'].map((name) => [name, uniform(new THREE.Color(1, 1, 1))]))),
     set(next) {
       for (const [name, value] of Object.entries(next)) {
         if (!(name in HOUSE_WEATHER_DEFAULTS)) throw new Error(`Unknown weather value: ${name}.`);

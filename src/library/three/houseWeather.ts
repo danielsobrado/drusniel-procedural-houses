@@ -23,12 +23,16 @@ export interface HouseWeatherValues {
   readonly traces: number;
   readonly amber: number;
   readonly heraldry: number;
+  /** How far surfaces that nobody gave a material take the colours of `paints`. */
+  readonly paint: number;
 }
 
 /** What stands around a house and marks it. Changing it is free: nothing is rebuilt. */
 export interface HouseWeather {
   /** The colour of the ground, linear: it climbs the foot of the walls. */
   readonly soilColor: { readonly value: Color };
+  /** What each family of surfaces is painted, linear. */
+  readonly paints: Readonly<Record<'plaster' | 'timber' | 'roof' | 'stone', { readonly value: Color }>>;
   set(values: Partial<HouseWeatherValues>): void;
 }
 

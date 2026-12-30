@@ -5,6 +5,7 @@ export type TabId = 'look' | 'shape' | 'surface' | 'material' | 'scene' | 'light
 export type TimeId = keyof typeof raw.times;
 export type GroundId = keyof typeof raw.grounds;
 export type PeopleId = keyof typeof raw.peoples;
+export type PaletteId = keyof typeof raw.palettes;
 
 export interface TimeOfDay {
   readonly label: string;
@@ -20,6 +21,15 @@ export interface TimeOfDay {
   readonly exposure: number;
   readonly dusk: number;
   readonly fog: number;
+}
+
+/** One set of colours for all of a scene: `config/lab.yaml` says what each does. */
+export interface Palette {
+  readonly label: string;
+  readonly paint: Readonly<Record<'plaster' | 'timber' | 'roof' | 'stone', string>>;
+  readonly grass: readonly [string, string];
+  readonly flowers: { readonly share: number; readonly colors: readonly [string, string] };
+  readonly air: string;
 }
 
 export interface GroundLook {
@@ -52,6 +62,7 @@ export interface TownLook {
 
 export interface People {
   readonly label: string;
+  readonly palette: PaletteId;
   readonly houses: readonly string[];
   readonly centre: readonly string[];
   readonly props: readonly string[];
@@ -96,6 +107,7 @@ interface LabConfig {
   readonly limits: { readonly shareLink: number; readonly history: number };
   readonly tabs: readonly { readonly id: TabId; readonly label: string }[];
   readonly times: Readonly<Record<TimeId, TimeOfDay>>;
+  readonly palettes: Readonly<Record<PaletteId, Palette>>;
   readonly grounds: Readonly<Record<GroundId, GroundLook>>;
   readonly peoples: Readonly<Record<PeopleId, People>>;
   readonly towns: Readonly<Record<PeopleId, TownLook>>;

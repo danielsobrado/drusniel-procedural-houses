@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { FLAT_LAND, type Land } from '../app/land';
 import { abs, float, length, max, mix, normalLocal, positionWorld, smoothstep, texture, transformNormalToView, uniform, vec2, vec3 } from 'three/tsl';
-import { LAB, type GroundId } from '../config/labConfig';
+import { LAB, type GroundId, type Palette } from '../config/labConfig';
 import { houseTextureUrl } from '../kernel/assets/assetUrl.js';
 import { houseNoiseTexture } from '../kernel/materials/houseNoise.js';
 import type { GroundSurface } from './TownCompany';
@@ -82,7 +82,7 @@ export class Ground {
   private readonly pavedTo = uniform(EVERYWHERE);
   private land = FLAT_LAND;
   private town: TownGround | null = null;
-  private look: { id: GroundId; snow: number; wet: number } = { id: 'grass', snow: 0, wet: 0 };
+  private look: { id: GroundId; snow: number; wet: number; palette: Palette | null } = { id: 'grass', snow: 0, wet: 0, palette: null };
   private readonly plain = new THREE.CircleGeometry(RADIUS, 72).rotateX(-Math.PI / 2);
   private readonly material = new THREE.MeshStandardNodeMaterial();
 
@@ -133,11 +133,12 @@ export class Ground {
     this.mesh.receiveShadow = true;
   }
 
-  public setLook(id: GroundId, snow: number, wet: number): void {
-    this.look = { id, snow, wet };
+  public setLook(id: GroundId, snow: number, wet: number, palette: Palette | null = null): void {
+    this.look = { id, snow, wet, palette };
     const paved = id === 'cobble';
     const { town } = this;
-    const { color, second } = LAB.grounds[paved && town ? town.land : id];
+    const open = paved && town ? town.land : id;
+    const [color, second] = open === 'grass' && palette ? palette.grass : [LAB.grounds[open].color, LAB.grounds[open].second];
     this.first.value.set(color);
     this.second.value.set(second);
     this.cobbled.value = paved ? 1 : 0;
@@ -165,7 +166,7 @@ export class Ground {
     this.earthScale.value = 1 / (town?.earth.metres ?? 1);
     this.pavingMap.value = town?.paving.color ?? this.cobbles;
     this.pavingScale.value = 1 / (town?.paving.metres ?? COBBLES);
-    this.setLook(this.look.id, this.look.snow, this.look.wet);
+    this.setLook(this.look.id, this.look.snow, this.look.wet, this.look.palette);
   }
 
   /** Wears the ground down afresh. */

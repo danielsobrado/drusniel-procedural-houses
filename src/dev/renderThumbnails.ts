@@ -1,6 +1,6 @@
 import type { App } from '../app/App';
 import { boxOf } from '../engine/HouseScene';
-import { lookOf, startProject, withPreset } from '../app/Project';
+import { lookOf, paletteOf, startProject, withPreset } from '../app/Project';
 import { HOUSE_PRESETS } from '../library/presets';
 import { labRecipe } from '../app/labRecipe';
 import { createHouseBuilder } from '../library/three/index';
@@ -27,7 +27,8 @@ export async function renderThumbnails(app: App, only: string): Promise<void> {
     const [mesh] = await builder.build(recipe);
     camera = camera.then(async () => {
       // Each in the weather of its own land.
-      stage.setLook({ ...withPreset(start, id).scene, ...lookOf('morning'), figure: false });
+      const project = withPreset(start, id);
+      stage.setLook({ ...project.scene, ...lookOf('morning'), figure: false }, paletteOf(project));
       house.present(recipe, mesh as NonNullable<typeof mesh>);
       house.settle();
       const picture = await stage.portrait(boxOf(mesh as NonNullable<typeof mesh>), PIXELS);

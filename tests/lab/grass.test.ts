@@ -49,7 +49,7 @@ test('the graphics card gets the tufts when the view changes, not in every frame
   const camera = new PerspectiveCamera(40, 1.6, 0.1, 500);
   camera.position.set(0, 2, 14);
   camera.lookAt(0, 0, 0);
-  const buffers = grass.object.children.map((child) => (child as Mesh).geometry.getAttribute('tuft') as InstancedBufferAttribute);
+  const buffers = grass.object.children.filter(({ name }) => name.startsWith('grass-')).map((child) => (child as Mesh).geometry.getAttribute('tuft') as InstancedBufferAttribute);
   grass.update(camera);
   const sent = buffers.map(({ version }) => version);
   grass.update(camera);
