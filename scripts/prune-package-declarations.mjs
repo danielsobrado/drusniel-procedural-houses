@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(scriptDirectory, '..');
 const declarationsRoot = resolve(repositoryRoot, 'package-dist/types');
-const entrypoints = ['index', 'presets', 'collision', 'three/index', 'walls/index'].map((name) =>
+const entrypoints = ['index', 'presets', 'collision', 'kernel', 'three/index', 'walls/index'].map((name) =>
   resolve(declarationsRoot, `library/${name}.d.ts`));
 const specifierPattern = /(?:from\s+|import\s*\()(['"])([^'"]+)\1/g;
 

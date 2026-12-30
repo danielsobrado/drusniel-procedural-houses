@@ -1,0 +1,95 @@
+import { describe, expect, test } from 'vitest';
+import { resolveGeneratedHouseGrammar } from '../../src/kernel/workshop/village/GeneratedHouseGrammar.js';
+import { HOUSE_DRESSINGS, STONE_CORNERED_VARIANTS } from '../../src/kernel/workshop/village/HouseDressing.js';
+import { generatedHouseDesign } from '../../src/kernel/workshop/village/variants/GeneratedHouse.js';
+import { rowhouseDesign } from '../../src/kernel/workshop/village/variants/RowHouse.js';
+import { shopDesign } from '../../src/kernel/workshop/village/variants/Shop.js';
+import { townhouseDesign } from '../../src/kernel/workshop/village/variants/TownHouse.js';
+import {
+  generateHouse, normalizeHouseRecipe, parseHouseRecipe, serializeHouseRecipe, type HouseDressing, type HouseRecipeInput
+} from '../../src/library/index';
+import fixture from '../fixtures/world-builder-recipes.json';
+
+interface Opening { readonly id: string; readonly kind: string; readonly at: readonly number[]; readonly yaw: number; readonly size: readonly number[] }
+interface Pooled { readonly key: string; readonly recipe: HouseRecipeInput; readonly openings: readonly Opening[] }
+/** What the game's towns are built from: scripts/export-house-style-recipes.mjs of the world builder. */
+const recipes = fixture.recipes as unknown as readonly Pooled[];
+
+interface Storey { readonly dressing?: string; readonly box: Readonly<Record<string, number>> }
+type Design = (recipe: object) => { readonly storeys: readonly Storey[] };
+const DESIGNS: Readonly<Record<string, Design>> = {
+  generated: generatedHouseDesign, rowhouse: rowhouseDesign, shop: shopDesign, townhouse: townhouseDesign
+};
+const STONE: readonly HouseDressing[] = ['quoined', 'stone'];
+const house = (variant: string, dressing?: HouseDressing, seed = 7) => normalizeHouseRecipe({ archetype: 'house', variant, width: 9, depth: 8, height: 8.5, seed, dressing });
+
+describe('the towns of the game', () => {
+  test('lose nothing of their recipes', () => {
+    expect(recipes.length).toBe(308);
+    for (const { key, recipe } of recipes) {
+      const read = normalizeHouseRecipe(recipe, { strict: true });
+      expect(read, key).toMatchObject(recipe);
+      expect(parseHouseRecipe(serializeHouseRecipe(read)), key).toEqual(read);
+    }
+    expect(new Set(recipes.map(({ recipe }) => recipe.dressing).filter(Boolean))).toEqual(new Set(Object.keys(HOUSE_DRESSINGS)));
+  });
+});
+
+describe('a dressing', () => {
+  test('is kept only where it is named, and an unknown one is refused', () => {
+    expect('dressing' in house('shop')).toBe(false);
+    expect(house('shop', 'stone').dressing).toBe('stone');
+    expect('dressing' in normalizeHouseRecipe({ archetype: 'tower', dressing: 'stone' })).toBe(false);
+    expect(() => normalizeHouseRecipe({ archetype: 'house', dressing: 'marble' as HouseDressing })).toThrow('Unknown house dressing: marble');
+  });
+
+  test('is a field that a strict reader misses, as any other it does not know', () => {
+    expect(() => normalizeHouseRecipe({ archetype: 'tower', dressing: 'stone' }, { strict: true })).toThrow('unknown fields: dressing');
+    const odd = { archetype: 'house', storeys: 2, moat: true } as HouseRecipeInput;
+    expect(() => normalizeHouseRecipe(odd, { strict: true })).toThrow('unknown fields: storeys, moat');
+    expect(() => normalizeHouseRecipe(odd)).not.toThrow();
+  });
+
+  test('makes the text of a house version 2, and only then', () => {
+    const version = (text: string) => (JSON.parse(text) as { version: number }).version;
+    expect(version(serializeHouseRecipe(house('shop')))).toBe(1);
+    expect(version(serializeHouseRecipe(house('shop', 'timber')))).toBe(2);
+    expect(parseHouseRecipe(serializeHouseRecipe(house('shop', 'quoined')))).toEqual(house('shop', 'quoined'));
+    expect(() => parseHouseRecipe('{"format":"drusniel-house","version":3,"recipe":{}}')).toThrow('version 3');
+  });
+});
+
+describe('stone corners', () => {
+  test('stand on the corners below them', () => {
+    for (const dressing of STONE) for (const [variant, design] of Object.entries(DESIGNS)) for (let seed = 1; seed < (variant === 'generated' ? 40 : 2); seed += 1) {
+      const all = design(house(variant, dressing, seed)).storeys;
+      // A wing has corners of its own, and a bay on brackets is timber.
+      const main = all.filter((storey) => storey.dressing !== 'timber' && !('skip' in storey));
+      expect(main.length).toBeGreaterThan(0);
+      for (const { box } of main) for (const edge of ['x0', 'x1', 'z0', 'z1']) expect(box[edge], `${variant} ${seed} ${edge}`).toBe(main[0]!.box[edge]);
+    }
+  });
+
+  test('leave a timber house jettied', () => {
+    for (const variant of ['rowhouse', 'shop', 'townhouse']) {
+      const { storeys } = DESIGNS[variant]!(house(variant, 'timber'));
+      expect(storeys[1]!.box.z1, variant).toBeGreaterThan(storeys[0]!.box.z1!);
+      expect(storeys, variant).toEqual(DESIGNS[variant]!(house(variant)).storeys);
+    }
+  });
+
+  test('change the jetties and the ground wall of a rolled house, and no other throw', () => {
+    for (let seed = 1; seed < 40; seed += 1) for (const dressing of STONE) {
+      const { jetties, groundWall, stoneTrim, ...rest } = resolveGeneratedHouseGrammar(house('generated', dressing, seed)) as unknown as Record<string, unknown> & { jetties: number[] };
+      const { jetties: _jetties, groundWall: _groundWall, ...plain } = resolveGeneratedHouseGrammar(house('generated', undefined, seed)) as unknown as Record<string, unknown>;
+      expect(jetties.every((jetty) => jetty === 0)).toBe(true);
+      expect(groundWall).not.toBe('boards');
+      expect(stoneTrim).toBe(dressing === 'stone');
+      expect(rest).toEqual(plain);
+    }
+  });
+
+  test('are only for designs that can rise straight', () => {
+    for (const variant of STONE_CORNERED_VARIANTS) for (const dressing of STONE) expect(generateHouse(house(variant, dressing)).stats.triangles, `${variant} ${dressing}`).toBeGreaterThan(0);
+  });
+});

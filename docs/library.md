@@ -15,6 +15,7 @@ uses the same modules, so there is one implementation.
         +-- ./worker     geometry off the page's thread
         +-- ./walls      free-standing walls, drawn as a line and edited
         +-- ./walls-worker
+        +-- ./kernel     the few rules that an app must share with the houses
 ```
 
 ## Install
@@ -125,10 +126,14 @@ const again = parseHouseRecipe(text);
 
 `normalizeHouseRecipe` fills in what is missing from the archetype's own proportions and throws an error that
 names a wrong field. `HOUSE_LIMITS` holds the ranges. The Lab's *Export recipe for games* writes the same text.
+A field that the library does not know is dropped; `normalizeHouseRecipe(recipe, { strict: true })` refuses it by name instead.
 
 - `house` and `prop` have designs, chosen with `variant`. `manor`, `tower`, `square-tower`, `gatehouse` and `wall` have one each.
 - A recipe with `composition.primitives` is a free-form design, and those volumes replace the archetype. Its sizes
   belong to the design; `reshapeHouse` changes its roofs and age.
+- `dressing: 'timber' | 'quoined' | 'stone'` says what stands at the corners of a village house and trims its openings. A
+  `quoined` or `stone` house rises straight, with no jetties; its stones are not laid yet. A text with a dressing is version 2, which
+  older libraries refuse, and one without stays version 1.
 - `context: { region, use }` says whose house it is and what for, and so how its rooms are furnished
   ([`config/interiors.yaml`](../config/interiors.yaml)). `createHouseRecipe` fills it in from the design.
 
@@ -380,11 +385,26 @@ Openings made by hand always win. A wall lower than 2.6 m opens to the sky; a hi
 of a composition use for their roads (`PathCrossingRule.js`).
 
 Pass `ground` to `builder.build` (from `sampleWallGround`) to let a wall follow a landscape; without it walls stand on
-y = 0. For collision give
+y = 0. The rows of a `WallGround` run towards +z, and its `minX` and `minZ` count tiles, not metres: a map whose rows run
+towards -z has to be turned over first. For collision give
 `wallParts(mesh)` to `createHouseWallSegments` or `createHouseCollision`.
 
 A terrace is ground raised inside a closed line, held by a wall. `drawTerrace` makes one, `raiseTerrace` changes its height, `terraceSteps` gives the
 steps where paths climb it, and `terraceLand(terraces, paths)` the height of the ground for whatever stands on it.
+
+## Keeping meshes yourself
+
+A builder with a `store` keeps houses between visits. An app with a cache of its own can key it the same way:
+
+- `houseKey(serializeHouseRecipe(recipe), level, components, interior)` changes with everything that decides a house's mesh.
+- `GENERATOR_VERSION` is the part of it that names the generators. It changes only when they do, not with every release.
+- `WALL_GENERATOR_VERSION` from `./walls` does the same for `generateWall`.
+
+## Pieces of your own beside the houses
+
+`./kernel` has what must be the same on both sides, without three.js: `createRandom` and `mixSeed`, the projection of the
+workshop's textures (`projectedUvAt`, `WORKSHOP_UV_DENSITY`), and where a door or a window may be (`OPENING_RULES`, with
+`OPENING_RULES_KEY` to keep beside a plan made under them). Everything else in the kernel may change without notice.
 
 ## Without three.js materials
 

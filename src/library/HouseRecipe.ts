@@ -9,6 +9,8 @@ export type HouseArchetype = 'house' | 'manor' | 'tower' | 'square-tower' | 'gat
 export type HouseStoneStyle = 'granite' | 'limestone' | 'sandstone';
 export type HouseRoofStyle = 'battlements' | 'slate' | 'terracotta';
 export type HouseFinish = 'masonry' | 'ochre' | 'limewash' | 'rose';
+/** What stands at the corners of a village house's rendered storeys and trims their openings: timber, stone corners, or stone throughout. */
+export type HouseDressing = 'timber' | 'quoined' | 'stone';
 
 /** A move, turn and resize of one component, in metres and radians, against where the design puts it. */
 export interface HouseComponentTransform {
@@ -28,6 +30,11 @@ export interface HouseRecipe {
   readonly shape: 'classic' | 'stepped' | 'tapered';
   readonly towerSide: 'left' | 'right' | 'none';
   readonly walls: 'default' | 'logs';
+  /**
+   * Houses only, and present only when set. `quoined` and `stone` houses rise straight, with no jetties. So far it decides
+   * their shape; the stones themselves are still to come.
+   */
+  readonly dressing?: HouseDressing;
   /** Metres. For castle archetypes `depth` is a wall thickness factor. */
   readonly width: number;
   readonly depth: number;
@@ -76,7 +83,9 @@ export const HOUSE_LIMITS = Object.freeze({
 } as const);
 
 const DOCUMENT = 'drusniel-house';
-const DOCUMENT_VERSION = 1;
+/** Version 2 is version 1 with a `dressing`. A house without one stays version 1, so that older libraries still read it. */
+const DOCUMENT_VERSIONS: readonly unknown[] = [1, 2];
+const documentVersion = ({ dressing }: HouseRecipe): number => (dressing ? 2 : 1);
 
 function archetypeDefaults(input: HouseRecipeInput): object {
   const archetype = input.archetype ?? 'wall';
@@ -88,22 +97,30 @@ function archetypeDefaults(input: HouseRecipeInput): object {
   return (WORKSHOP_ARCHETYPE_DEFAULTS as Record<string, object>)[archetype] ?? {};
 }
 
-/** Checks a recipe and fills in what it leaves out. Throws an Error that names the wrong field. */
-export function normalizeHouseRecipe(input: HouseRecipeInput): HouseRecipe {
+/**
+ * Checks a recipe and fills in what it leaves out. Throws an Error that names the wrong field. A field that the library
+ * does not know, or that means nothing to the archetype, is dropped, or refused when `strict`.
+ */
+export function normalizeHouseRecipe(input: HouseRecipeInput, { strict = false }: { readonly strict?: boolean } = {}): HouseRecipe {
   const given = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
-  return normalizeProceduralRecipe({ ...archetypeDefaults(input), ...given }) as unknown as HouseRecipe;
+  const recipe = normalizeProceduralRecipe({ ...archetypeDefaults(input), ...given }) as unknown as HouseRecipe;
+  if (strict) {
+    const lost = Object.keys(given).filter((field) => given[field] !== null && !(field in recipe));
+    if (lost.length) throw new Error(`House recipe has unknown fields: ${lost.join(', ')}.`);
+  }
+  return recipe;
 }
 
 /** A recipe as JSON text, to keep or to send. */
 export function serializeHouseRecipe(recipe: HouseRecipe): string {
-  return JSON.stringify({ format: DOCUMENT, version: DOCUMENT_VERSION, recipe: serializeProceduralRecipe(recipe) });
+  return JSON.stringify({ format: DOCUMENT, version: documentVersion(recipe), recipe: serializeProceduralRecipe(recipe) });
 }
 
 /** Reads what `serializeHouseRecipe` wrote. */
 export function parseHouseRecipe(text: string): HouseRecipe {
   const document = JSON.parse(text) as { format?: unknown; version?: unknown; recipe?: HouseRecipeInput } | null;
   if (document?.format !== DOCUMENT) throw new Error('This is not a house recipe.');
-  if (document.version !== DOCUMENT_VERSION) throw new Error(`House recipe version ${String(document.version)} is not supported.`);
+  if (!DOCUMENT_VERSIONS.includes(document.version)) throw new Error(`House recipe version ${String(document.version)} is not supported.`);
   if (typeof document.recipe !== 'object' || document.recipe === null) throw new Error('The house recipe is empty.');
   return normalizeHouseRecipe(document.recipe);
 }

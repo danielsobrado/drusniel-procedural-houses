@@ -5,6 +5,7 @@ export {
   serializeHouseRecipe,
   type HouseArchetype,
   type HouseComponentTransform,
+  type HouseDressing,
   type HouseFinish,
   type HouseRecipe,
   type HouseRecipeInput,
@@ -22,7 +23,8 @@ export {
   type HouseStats
 } from './HouseMesh';
 export type { HouseInterior, HouseOpening, HousePiece, HouseRoom, HouseRoomOpening, HouseWay } from './interior/HouseInterior';
-export type { HouseStoreOptions } from './houseStore';
+export { GENERATOR_VERSION } from './generatorVersion';
+export { houseKey, type HouseStoreOptions } from './houseStore';
 export { generateHouse, generateHouseLevels, type GenerateHouseOptions } from './generateHouse';
 export { createFootprint, type Footprint, type FootprintOptions } from './footprint';
 export { withLastingEdits } from './lastingEdits';

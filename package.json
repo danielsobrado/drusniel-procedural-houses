@@ -43,6 +43,10 @@
       "types": "./package-dist/types/library/walls/index.d.ts",
       "import": "./package-dist/walls.js"
     },
+    "./kernel": {
+      "types": "./package-dist/types/library/kernel.d.ts",
+      "import": "./package-dist/kernel.js"
+    },
     "./worker": "./package-dist/worker.js",
     "./walls-worker": "./package-dist/walls-worker.js"
   },
