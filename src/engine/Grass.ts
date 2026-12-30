@@ -6,7 +6,7 @@ import type { Palette } from '../config/labConfig';
 import { houseNoiseTexture } from '../kernel/materials/houseNoise.js';
 import { GRASS_BLEND, GRASS_REACHES, GrassCells, TUFT } from './grassCells';
 
-const MOST = 155000;
+const MOST = 165000;
 const PETAL_MOST = 28000;
 const SPIKE_MOST = 13500;
 const FLOWER_REACH = 54;
@@ -24,7 +24,7 @@ interface TuftKind {
 
 /** From the nearest to the farthest. */
 const KINDS: readonly TuftKind[] = [
-  { blades: 12, half: 0.027, segments: 3 },
+  { blades: 15, half: 0.017, segments: 3 },
   { blades: 7, half: 0.048, segments: 2 },
   { blades: 4, half: 0.068, segments: 1 }
 ];
@@ -73,13 +73,15 @@ function tuftGeometry({ blades, half, segments }: TuftKind): THREE.InstancedBuff
     const [fx, fz] = [Math.cos(face), Math.sin(face)];
     const [sx, sz] = [-fz, fx];
     const [ox, oz] = [rx * 0.7 + fx * 0.3, rz * 0.7 + fz * 0.3];
-    const root = 0.03 + Math.sqrt(random()) * 0.4;
-    const lean = 0.18 + random() * 0.28;
+    const near = segments === 3;
+    const root = (near ? 0.02 : 0.03) + Math.sqrt(random()) * (near ? 0.50 : 0.4);
+    const lean = (near ? 0.22 : 0.18) + random() * (near ? 0.34 : 0.28);
     const tall = 0.52 + random() * 0.72;
     const widthScale = 0.84 + random() * 0.34;
+    const archDrop = near ? 0.22 : 0.18;
     const at = (t: number, side: number): Vec3 => {
       const bend = lean * t * t;
-      const archY = tall * (t - 0.18 * t * t * t);
+      const archY = tall * (t - archDrop * t * t * t);
       return [rx * root + fx * bend + sx * side, archY, rz * root + fz * bend + sz * side];
     };
     const push = (p: Vec3, t: number): void => {
@@ -92,7 +94,7 @@ function tuftGeometry({ blades, half, segments }: TuftKind): THREE.InstancedBuff
       normals.push(nx / len, 1 / len, nz / len);
       bladeT.push(t);
     };
-    const taper = segments === 3 ? 0.66 : 0.54;
+    const taper = near ? 0.80 : 0.54;
     for (let s = 0; s < stops.length - 1; s += 1) {
       const t0 = stops[s] as number;
       const t1 = stops[s + 1] as number;
@@ -171,48 +173,70 @@ function radialNormal(vx: number, vz: number, centerX: number, upBias: number): 
   return [nx / len, upBias / len, nz / len];
 }
 
-/** Airy lupine/salvia raceme: distinct spaced blossom buds in staggered whorls with visible air gaps along a slender stem. */
+/** Airy lupine/foxglove raceme: plump, slightly drooping rounded bell-floret buds in staggered whorls along a slender stem. */
 function spikeGeometry(): THREE.InstancedBufferGeometry {
   const model: BloomModel = { positions: [], normals: [], part: [] };
   const tiers = 7;
   for (let tier = 0; tier < tiers; tier += 1) {
     const t = tier / (tiers - 1);
     const y = 0.36 + t * 0.80;
-    const stemR = 0.026 * (1 - t * 0.45);
-    const reach = 0.145 * (1 - t * 0.46);
-    const budH = 0.103 * (1 - t * 0.22);
-    const budW = 0.057 * (1 - t * 0.32);
-    const shade = 0.52 + t * 0.48;
+    const stemR = 0.024 * (1 - t * 0.45);
+    const reach = 0.148 * (1 - t * 0.48);
+    const budH = 0.108 * (1 - t * 0.24);
+    const budW = 0.064 * (1 - t * 0.30);
+    const shade = 0.54 + t * 0.44;
     const swayX = Math.sin(t * 1.7) * 0.032;
     const buds = tier >= 5 ? 3 : 4;
     for (let side = 0; side < buds; side += 1) {
       const a = (side / buds) * Math.PI * 2 + tier * 1.18;
       const [ca, sa] = [Math.cos(a), Math.sin(a)];
       const [px, pz] = [-sa, ca];
-      const by = y + ((side % 2) - 0.5) * 0.024;
-      const midR = stemR + (reach - stemR) * 0.62;
-      const inner: Vec3 = [swayX + ca * stemR, by, sa * stemR];
-      const belly: Vec3 = [swayX + ca * reach, by + budH * 0.44, sa * reach];
-      const left: Vec3 = [swayX + ca * midR + px * budW, by + budH * 0.50, sa * midR + pz * budW];
-      const right: Vec3 = [swayX + ca * midR - px * budW, by + budH * 0.50, sa * midR - pz * budW];
-      const tip: Vec3 = [swayX + ca * (reach * 0.86), by + budH, sa * (reach * 0.86)];
-      const nInner = radialNormal(inner[0], inner[2], swayX, -0.10);
-      const nBelly = radialNormal(belly[0], belly[2], swayX, 0.16);
-      const nLeft = radialNormal(left[0], left[2], swayX, 0.30);
-      const nRight = radialNormal(right[0], right[2], swayX, 0.30);
-      const nTip = radialNormal(tip[0], tip[2], swayX, 0.68);
-      // Distinct plump rounded floret bud separated by air gaps from its neighbors.
-      pushTri(model, shade * 0.72, inner, left, belly, nInner, nLeft, nBelly);
-      pushTri(model, shade * 0.70, inner, belly, right, nInner, nBelly, nRight);
-      pushTri(model, shade, left, tip, belly, nLeft, nTip, nBelly);
-      pushTri(model, shade * 0.94, belly, tip, right, nBelly, nTip, nRight);
+      const by = y + ((side % 2) - 0.5) * 0.022;
+      const archR = stemR + (reach - stemR) * 0.58;
+      const cheekR = stemR + (reach - stemR) * 0.72;
+      // Plump, gently drooping bell-cup curving outward and slightly downward like wild foxglove/lupine blossoms.
+      const inner: Vec3 = [swayX + ca * stemR, by + budH * 0.38, sa * stemR];
+      const arch: Vec3 = [swayX + ca * archR, by + budH * 0.64, sa * archR];
+      const left: Vec3 = [swayX + ca * cheekR + px * budW, by + budH * 0.16, sa * cheekR + pz * budW];
+      const right: Vec3 = [swayX + ca * cheekR - px * budW, by + budH * 0.16, sa * cheekR - pz * budW];
+      const mouth: Vec3 = [swayX + ca * (reach * 1.02), by - budH * 0.12, sa * (reach * 1.02)];
+      const nInner = radialNormal(inner[0], inner[2], swayX, 0.45);
+      const nArch = radialNormal(arch[0], arch[2], swayX, 1.15);
+      const nLeft = radialNormal(left[0], left[2], swayX, 0.32);
+      const nRight = radialNormal(right[0], right[2], swayX, 0.32);
+      const nMouth = radialNormal(mouth[0], mouth[2], swayX, -0.18);
+      // Smooth per-vertex base-to-tip shading gradient across all 4 triangles (no flat-shaded facet seams).
+      const pBase = shade * 0.62;
+      const pSide = shade * 0.84;
+      const pHood = shade * 0.94;
+      const pLip = Math.min(1, shade * 1.05);
+      pushTri(model, [pBase, pHood, pSide], inner, arch, left, nInner, nArch, nLeft);
+      pushTri(model, [pBase, pSide, pHood], inner, right, arch, nInner, nRight, nArch);
+      pushTri(model, [pHood, pLip, pSide], arch, mouth, left, nArch, nMouth, nLeft);
+      pushTri(model, [pHood, pSide, pLip], arch, right, mouth, nArch, nRight, nMouth);
     }
   }
-  // Delicate pointed crown bud at the raceme tip.
+  // Soft plump unopened terminal bud cluster at the raceme crown (rounded, never a sharp spear tip).
   const topSwayX = Math.sin(1.7) * 0.032;
-  const crownTop: Vec3 = [topSwayX, 1.35, 0];
-  pushTri(model, 0.98, [topSwayX - 0.035, 1.21, 0], [topSwayX + 0.035, 1.21, 0], crownTop, [-0.55, 0.84, 0], [0.55, 0.84, 0], [0, 1, 0]);
-  pushTri(model, 0.98, [topSwayX, 1.21, -0.035], [topSwayX, 1.21, 0.035], crownTop, [0, 0.84, -0.55], [0, 0.84, 0.55], [0, 1, 0]);
+  const crownBaseY = 1.17;
+  const crownMidY = 1.225;
+  const crownTop: Vec3 = [topSwayX, 1.27, 0];
+  const crownR = 0.036;
+  for (let p = 0; p < 4; p += 1) {
+    const a0 = (p / 4) * Math.PI * 2 + 0.4;
+    const a1 = ((p + 1) / 4) * Math.PI * 2 + 0.4;
+    const b0: Vec3 = [topSwayX + Math.cos(a0) * 0.016, crownBaseY, Math.sin(a0) * 0.016];
+    const b1: Vec3 = [topSwayX + Math.cos(a1) * 0.016, crownBaseY, Math.sin(a1) * 0.016];
+    const m0: Vec3 = [topSwayX + Math.cos(a0) * crownR, crownMidY, Math.sin(a0) * crownR];
+    const m1: Vec3 = [topSwayX + Math.cos(a1) * crownR, crownMidY, Math.sin(a1) * crownR];
+    const nb0 = radialNormal(b0[0], b0[2], topSwayX, 0.25);
+    const nb1 = radialNormal(b1[0], b1[2], topSwayX, 0.25);
+    const nm0 = radialNormal(m0[0], m0[2], topSwayX, 0.72);
+    const nm1 = radialNormal(m1[0], m1[2], topSwayX, 0.72);
+    pushTri(model, [0.76, 0.88, 0.88], b0, m0, m1, nb0, nm0, nm1);
+    pushTri(model, [0.76, 0.88, 0.76], b0, m1, b1, nb0, nm1, nb1);
+    pushTri(model, [0.88, 0.98, 0.88], m0, crownTop, m1, nm0, [0, 1, 0], nm1);
+  }
   // Slender visible green stem running through the raceme + two fine basal leaves.
   pushTri(model, 0, [-0.016, 0, 0], [0.016, 0, 0], [topSwayX, 1.18, 0]);
   pushTri(model, 0, [0, 0, -0.016], [0, 0, 0.016], [topSwayX, 1.18, 0]);

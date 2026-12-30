@@ -217,20 +217,20 @@ function paintLeafPath(
 
   const grad = ctx.createLinearGradient(0, 0, curve * width * 0.35, -length);
   if (layer === 'back') {
-    // Back layer: shaded deeper cool leaf tone centered on rgb(105, 120, 108)
-    grad.addColorStop(0, 'rgb(84, 98, 88)');
-    grad.addColorStop(0.54, 'rgb(105, 120, 108)');
-    grad.addColorStop(1, 'rgb(122, 138, 124)');
+    // Back layer: shaded interior depth with base-to-tip legibility
+    grad.addColorStop(0, 'rgb(90, 106, 94)');
+    grad.addColorStop(0.55, 'rgb(115, 130, 118)');
+    grad.addColorStop(1, 'rgb(144, 160, 142)');
   } else if (layer === 'mid') {
-    // Mid layer: clear intermediate leaf tone centered on rgb(165, 182, 162)
-    grad.addColorStop(0, 'rgb(134, 150, 134)');
-    grad.addColorStop(0.52, 'rgb(165, 182, 162)');
-    grad.addColorStop(1, 'rgb(188, 204, 182)');
+    // Mid layer: crisp per-leaf base-to-tip ramp from shaded base to clear mid-tip
+    grad.addColorStop(0, 'rgb(115, 130, 118)');
+    grad.addColorStop(0.52, 'rgb(172, 188, 168)');
+    grad.addColorStop(1, 'rgb(210, 224, 200)');
   } else {
-    // Front sunlit layer: luminous bright-to-base leaf gradient centered on rgb(228, 242, 218)
-    grad.addColorStop(0, 'rgb(184, 202, 178)');
-    grad.addColorStop(0.46, 'rgb(224, 238, 212)');
-    grad.addColorStop(1, 'rgb(242, 252, 228)');
+    // Front sunlit layer: crisp base-to-tip shading from rgb(115, 130, 118) -> luminous sunlit tip rgb(236, 246, 224)
+    grad.addColorStop(0, 'rgb(115, 130, 118)');
+    grad.addColorStop(0.48, 'rgb(198, 214, 190)');
+    grad.addColorStop(1, 'rgb(236, 246, 224)');
   }
   ctx.fillStyle = grad;
   ctx.fill();
@@ -238,26 +238,26 @@ function paintLeafPath(
   // Crisp subtle edge contour so overlapping individual leaves separate cleanly
   ctx.strokeStyle =
     layer === 'back'
-      ? 'rgba(22, 38, 28, 0.34)'
+      ? 'rgba(22, 38, 28, 0.30)'
       : layer === 'mid'
-        ? 'rgba(30, 48, 36, 0.26)'
-        : 'rgba(44, 64, 46, 0.20)';
-  ctx.lineWidth = Math.max(0.95, width * 0.036);
+        ? 'rgba(30, 48, 36, 0.24)'
+        : 'rgba(42, 62, 46, 0.18)';
+  ctx.lineWidth = Math.max(0.85, width * 0.038);
   ctx.stroke();
 
   // Delicate curved central midrib highlight
   const midCurveX = curve * width * 0.42;
   const tipX = curve * width * 0.36;
   ctx.beginPath();
-  ctx.moveTo(0, -length * 0.08);
-  ctx.quadraticCurveTo(midCurveX * 0.55, -length * 0.48, tipX * 0.85, -length * 0.86);
+  ctx.moveTo(0, -length * 0.06);
+  ctx.quadraticCurveTo(midCurveX * 0.55, -length * 0.48, tipX * 0.86, -length * 0.88);
   ctx.strokeStyle =
     layer === 'back'
-      ? 'rgba(156, 172, 154, 0.16)'
+      ? 'rgba(164, 180, 160, 0.18)'
       : layer === 'mid'
-        ? 'rgba(218, 232, 206, 0.25)'
-        : 'rgba(252, 255, 242, 0.42)';
-  ctx.lineWidth = Math.max(0.9, width * 0.044);
+        ? 'rgba(222, 236, 210, 0.28)'
+        : 'rgba(250, 255, 240, 0.46)';
+  ctx.lineWidth = Math.max(0.8, width * 0.045);
   ctx.lineCap = 'round';
   ctx.stroke();
 
@@ -371,53 +371,28 @@ function drawSerratedLeaf(
   ctx.restore();
 }
 
-/** Draws a graceful woodland beech / hazel leaf with tapered shoulders, fine pointed tip, and lateral veins. */
-function drawWoodlandLeaf(
+/** Draws a subtle central sprig twig that anchors radiating slender leaves. */
+function drawSprigTwig(
   ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  angle: number,
-  length: number,
-  width: number,
-  layer: LeafLayer,
-  curve = 0
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  bendX: number
 ): void {
   ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(angle);
-
-  const tipX = curve * width * 0.32;
-  const bendX = curve * width * 0.38;
-  const trace = (): void => {
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.bezierCurveTo(
-      width * 0.60 + bendX * 0.3,
-      -length * 0.18,
-      width * 0.62 + bendX * 0.78,
-      -length * 0.60,
-      width * 0.16 + tipX * 0.88,
-      -length * 0.84
-    );
-    ctx.quadraticCurveTo(width * 0.06 + tipX * 0.96, -length * 0.92, tipX, -length);
-    ctx.quadraticCurveTo(-width * 0.06 + tipX * 0.96, -length * 0.92, -width * 0.16 + tipX * 0.88, -length * 0.84);
-    ctx.bezierCurveTo(
-      -width * 0.62 + bendX * 0.78,
-      -length * 0.60,
-      -width * 0.60 + bendX * 0.3,
-      -length * 0.18,
-      0,
-      0
-    );
-    ctx.closePath();
-  };
-
-  paintLeafPath(ctx, trace, length, width, layer, curve, true);
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.quadraticCurveTo((x0 + x1) * 0.5 + bendX, (y0 + y1) * 0.5, x1, y1);
+  ctx.strokeStyle = 'rgba(72, 86, 68, 0.72)';
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.stroke();
   ctx.restore();
 }
 
-/** Draws a 3-lobed woodland climbing-ivy leaf with crisp pointed tips. */
-function drawIvyLeaf(
+/** Draws a slender ovate-lanceolate leaf with crisp tapered shoulders and sharp pointed apex. */
+function drawSlenderOvateLeaf(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -431,19 +406,27 @@ function drawIvyLeaf(
   ctx.translate(cx, cy);
   ctx.rotate(angle);
 
-  const tipX = curve * width * 0.25;
+  const tipX = curve * width * 0.34;
+  const bendX = curve * width * 0.40;
   const trace = (): void => {
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    // Right lateral lobe
-    ctx.quadraticCurveTo(width * 0.38, -length * 0.08, width * 0.58, -length * 0.34);
-    ctx.quadraticCurveTo(width * 0.36, -length * 0.46, width * 0.24, -length * 0.56);
-    // Central pointed lobe
-    ctx.quadraticCurveTo(width * 0.20 + tipX * 0.6, -length * 0.78, tipX, -length);
-    ctx.quadraticCurveTo(-width * 0.20 + tipX * 0.6, -length * 0.78, -width * 0.24, -length * 0.56);
-    // Left lateral lobe
-    ctx.quadraticCurveTo(-width * 0.36, -length * 0.46, -width * 0.58, -length * 0.34);
-    ctx.quadraticCurveTo(-width * 0.38, -length * 0.08, 0, 0);
+    ctx.bezierCurveTo(
+      width * 0.56 + bendX * 0.30,
+      -length * 0.20,
+      width * 0.46 + bendX * 0.78,
+      -length * 0.64,
+      tipX,
+      -length
+    );
+    ctx.bezierCurveTo(
+      -width * 0.46 + bendX * 0.78,
+      -length * 0.64,
+      -width * 0.56 + bendX * 0.30,
+      -length * 0.20,
+      0,
+      0
+    );
     ctx.closePath();
   };
 
@@ -452,11 +435,11 @@ function drawIvyLeaf(
 }
 
 /**
- * Procedural 512x512 2x2 botanical leaf-sprig atlas (4 distinct 256x256 3-layer silhouettes):
- * - (0,0) Slender curved laurel / hawthorn sprig
- * - (1,0) Fine serrated bramble / wild-rose spray
- * - (0,1) Graceful woodland beech / hazel spray
- * - (1,1) Trailing climbing-ivy sprig
+ * Procedural 512x512 2x2 botanical leaf-sprig atlas (4 distinct 256x256 3-layer slender lanceolate/ovate sprigs):
+ * - (0,0) Bay laurel / privet slender lanceolate sprig (16 leaves)
+ * - (1,0) Wild-rose / finely serrated slender sprig (16 leaflets)
+ * - (0,1) Woodland slender ovate-lanceolate spray (16 leaves)
+ * - (1,1) Trailing slender pointed vine/privet sprig (15 leaves)
  */
 function getSprigTexture(): THREE.CanvasTexture {
   if (cachedSprigTexture) return cachedSprigTexture;
@@ -478,101 +461,111 @@ function getSprigTexture(): THREE.CanvasTexture {
       ctx.restore();
     };
 
-    // Quadrant (0, 0): Lush overlapping laurel / hawthorn foliage bed (16 tightly shingled ovate leaves, 3 depth layers)
+    // Quadrant (0, 0): Bay laurel / privet slender lanceolate sprig (16 slender pointed leaves, 3 depth layers)
     drawQuadrant(0, 0, (cx, cy) => {
-      // Back shaded layer (6 broad overlapping leaves filling the inner heart & lower silhouette)
-      drawPointedLeaf(ctx, cx - 26, cy + 44, -0.45, 92, 52, 'back', -0.18);
-      drawPointedLeaf(ctx, cx + 26, cy + 44, 0.42, 92, 52, 'back', 0.18);
-      drawPointedLeaf(ctx, cx - 16, cy + 20, -1.28, 86, 48, 'back', -0.22);
-      drawPointedLeaf(ctx, cx + 16, cy + 20, 1.24, 86, 48, 'back', 0.22);
-      drawPointedLeaf(ctx, cx - 18, cy - 16, -2.28, 82, 46, 'back', -0.16);
-      drawPointedLeaf(ctx, cx + 18, cy - 16, 2.24, 82, 46, 'back', 0.16);
+      drawSprigTwig(ctx, cx, cy + 56, cx + 2, cy - 34, -5);
 
-      // Mid layer (5 dense curved leaves bridging the center & casting depth shadows)
-      drawPointedLeaf(ctx, cx - 4, cy + 48, -0.06, 94, 50, 'mid', -0.14);
-      drawPointedLeaf(ctx, cx - 28, cy + 28, -0.78, 86, 46, 'mid', -0.20);
-      drawPointedLeaf(ctx, cx + 28, cy + 28, 0.76, 86, 46, 'mid', 0.20);
-      drawPointedLeaf(ctx, cx - 22, cy - 6, -1.76, 78, 44, 'mid', -0.18);
-      drawPointedLeaf(ctx, cx + 22, cy - 6, 1.72, 78, 44, 'mid', 0.18);
+      // Back shaded layer (6 slender radiating leaves)
+      drawPointedLeaf(ctx, cx - 10, cy + 44, -0.78, 82, 32, 'back', -0.22);
+      drawPointedLeaf(ctx, cx + 10, cy + 44, 0.76, 82, 32, 'back', 0.22);
+      drawPointedLeaf(ctx, cx - 14, cy + 16, -1.42, 78, 30, 'back', -0.24);
+      drawPointedLeaf(ctx, cx + 14, cy + 16, 1.38, 78, 30, 'back', 0.24);
+      drawPointedLeaf(ctx, cx - 12, cy - 12, -2.18, 70, 28, 'back', -0.18);
+      drawPointedLeaf(ctx, cx + 12, cy - 12, 2.14, 70, 28, 'back', 0.18);
 
-      // Front sunlit layer (5 crisp pointed leaves overlapping the crown & heart)
-      drawPointedLeaf(ctx, cx - 18, cy + 32, -0.34, 84, 42, 'front', -0.18);
-      drawPointedLeaf(ctx, cx + 18, cy + 30, 0.32, 84, 42, 'front', 0.18);
-      drawPointedLeaf(ctx, cx + 2, cy + 16, 0.04, 88, 44, 'front', 0.12);
-      drawPointedLeaf(ctx, cx - 24, cy + 8, -1.04, 74, 38, 'front', -0.20);
-      drawPointedLeaf(ctx, cx + 24, cy + 8, 1.02, 74, 38, 'front', 0.20);
+      // Mid layer (5 crisp radiating lanceolate leaves)
+      drawPointedLeaf(ctx, cx - 6, cy + 36, -0.44, 84, 30, 'mid', -0.18);
+      drawPointedLeaf(ctx, cx + 6, cy + 36, 0.42, 84, 30, 'mid', 0.18);
+      drawPointedLeaf(ctx, cx - 12, cy + 6, -1.06, 76, 28, 'mid', -0.22);
+      drawPointedLeaf(ctx, cx + 12, cy + 6, 1.04, 76, 28, 'mid', 0.22);
+      drawPointedLeaf(ctx, cx, cy - 18, 3.08, 66, 26, 'mid', 0.14);
+
+      // Front sunlit layer (5 luminous pointed crown leaves)
+      drawPointedLeaf(ctx, cx - 2, cy + 28, -0.16, 84, 28, 'front', -0.16);
+      drawPointedLeaf(ctx, cx + 4, cy + 26, 0.22, 82, 28, 'front', 0.16);
+      drawPointedLeaf(ctx, cx - 10, cy + 10, -0.72, 74, 26, 'front', -0.20);
+      drawPointedLeaf(ctx, cx + 10, cy + 10, 0.70, 74, 26, 'front', 0.20);
+      drawPointedLeaf(ctx, cx + 1, cy - 6, 0.03, 76, 26, 'front', 0.12);
     });
 
-    // Quadrant (1, 0): Dense serrated bramble / wild-rose cluster (15 tightly overlapped serrated leaves, 3 depth layers)
+    // Quadrant (1, 0): Wild-rose / finely serrated slender sprig (16 slender pointed leaflets, 3 depth layers)
     drawQuadrant(cell, 0, (cx, cy) => {
-      // Back shaded layer (5 broad overlapping serrated leaves filling the core)
-      drawSerratedLeaf(ctx, cx - 24, cy + 44, -0.44, 90, 56, 'back', -0.16);
-      drawSerratedLeaf(ctx, cx + 24, cy + 44, 0.40, 90, 56, 'back', 0.16);
-      drawSerratedLeaf(ctx, cx - 16, cy + 16, -1.32, 84, 52, 'back', -0.20);
-      drawSerratedLeaf(ctx, cx + 16, cy + 16, 1.28, 84, 52, 'back', 0.20);
-      drawSerratedLeaf(ctx, cx, cy - 20, 3.08, 80, 50, 'back', 0.12);
+      drawSprigTwig(ctx, cx - 2, cy + 56, cx + 4, cy - 32, 6);
 
-      // Mid layer (5 staggered overlapping leaflets)
-      drawSerratedLeaf(ctx, cx - 2, cy + 46, -0.04, 92, 54, 'mid', -0.12);
-      drawSerratedLeaf(ctx, cx - 26, cy + 26, -0.82, 82, 48, 'mid', -0.18);
-      drawSerratedLeaf(ctx, cx + 26, cy + 26, 0.80, 82, 48, 'mid', 0.18);
-      drawSerratedLeaf(ctx, cx - 20, cy - 10, -1.86, 76, 46, 'mid', -0.16);
-      drawSerratedLeaf(ctx, cx + 20, cy - 10, 1.82, 76, 46, 'mid', 0.16);
+      // Back shaded layer (6 radiating slender serrated leaflets)
+      drawSerratedLeaf(ctx, cx - 10, cy + 44, -0.82, 80, 34, 'back', -0.20);
+      drawSerratedLeaf(ctx, cx + 10, cy + 44, 0.78, 80, 34, 'back', 0.20);
+      drawSerratedLeaf(ctx, cx - 14, cy + 14, -1.48, 76, 32, 'back', -0.22);
+      drawSerratedLeaf(ctx, cx + 14, cy + 14, 1.44, 76, 32, 'back', 0.22);
+      drawSerratedLeaf(ctx, cx - 10, cy - 14, -2.22, 68, 30, 'back', -0.16);
+      drawSerratedLeaf(ctx, cx + 10, cy - 14, 2.18, 68, 30, 'back', 0.16);
 
-      // Front sunlit layer (5 crisp serrated crown leaves)
-      drawSerratedLeaf(ctx, cx - 16, cy + 30, -0.32, 82, 46, 'front', -0.16);
-      drawSerratedLeaf(ctx, cx + 16, cy + 30, 0.30, 82, 46, 'front', 0.16);
-      drawSerratedLeaf(ctx, cx, cy + 12, 0.02, 86, 48, 'front', 0.10);
-      drawSerratedLeaf(ctx, cx - 22, cy + 4, -1.08, 72, 42, 'front', -0.18);
-      drawSerratedLeaf(ctx, cx + 22, cy + 4, 1.06, 72, 42, 'front', 0.18);
+      // Mid layer (5 staggered slender serrated leaflets)
+      drawSerratedLeaf(ctx, cx - 6, cy + 36, -0.46, 82, 32, 'mid', -0.16);
+      drawSerratedLeaf(ctx, cx + 6, cy + 34, 0.44, 82, 32, 'mid', 0.16);
+      drawSerratedLeaf(ctx, cx - 12, cy + 4, -1.10, 74, 30, 'mid', -0.20);
+      drawSerratedLeaf(ctx, cx + 12, cy + 4, 1.08, 74, 30, 'mid', 0.20);
+      drawSerratedLeaf(ctx, cx, cy - 18, 3.10, 64, 28, 'mid', -0.12);
+
+      // Front sunlit layer (5 crisp serrated crown leaflets)
+      drawSerratedLeaf(ctx, cx - 3, cy + 28, -0.20, 80, 30, 'front', -0.14);
+      drawSerratedLeaf(ctx, cx + 5, cy + 26, 0.24, 78, 30, 'front', 0.14);
+      drawSerratedLeaf(ctx, cx - 10, cy + 8, -0.76, 72, 28, 'front', -0.18);
+      drawSerratedLeaf(ctx, cx + 10, cy + 8, 0.74, 72, 28, 'front', 0.18);
+      drawSerratedLeaf(ctx, cx, cy - 8, 0.02, 74, 28, 'front', 0.10);
     });
 
-    // Quadrant (0, 1): Lush woodland beech / hazel foliage bed (15 broad overlapping leaves, 3 depth layers)
+    // Quadrant (0, 1): Woodland slender ovate-lanceolate spray (16 crisp tapered pointed leaves, 3 depth layers)
     drawQuadrant(0, cell, (cx, cy) => {
-      // Back shaded layer (5 broad leaves sealing the interior)
-      drawWoodlandLeaf(ctx, cx - 24, cy + 42, -0.46, 92, 60, 'back', -0.16);
-      drawWoodlandLeaf(ctx, cx + 24, cy + 42, 0.42, 92, 60, 'back', 0.16);
-      drawWoodlandLeaf(ctx, cx - 14, cy + 16, -1.30, 84, 56, 'back', -0.18);
-      drawWoodlandLeaf(ctx, cx + 14, cy + 16, 1.26, 84, 56, 'back', 0.18);
-      drawWoodlandLeaf(ctx, cx, cy - 18, 3.06, 82, 54, 'back', -0.10);
+      drawSprigTwig(ctx, cx + 2, cy + 56, cx - 3, cy - 34, -4);
 
-      // Mid layer (5 dense shingled woodland leaves)
-      drawWoodlandLeaf(ctx, cx - 4, cy + 46, -0.05, 94, 58, 'mid', 0.12);
-      drawWoodlandLeaf(ctx, cx - 26, cy + 24, -0.84, 82, 52, 'mid', -0.16);
-      drawWoodlandLeaf(ctx, cx + 26, cy + 24, 0.80, 82, 52, 'mid', 0.16);
-      drawWoodlandLeaf(ctx, cx - 18, cy - 8, -1.84, 78, 50, 'mid', -0.14);
-      drawWoodlandLeaf(ctx, cx + 18, cy - 8, 1.80, 78, 50, 'mid', 0.14);
+      // Back shaded layer (6 slender ovate leaves)
+      drawSlenderOvateLeaf(ctx, cx - 10, cy + 42, -0.76, 82, 36, 'back', -0.18);
+      drawSlenderOvateLeaf(ctx, cx + 10, cy + 42, 0.74, 82, 36, 'back', 0.18);
+      drawSlenderOvateLeaf(ctx, cx - 14, cy + 14, -1.40, 76, 34, 'back', -0.20);
+      drawSlenderOvateLeaf(ctx, cx + 14, cy + 14, 1.38, 76, 34, 'back', 0.20);
+      drawSlenderOvateLeaf(ctx, cx - 12, cy - 14, -2.16, 68, 30, 'back', -0.16);
+      drawSlenderOvateLeaf(ctx, cx + 12, cy - 14, 2.12, 68, 30, 'back', 0.16);
 
-      // Front sunlit layer (5 luminous veined crown leaves)
-      drawWoodlandLeaf(ctx, cx - 16, cy + 28, -0.34, 84, 50, 'front', -0.14);
-      drawWoodlandLeaf(ctx, cx + 16, cy + 28, 0.30, 84, 50, 'front', 0.14);
-      drawWoodlandLeaf(ctx, cx + 2, cy + 12, 0.04, 86, 52, 'front', -0.08);
-      drawPointedLeaf(ctx, cx - 22, cy + 6, -1.04, 74, 40, 'front', -0.18);
-      drawPointedLeaf(ctx, cx + 22, cy + 6, 1.00, 74, 40, 'front', 0.18);
+      // Mid layer (5 gracefully fanned ovate-lanceolate leaves)
+      drawSlenderOvateLeaf(ctx, cx - 6, cy + 34, -0.42, 84, 34, 'mid', -0.16);
+      drawSlenderOvateLeaf(ctx, cx + 6, cy + 34, 0.40, 84, 34, 'mid', 0.16);
+      drawSlenderOvateLeaf(ctx, cx - 12, cy + 4, -1.04, 74, 32, 'mid', -0.18);
+      drawSlenderOvateLeaf(ctx, cx + 12, cy + 4, 1.02, 74, 32, 'mid', 0.18);
+      drawSlenderOvateLeaf(ctx, cx, cy - 18, 3.06, 66, 28, 'mid', 0.12);
+
+      // Front sunlit layer (5 luminous pointed crown leaves)
+      drawSlenderOvateLeaf(ctx, cx - 3, cy + 26, -0.18, 82, 32, 'front', -0.14);
+      drawSlenderOvateLeaf(ctx, cx + 4, cy + 24, 0.20, 80, 32, 'front', 0.14);
+      drawPointedLeaf(ctx, cx - 10, cy + 8, -0.72, 72, 26, 'front', -0.18);
+      drawPointedLeaf(ctx, cx + 10, cy + 8, 0.70, 72, 26, 'front', 0.18);
+      drawPointedLeaf(ctx, cx + 1, cy - 8, 0.04, 74, 28, 'front', -0.10);
     });
 
-    // Quadrant (1, 1): Dense trailing woodland ivy cluster (15 overlapping lobed & ovate leaves, 3 depth layers)
+    // Quadrant (1, 1): Trailing slender pointed vine / privet sprig (15 crisp lanceolate/ovate leaves, 3 depth layers)
     drawQuadrant(cell, cell, (cx, cy) => {
-      // Back shaded layer (5 broad ivy & pointed leaves filling the center)
-      drawIvyLeaf(ctx, cx - 24, cy + 42, -0.44, 90, 62, 'back', -0.14);
-      drawIvyLeaf(ctx, cx + 24, cy + 42, 0.42, 90, 62, 'back', 0.14);
-      drawIvyLeaf(ctx, cx - 14, cy + 16, -1.30, 84, 58, 'back', -0.16);
-      drawIvyLeaf(ctx, cx + 14, cy + 16, 1.26, 84, 58, 'back', 0.16);
-      drawPointedLeaf(ctx, cx, cy - 18, 3.06, 82, 48, 'back', 0.12);
+      drawSprigTwig(ctx, cx - 4, cy + 56, cx + 6, cy - 36, 7);
 
-      // Mid layer (5 lush overlapping ivy leaves)
-      drawIvyLeaf(ctx, cx - 2, cy + 46, -0.04, 92, 60, 'mid', 0.10);
-      drawPointedLeaf(ctx, cx - 26, cy + 24, -0.82, 82, 46, 'mid', -0.18);
-      drawPointedLeaf(ctx, cx + 26, cy + 24, 0.80, 82, 46, 'mid', 0.18);
-      drawIvyLeaf(ctx, cx - 18, cy - 8, -1.84, 76, 54, 'mid', -0.14);
-      drawIvyLeaf(ctx, cx + 18, cy - 8, 1.80, 76, 54, 'mid', 0.14);
+      // Back shaded layer (5 radiating slender pointed leaves)
+      drawPointedLeaf(ctx, cx - 10, cy + 44, -0.84, 80, 32, 'back', -0.20);
+      drawPointedLeaf(ctx, cx + 10, cy + 42, 0.78, 80, 32, 'back', 0.20);
+      drawSlenderOvateLeaf(ctx, cx - 14, cy + 14, -1.46, 76, 32, 'back', -0.22);
+      drawSlenderOvateLeaf(ctx, cx + 14, cy + 14, 1.42, 76, 32, 'back', 0.22);
+      drawPointedLeaf(ctx, cx, cy - 16, 3.04, 68, 28, 'back', 0.16);
 
-      // Front sunlit layer (5 crisp overlapping ivy & ovate crown leaves)
-      drawIvyLeaf(ctx, cx - 14, cy + 28, -0.30, 84, 54, 'front', -0.12);
-      drawIvyLeaf(ctx, cx + 16, cy + 26, 0.32, 82, 52, 'front', 0.12);
-      drawIvyLeaf(ctx, cx, cy + 10, 0.04, 84, 56, 'front', -0.08);
-      drawPointedLeaf(ctx, cx - 22, cy + 6, -1.02, 72, 38, 'front', -0.16);
-      drawPointedLeaf(ctx, cx + 22, cy + 6, 1.00, 72, 38, 'front', 0.16);
+      // Mid layer (5 crisp overlapping lanceolate leaves)
+      drawSlenderOvateLeaf(ctx, cx - 6, cy + 36, -0.46, 82, 32, 'mid', -0.16);
+      drawSlenderOvateLeaf(ctx, cx + 6, cy + 34, 0.44, 82, 32, 'mid', 0.16);
+      drawPointedLeaf(ctx, cx - 12, cy + 2, -1.12, 74, 28, 'mid', -0.20);
+      drawPointedLeaf(ctx, cx + 12, cy + 2, 1.08, 74, 28, 'mid', 0.20);
+      drawPointedLeaf(ctx, cx - 4, cy - 16, -2.12, 64, 26, 'mid', -0.16);
+
+      // Front sunlit layer (5 luminous pointed crown leaves)
+      drawPointedLeaf(ctx, cx - 2, cy + 28, -0.18, 82, 28, 'front', -0.14);
+      drawPointedLeaf(ctx, cx + 5, cy + 26, 0.24, 80, 28, 'front', 0.14);
+      drawSlenderOvateLeaf(ctx, cx - 10, cy + 6, -0.74, 72, 28, 'front', -0.18);
+      drawSlenderOvateLeaf(ctx, cx + 10, cy + 6, 0.72, 72, 28, 'front', 0.18);
+      drawPointedLeaf(ctx, cx + 2, cy - 10, 0.06, 74, 26, 'front', 0.12);
     });
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -759,10 +752,15 @@ function collectFoundationLobes(
     const basePhase = random();
     const hasBlooms = random() < profile.bloomChance;
     const vineProb = preferCorner ? profile.vineChanceCorner : profile.vineChanceWall;
-    const growVines = wallDist < 0.85 && canClimbWall(x, z) && random() < vineProb;
-    const [nx, nz] = wallGradient(away, x, z);
+    const [nx, nz, gLen] = wallGradient(away, x, z);
     const tx = -nz;
     const tz = nx;
+    // Reject thin porch posts and sharp isolated corners: only grow vines on continuous masonry/timber walls
+    const continuousWall =
+      gLen >= 0.35 &&
+      Math.abs(away(x + tx * 0.45, z + tz * 0.45) - wallDist) < 0.18 &&
+      Math.abs(away(x - tx * 0.45, z - tz * 0.45) - wallDist) < 0.18;
+    const growVines = wallDist < 0.38 && continuousWall && canClimbWall(x, z) && random() < vineProb;
 
     for (let p = 0; p < puffCount; p += 1) {
       let lx = x;
@@ -779,6 +777,8 @@ function collectFoundationLobes(
         lz = z + tz * along + nz * out;
         const subWall = away(lx, lz);
         if (subWall < 0.12 || (subWall > 0.78 && toStreet(lx, lz) < 2.05)) continue;
+        // Never let flanking puffs spill in front of the central arched doorway
+        if (Math.hypot(lx, lz) < plan.plaza - 0.8 && Math.abs(lx) < 2.15 && Math.abs(lz) > 0.4) continue;
       }
 
       // Pair a taller sculpted anchor shrub with flanking cushions and low bridging greenery along the masonry base
@@ -812,8 +812,8 @@ function collectFoundationLobes(
         tint: Math.min(1, Math.max(0, baseTint + (random() - 0.5) * 0.22)),
         shadeBias: 1.0,
         phase: (basePhase + random() * 0.18) % 1,
-        cards: Math.round(68 + radius * 56),
-        cardScale: [0.23, 0.37],
+        cards: Math.round(84 + radius * 64),
+        cardScale: [0.16, 0.26],
         blooms: hasBlooms && (p === 0 || random() < 0.65),
         vineAnchor: p === 0 && growVines && canClimbWall(lx, lz) ? { x: lx, z: lz, groundY } : undefined
       });
@@ -862,8 +862,8 @@ function collectFoundationLobes(
   const plazaScan = Math.min(plan.plaza, 18);
   const plazaCandidates = collectWallCandidates(0, 0, plazaScan, 0.56, (x, z) => {
     if (Math.hypot(x, z) >= plan.plaza - 0.8) return true;
-    // Keep the arched central doorway clear while allowing lush bushes on the flanking stone piers & corners
-    return Math.abs(x) < 1.35 && Math.abs(z) > 0.5;
+    // Keep the arched central doorway welcoming and clear while allowing lush bushes to frame both sides
+    return Math.abs(x) < 2.35 && Math.abs(z) > 0.4;
   });
   const plazaTarget = Math.max(12, Math.round(20 * greenery));
   let plazaPlaced = 0;
@@ -1114,11 +1114,11 @@ export class Bushes {
 
       for (let h = startHeight; h <= maxHeight; h += stepY) {
         const [nx, nz, gLen] = wallGradient(order.away, vx, vz);
-        if (gLen < 0.2) break;
+        if (gLen < 0.35) break;
 
         // Project tightly onto ~10cm off the wall surface so vines hug masonry & timber
         const wallDist = order.away(vx, vz);
-        if (wallDist > 0.95) break;
+        if (wallDist > 0.45) break;
         if (order.plan.props.some((prop) => Math.hypot(prop.x - vx, prop.z - vz) < 1.8)) break;
         const targetDist = 0.10;
         vx -= nx * (wallDist - targetDist);
@@ -1132,9 +1132,9 @@ export class Bushes {
         vx += tx * lateral;
         vz += tz * lateral;
 
-        // Re-snap after tangential step so corners stay snug
+        // Re-snap after tangential step so corners stay snug and never float off thin posts
         const snappedDist = order.away(vx, vz);
-        if (snappedDist < 0.02 || snappedDist > 0.65) break;
+        if (snappedDist < 0.02 || snappedDist > 0.35) break;
         vx -= nx * (snappedDist - targetDist);
         vz -= nz * (snappedDist - targetDist);
 
@@ -1233,18 +1233,14 @@ export class Bushes {
         const lny = jy / nLen;
         const lnz = jz / nLen;
 
-        const coreBoost = isInnerCore ? 1.22 : 1.0;
+        const coreBoost = isInnerCore ? 1.12 : 1.0;
         const scale = (minS + random() * (maxS - minS)) * coreBoost * (0.94 + random() * 0.18);
         const roll = random() * Math.PI * 2;
 
-        // Inner core cards stay in deep rich mossy woodland core tone (radialDepth 0.0..0.32); outer shell shades 0.36..1.0
+        // Smooth continuous radial & vertical depth ramp from inner core (rFrac 0.28..0.58) into outer shell (0.58..1.02)
         const verticalAO = Math.max(0, Math.min(1, (ny + 0.34) / 1.34));
-        const radialDepth = isInnerCore
-          ? Math.max(0, Math.min(0.32, ((rFrac - 0.28) / 0.30) * 0.32))
-          : Math.max(0.36, Math.min(1.0, 0.36 + ((rFrac - 0.58) / 0.44) * 0.64));
-        const heightAO = isInnerCore
-          ? Math.max(0.06, Math.min(0.45, verticalAO * 0.48 + radialDepth * 0.52))
-          : Math.max(0.22, Math.min(1.0, verticalAO * 0.60 + radialDepth * 0.40));
+        const radialDepth = Math.max(0, Math.min(1.0, (rFrac - 0.28) / 0.74));
+        const heightAO = Math.max(0.16, Math.min(1.0, verticalAO * 0.52 + radialDepth * 0.48));
         const tint = Math.max(0, Math.min(1, lobe.tint + (random() - 0.5) * 0.14));
 
         leafCenters.set([px, py, pz, scale], cardIndex * 4);
@@ -1455,11 +1451,11 @@ export class Bushes {
     const wrapSun = pow(clamp(dot(lobeNormal, this.sunDirection).mul(0.5).add(0.5), float(0), float(1)), float(1.12));
     const upperCrown = smoothstep(0.08, 0.92, lobeNormal.y);
     const coreDepth = clamp(radialDepth.mul(0.65).add(heightAO.mul(0.35)), float(0), float(1));
-    const volumeAO = mix(float(0.36).sub(this.coreDarken), float(1.04), coreDepth);
+    const volumeAO = mix(float(0.44).sub(this.coreDarken), float(1.04), coreDepth);
     const perimeterFactor = smoothstep(float(0.88), float(0.62), shadeBias);
 
     // Living deep woodland moss-emerald & forest-olive ramp (derived from woods[0] & grass[0], gently warmed toward grass[1])
-    const coreShadowCol = this.shadeCol.rgb.mul(mix(vec3(0.48, 0.58, 0.53), vec3(0.58, 0.68, 0.59), tint));
+    const coreShadowCol = this.shadeCol.rgb.mul(mix(vec3(0.58, 0.72, 0.63), vec3(0.66, 0.80, 0.68), tint));
     const shadowCol = mix(this.shadeCol.rgb, this.grassDarkCol.rgb, float(0.28).add(tint.mul(0.14))).mul(vec3(0.84, 0.95, 0.86));
     const midCol = mix(this.shadeCol.rgb, this.grassDarkCol.rgb, float(0.55).add(tint.mul(0.14))).mul(vec3(0.92, 1.06, 0.90));
     const warmOliveTip = this.grassLightCol.rgb.mul(vec3(0.82, 0.95, 0.76));
@@ -1472,8 +1468,8 @@ export class Bushes {
       .mul(mix(float(1.0), float(0.24), perimeterFactor));
     const surfaceCol = mix(shadeToMid, sunlitTopCol, topMask);
 
-    const sunShade = mix(float(0.48), float(1.24), wrapSun);
-    const sculptedCol = mix(coreShadowCol, surfaceCol, smoothstep(0.14, 0.70, coreDepth)).mul(volumeAO).mul(sunShade);
+    const sunShade = mix(float(0.56), float(1.22), wrapSun);
+    const sculptedCol = mix(coreShadowCol, surfaceCol, smoothstep(0.04, 0.72, coreDepth)).mul(volumeAO).mul(sunShade);
 
     // Crisp leaf-over-leaf tonal variation tuned so adjacent cards blend smoothly without harsh card-to-card faceting
     const leafDetail = mix(vec3(0.72, 0.78, 0.74), vec3(1.11, 1.11, 1.04), sprig.rgb);
@@ -1502,7 +1498,9 @@ export class Bushes {
     const outerSunlit = outerShellMask.mul(smoothstep(0.22, 0.86, wrapSun));
     const grazingCrown = upperCrown.mul(outerShellMask).mul(smoothstep(0.22, 0.86, wrapSun));
     const leafTranslucency = mix(float(0.42), float(1.20), sprig.g);
-    const shadowBounce = this.shadeCol.rgb.mul(float(0.15).mul(mix(float(1.0), float(0.28), wrapSun)).mul(shadeBias));
+    const shadowBounce = this.shadeCol.rgb
+      .mul(vec3(0.86, 1.08, 0.92))
+      .mul(float(0.16).mul(mix(float(1.0), float(0.30), wrapSun)).mul(shadeBias));
     const warmMossSSS = mix(sunlitTopCol, this.grassLightCol.rgb.mul(vec3(1.14, 1.10, 0.72)), float(0.48));
     const sssIntensity = clamp(
       outerSunlit.mul(backlit.mul(0.26).add(rimGrazing.mul(0.14))).add(grazingCrown.mul(0.16)),

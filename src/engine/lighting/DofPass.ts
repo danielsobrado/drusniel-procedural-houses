@@ -7,10 +7,12 @@ import type { LabStage } from '../LabStage';
 const DEFAULT_FOCUS_DISTANCE = 26;
 const MIN_FOCUS_DISTANCE = 4;
 const MAX_FOCUS_DISTANCE = 120;
-/** World-unit depth falloff: keeps the focal cottage and midground crisp while softening distant trees into bokeh. */
-const FOCAL_LENGTH = 16;
-/** Unitless bokeh radius tuned for a tasteful, painterly storybook shallow DoF. */
-const BOKEH_SCALE = 2.8;
+/** World-unit depth falloff: keeps foreground meadow, wildflowers, and focal cottage crisp while softening distant trees (20m+ behind) into bokeh. */
+const FOCAL_LENGTH = 26;
+/** Unitless bokeh radius tuned for painterly watercolor background bokeh without blurring foreground flora. */
+const BOKEH_SCALE = 2.1;
+/** Slight closer focus bias so the sharp depth zone spans from foreground wildflowers through the entire focal cottage. */
+const FOCUS_DISTANCE_BIAS = 0.86;
 
 export interface DofPassHandle {
   render(): void;
@@ -39,7 +41,7 @@ export function dofPass(stage: LabStage): DofPassHandle {
     const saved: Record<string, unknown> = {};
     const render = (): void => {
       const distance = stage.camera.position.distanceTo(stage.controls.target);
-      focusDistance.value = Math.min(MAX_FOCUS_DISTANCE, Math.max(MIN_FOCUS_DISTANCE, distance));
+      focusDistance.value = Math.min(MAX_FOCUS_DISTANCE, Math.max(MIN_FOCUS_DISTANCE, distance * FOCUS_DISTANCE_BIAS));
       savePassState(stage, saved);
       try {
         pipeline.render();
