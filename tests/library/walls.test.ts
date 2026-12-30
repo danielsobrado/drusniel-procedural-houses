@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHouseWallSegments, pushOutOfWalls } from '../../src/library/collision';
 import {
-  addWallPoint, carveWalls, drawWall, generateWall, levelWallTop, moveWall, moveWallPoint, openWall, parseWalls, raiseWall, removeWallPoint,
+  addWallPoint, buildWallPiece, carveWalls, drawWall, generateWall, levelWallTop, moveWall, moveWallPoint, openWall, parseWalls, planWall, raiseWall, removeWallPoint,
   sampleWallGround, serializeWalls, snapWallPoint, wallCrossesItself, wallHeightAt, wallLength, wallParts, withWallLook, WALL_STYLES, type Wall
 } from '../../src/library/walls/index';
 import { createWallBuilder, createWallObject, exportWallsGlb, wallTriangles } from '../../src/library/three/index';
@@ -45,6 +45,18 @@ describe('building walls', () => {
       expect(positions.every(Number.isFinite)).toBe(true);
       expect(Math.max(...indices)).toBeLessThan(positions.length / 3);
     }
+  });
+
+  it('builds one piece as it builds them all', () => {
+    const wall = straight(), whole = generateWall(wall);
+    const planned = planWall(wall, { maxModuleLength: 6 }).modules;
+    expect(planned.map(({ id }) => id)).toEqual(whole.pieces.map(({ id }) => id));
+    planned.forEach(({ placements, pathInterval, frame: { origin: [x, z] } }, index) => {
+      const { meshes } = buildWallPiece({ record: wall, placements, moduleOrigin: { x, z }, pathInterval, lodBand: 'near', includeGrowth: true });
+      const corners = (sum: number, mesh: (typeof meshes)[number]) => sum + (mesh.index ?? (mesh.attributes.position as { array: Float32Array }).array).length / (mesh.index ? 1 : 3);
+      const indices = whole.pieces[index]?.parts?.reduce((sum, part) => sum + part.indices.length, 0);
+      expect(meshes.reduce(corners, 0)).toBe(indices);
+    });
   });
 
   it('builds the same stones twice, and again only what an edit touched', () => {

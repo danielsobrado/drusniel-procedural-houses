@@ -1,11 +1,10 @@
-import { buildConstructionGeometry } from '../../kernel/construction/compile/buildConstructionGeometry.js';
 import { createConstructionGroundPatch } from '../../kernel/construction/compile/ConstructionGroundPatch.js';
 import { weldGeometry } from '../../kernel/weldGeometry.js';
-import { planConstruction } from '../../kernel/construction/planning/ConstructionPlanner.js';
 import type { HouseBounds, HouseLevel, HousePart, HouseSlot } from '../HouseMesh';
 import type { Wall } from './Wall';
 import { findStones } from './stones';
 import { wallLine } from './wallCurve';
+import { buildWallPiece, planWall, type WallBand, type WallPieceMesh } from './wallPieces';
 
 /**
  * Heights of the land under a wall, as plain data. Rows run towards +z: `values[row * width + column]` is the height at
@@ -57,24 +56,9 @@ export interface GenerateWallOptions {
   readonly ground?: WallGround | null;
 }
 
-interface PlannedModule {
-  readonly id: string;
-  readonly contentHash: string;
-  readonly placements: readonly unknown[];
-  readonly pathInterval: readonly [number, number];
-  readonly frame: { readonly origin: readonly [number, number] };
-}
-
-interface EncodedMesh {
-  readonly attributes: Readonly<Record<string, { readonly array: Float32Array }>>;
-  /** Null when every corner has a vertex of its own. */
-  readonly index: Uint16Array | Uint32Array | null;
-  readonly userData: { readonly constructionMaterialSlot: string };
-}
-
 /** Short pieces make an edit quick; long ones make fewer draw calls. */
 const PIECE_LENGTH = 6;
-const BANDS: Readonly<Record<HouseLevel, string>> = { near: 'near', street: 'near', middle: 'middle', far: 'coarse' };
+const BANDS: Readonly<Record<HouseLevel, WallBand>> = { near: 'near', street: 'near', middle: 'middle', far: 'coarse' };
 const SLOTS: Readonly<Record<string, HouseSlot>> = { stone: 'stone', mortar: 'mortar', growth: 'foliage' };
 
 /** Reads the land under a wall and round it. */
@@ -93,7 +77,7 @@ function groundKey(ground: WallGround | null): string {
   return `${ground.minX},${ground.minZ},${ground.tileSize},${hash >>> 0}`;
 }
 
-function partOf({ attributes, index, userData }: EncodedMesh, [x, z]: readonly [number, number]): HousePart {
+function partOf({ attributes, index, userData }: WallPieceMesh, [x, z]: readonly [number, number]): HousePart {
   const positions = (attributes.position as { array: Float32Array }).array;
   // Pieces are built round their own middle. In one frame, moss and dirt run on across their seams.
   for (let i = 0; i < positions.length; i += 3) {
@@ -122,11 +106,7 @@ function partOf({ attributes, index, userData }: EncodedMesh, [x, z]: readonly [
 
 export function generateWall(wall: Wall, { level = 'near', known = new Set(), ground = null }: GenerateWallOptions = {}): WallMesh {
   const started = performance.now();
-  const plan = planConstruction(wall, { maxModuleLength: PIECE_LENGTH }) as unknown as {
-    readonly modules: readonly PlannedModule[];
-    readonly totalLength: number;
-    readonly stats: { readonly stoneCount: number; readonly overBudget: boolean };
-  };
+  const plan = planWall(wall, { maxModuleLength: PIECE_LENGTH });
   const suffix = `${level}|${wall.style.growth ?? 'auto'}|${groundKey(ground)}`;
   const min: [number, number, number] = [Infinity, 0, Infinity];
   const max: [number, number, number] = [-Infinity, 0, -Infinity];
@@ -143,7 +123,7 @@ export function generateWall(wall: Wall, { level = 'near', known = new Set(), gr
     const key = `${module.contentHash}|${suffix}`;
     if (known.has(key)) return { id: module.id, key, parts: null };
     const [x, z] = module.frame.origin;
-    const { meshes } = buildConstructionGeometry({
+    const { meshes } = buildWallPiece({
       record: wall,
       placements: module.placements,
       moduleOrigin: { x, z },
@@ -151,7 +131,7 @@ export function generateWall(wall: Wall, { level = 'near', known = new Set(), gr
       lodBand: BANDS[level],
       includeGrowth: level === 'near',
       groundPatch: ground
-    }) as unknown as { meshes: readonly EncodedMesh[] };
+    });
     const parts = meshes.map((mesh) => partOf(mesh, module.frame.origin));
     triangles += parts.reduce((sum, { indices }) => sum + indices.length / 3, 0);
     return { id: module.id, key, parts };

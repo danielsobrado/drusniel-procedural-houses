@@ -402,6 +402,7 @@ A builder with a `store` keeps houses between visits. An app with a cache of its
 - `houseKey(serializeHouseRecipe(recipe), level, components, interior)` changes with everything that decides a house's mesh.
 - `GENERATOR_VERSION` is the part of it that names the generators. It changes only when they do, not with every release.
 - `WALL_GENERATOR_VERSION` from `./walls` does the same for `generateWall`.
+- An app that streams its walls can take the two halves of `generateWall` from `./walls`: `planWall` lists the pieces and `buildWallPiece` makes one in the detail its distance asks for.
 
 ## Pieces of your own beside the houses
 

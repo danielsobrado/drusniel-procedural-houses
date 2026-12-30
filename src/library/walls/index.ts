@@ -16,6 +16,10 @@ export {
   type GenerateWallOptions, type WallGround, type WallMesh, type WallPiece, type WallStats
 } from './generateWall';
 export {
+  buildWallPiece, planWall,
+  type WallBand, type WallPieceGeometry, type WallPieceMesh, type WallPiecePlan, type WallPieceRequest, type WallPlanPiece
+} from './wallPieces';
+export {
   drawPath, normalizePath, pathLine, withPathLine, WALL_PATH_LIMITS, type PinnedCrossing, type ShutCrossing, type WallPath
 } from './wallPath';
 export {
