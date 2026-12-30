@@ -247,12 +247,13 @@ export function moveOpening(recipe: HouseRecipe, input: HouseEditsInput, key: st
   // The frames of village houses are never lower than this.
   const least = host.merges ? heights[0]! : Math.max(heights[0]!, 0.3 + width / 2);
   const toDoor = !originalDoor && storey === 0 && asked.foot <= floor + DOOR_SNAP;
+  const headroom = storey < host.tops.length - 1 ? 0.38 : 0.25;
   const height = originalDoor
     ? own.y1 - own.y0
     : toDoor
       ? clamp(Math.max(asked.height, 1.9), [1.55, Math.max(1.55, ceiling - floor - 0.18)])
-      : clamp(asked.height, [least, Math.max(least, Math.min(heights[1]!, ceiling - floor - sill - 0.25))]);
-  const foot = originalDoor ? own.y0 : toDoor ? floor : clamp(asked.foot, [floor + sill, ceiling - 0.25 - height]);
+      : clamp(asked.height, [least, Math.max(least, Math.min(heights[1]!, ceiling - floor - sill - headroom))]);
+  const foot = originalDoor ? own.y0 : toDoor ? floor : clamp(asked.foot, [floor + sill, Math.max(floor + sill, ceiling - headroom - height)]);
   const far = half - width / 2;
   const builtExtensions = settled(hosts, edits.extensions);
   const solidWalls = solids(host, builtExtensions, own, foot, foot + height).map(([from, to]) => [from - width / 2, to + width / 2] as const);

@@ -27,7 +27,7 @@ function postPositions(facade, extents, spacing, size) {
   const bays = Math.max(1, Math.round(facade.length / spacing));
   for (let bay = 1; bay < bays; bay += 1) {
     const u = facade.length * bay / bays;
-    if (overlapsHorizontally(u, extents, size)) continue;
+    if (overlapsHorizontally(u, extents, size * 2.8)) continue;
     posts.push(u);
   }
   const sorted = posts
@@ -159,7 +159,9 @@ export function timberFrame(kit, facade, {
   for (let index = 1; index < posts.length; index += 1) {
     const a = posts[index - 1] + size / 2;
     const b = posts[index] - size / 2;
-    if (b - a < 0.45 || overlapsHorizontally((a + b) / 2, extents, (b - a) / 2)) continue;
+    const bayWidth = b - a;
+    const minBay = braces === 'cross' ? 0.85 : 0.6;
+    if (bayWidth < minBay || overlapsHorizontally((a + b) / 2, extents, bayWidth / 2)) continue;
     const bottom = y0 + size;
     const leftHand = (a + b) / 2 < facade.length / 2;
     if (braces === 'cross') {
