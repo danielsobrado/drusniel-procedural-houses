@@ -12,9 +12,18 @@ Open **Light → Lighting quality** to switch between Legacy, Performance, Balan
 
 **Live demo:** [danielsobrado.github.io/drusniel-procedural-houses](https://danielsobrado.github.io/drusniel-procedural-houses/)
 
-![A cathedral with the sun in its windows, an inn, a tavern by candlelight, and a street at dusk](docs/images/v0-2-showcase.jpg)
+![Hearthsmoke village at morning and dusk, Elenoria ancient woodland, and Zuraldi hillside](docs/images/v0-3-showcase.jpg)
 
-The headings V0.2 and V0.1 mark stages of the Lab, newest first. Each picture was rendered from the code of that stage.
+The headings V0.3, V0.2 and V0.1 mark stages of the Lab, newest first. Each picture was rendered from the code of that stage.
+
+## V0.3 living villages, weathered palettes and depth
+
+- **Living meadows, wildflowers and biome understories:** continuous multi-LOD curved grass carpets with warm sunlit tip transmission, palette-driven camomile blossoms and bell-floret spires, pinnate oval-leaf foundation bushes with ground-contact occlusion and climbing vines, and enclosing woodland groves tailored to each biome and people.
+- **Weathered Drusniel palettes and shallow Depth of Field:** ten regional palettes unifying plaster, timber, roof tiles, stone, foliage and horizon air, paired with a WebGPU shallow Depth of Field pass in villages that holds cottages sharp while softening distant trees into painterly bokeh.
+- **Ray-box interior-mapped windows:** shut leaded windows project 3D parallax medieval rooms (hearth, parlour, workshop and hall) directly in TSL with zero extra draw calls, deferring full indoor meshes until a walker approaches the door.
+- **Lighter villages and richer craftsmanship:** hierarchical settlement proxies, WebGPU indirect crowd compaction, distance-aware roof and log relief, regional house dressings (`timber`, `quoined`, `stone`) and baked room daylight bounce.
+
+![Ray-box interior-mapped leaded windows at sunset, and Frostgard winter taiga](docs/images/v0-3-details.jpg)
 
 ## Since V0.2: places, and houses that go up
 
