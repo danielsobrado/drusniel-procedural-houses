@@ -41,9 +41,9 @@ function raiseChimney(kit, { x, z, width = 0.9, depth = 0.9, y0, y1, pots = 2 })
   kit.solids.push({ name: 'chimney', ...box });
   // Of the stone itself, close behind its faces: render would show white in every joint.
   kit.add('stone', jointCore(kit, beveledBox({
-    width: width - 0.045,
+    width: width - 0.066,
     height: y1 - y0,
-    depth: depth - 0.045,
+    depth: depth - 0.066,
     position: [x, (y0 + y1) / 2, z],
     detail: 1,
   })));

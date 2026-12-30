@@ -82,7 +82,7 @@ export const STONE_SURFACE_PROFILES = Object.freeze({
       bumpTextureScale: 0.42,
       bumpScale: 0.020,
       // Calmer stone: less grit than the default.
-      grainAlbedo: 0.35,
+      grainAlbedo: 0.28,
       grainBump: 0.012,
 
       roughnessBase: 236,

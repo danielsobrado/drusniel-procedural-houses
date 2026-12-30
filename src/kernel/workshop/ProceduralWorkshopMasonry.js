@@ -376,7 +376,7 @@ export function buildWallCourses(recipe, {
 }
 
 /** How far the bed stands back from either face of the courses: the depth of a raked joint. */
-export const BED_RECESS = 0.044;
+export const BED_RECESS = 0.05;
 
 /** What shows between a house's stones: lime and the dust of the stones, a little darker than they are. */
 export function jointCore(kit, geometry) {
