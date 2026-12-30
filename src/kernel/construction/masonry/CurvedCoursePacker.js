@@ -902,7 +902,11 @@ export function packCurvedWall({
       if (!merlon) continue;
       // Where a gap reaches the sky there is nothing to stand on.
       const crown = topHeightAt(merlon.s) - 0.05;
-      if (openings.some((opening) => Math.abs(opening.s - merlon.s) < openingHalfWidthAt(opening, crown) + merlon.width / 2)) continue;
+      const overGap = openings.some((opening) => {
+        const half = openingHalfWidthAt(opening, crown);
+        return half > 0 && Math.abs(opening.s - merlon.s) < half + merlon.width / 2;
+      });
+      if (overGap) continue;
       // Shaped stones rather than a plain packed block: tapered, bridged back to
       // the crown, sometimes pierced by an arrow loop, sometimes carrying a
       // corbel.
