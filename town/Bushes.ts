@@ -1218,9 +1218,9 @@ export class Bushes {
         const pz = lobe.z + nz * lobe.rz * rFrac;
 
         // Smooth outward bent spherical normal from lobe center
-        const nLen = Math.hypot(nx, ny + 0.08, nz) || 1;
+        const nLen = Math.hypot(nx, ny + 0.22, nz) || 1;
         const lnx = nx / nLen;
-        const lny = (ny + 0.08) / nLen;
+        const lny = (ny + 0.22) / nLen;
         const lnz = nz / nLen;
 
         const [minS, maxS] = lobe.cardScale;
@@ -1286,7 +1286,7 @@ export class Bushes {
         const [minVineH, maxVineH] = profile.vineMaxHeight;
         for (let s = 0; s < stemCount; s += 1) {
           const offset = stemCount === 1 ? 0 : (s === 0 ? -1 : 1) * (0.20 + random() * 0.28);
-          const maxH = minVineH + random() * (maxVineH - minVineH);
+          const maxH = Math.min(2.05, minVineH + random() * (maxVineH - minVineH));
           growVineStem(
             lobe.vineAnchor.x + tx * offset,
             lobe.vineAnchor.z + tz * offset,
@@ -1455,8 +1455,8 @@ export class Bushes {
   private createLeafMaterial(): THREE.MeshStandardNodeMaterial {
     const material = new THREE.MeshStandardNodeMaterial({
       side: THREE.DoubleSide,
-      alphaTest: 0.42,
-      roughness: 0.94,
+      alphaTest: 0.34,
+      roughness: 0.96,
       metalness: 0
     });
 
@@ -1526,8 +1526,8 @@ export class Bushes {
     const sunShade = mix(float(0.48), float(1.24), wrapSun);
     const sculptedCol = mix(coreShadowCol, surfaceCol, smoothstep(0.08, 0.72, coreDepth)).mul(volumeAO).mul(sunShade);
 
-    // Crisp individual leaf-over-leaf tonal variation + within-card vertical/radial gradient inside the cohesive macro puff
-    const leafDetail = mix(vec3(0.56, 0.64, 0.58), vec3(1.16, 1.16, 1.06), sprig.rgb);
+    // Crisp leaf-over-leaf tonal variation tuned so adjacent cards blend smoothly without harsh card-to-card faceting
+    const leafDetail = mix(vec3(0.72, 0.78, 0.74), vec3(1.11, 1.11, 1.04), sprig.rgb);
     const baseLeafCol = sculptedCol.mul(leafDetail).mul(cardGrad);
 
     // Perimeter treeline hedges sit deeper and cooler in shadowed forest-woodland green matching oak & spruce canopies

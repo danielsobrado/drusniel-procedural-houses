@@ -6,9 +6,9 @@ import type { Palette } from '../config/labConfig';
 import { houseNoiseTexture } from '../kernel/materials/houseNoise.js';
 import { GRASS_BLEND, GRASS_REACHES, GrassCells, TUFT } from './grassCells';
 
-const MOST = 185000;
-const PETAL_MOST = 32000;
-const SPIKE_MOST = 15000;
+const MOST = 155000;
+const PETAL_MOST = 28000;
+const SPIKE_MOST = 13500;
 const FLOWER_REACH = 54;
 const OWN_GREENS = ['#4d5433', '#968a50'] as const;
 const OWN_BLOOMS = ['#d8cba6', '#75657a'] as const;
@@ -24,9 +24,9 @@ interface TuftKind {
 
 /** From the nearest to the farthest. */
 const KINDS: readonly TuftKind[] = [
-  { blades: 13, half: 0.025, segments: 3 },
-  { blades: 8, half: 0.048, segments: 2 },
-  { blades: 5, half: 0.064, segments: 1 }
+  { blades: 12, half: 0.027, segments: 3 },
+  { blades: 7, half: 0.048, segments: 2 },
+  { blades: 4, half: 0.068, segments: 1 }
 ];
 
 type Vec3 = readonly [number, number, number];
