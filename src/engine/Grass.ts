@@ -25,7 +25,7 @@ interface TuftKind {
 /** From the nearest to the farthest. */
 const KINDS: readonly TuftKind[] = [
   { blades: 13, half: 0.025, segments: 3 },
-  { blades: 8, half: 0.042, segments: 2 },
+  { blades: 8, half: 0.048, segments: 2 },
   { blades: 5, half: 0.064, segments: 1 }
 ];
 
@@ -92,16 +92,17 @@ function tuftGeometry({ blades, half, segments }: TuftKind): THREE.InstancedBuff
       normals.push(nx / len, 1 / len, nz / len);
       bladeT.push(t);
     };
+    const taper = segments === 3 ? 0.66 : 0.54;
     for (let s = 0; s < stops.length - 1; s += 1) {
       const t0 = stops[s] as number;
       const t1 = stops[s + 1] as number;
-      const w0 = half * widthScale * (1 - t0 * t0 * 0.74);
+      const w0 = half * widthScale * (1 - t0 * t0 * taper);
       if (s === stops.length - 2) {
         push(at(t0, -w0), t0);
         push(at(t0, w0), t0);
         push(at(t1, 0), t1);
       } else {
-        const w1 = half * widthScale * (1 - t1 * t1 * 0.74);
+        const w1 = half * widthScale * (1 - t1 * t1 * taper);
         const [a, b, c, d] = [at(t0, -w0), at(t0, w0), at(t1, -w1), at(t1, w1)];
         push(a, t0);
         push(b, t0);
@@ -255,6 +256,7 @@ export class Grass {
   private blooming: Palette['flowers'] | undefined;
   private readonly snow = uniform(0);
   private readonly lush = uniform(0);
+  private readonly dusk = uniform(0);
   private readonly cells = new GrassCells();
   private readonly kinds: readonly { readonly mesh: THREE.Mesh; readonly geometry: THREE.InstancedBufferGeometry; readonly tufts: THREE.InstancedBufferAttribute }[];
   private readonly flowerLayers: readonly [BloomLayer, BloomLayer];
@@ -313,23 +315,25 @@ export class Grass {
     const patchMix = smoothstep(0.24, 0.78, broad.mul(0.42).add(broad2.mul(0.38)).add(middle.mul(0.20)));
     const groundTone = mix(this.first, this.second, patchMix);
     const patchShift = mix(vec3(0.88, 0.93, 0.86), vec3(1.10, 1.06, 0.92), smoothstep(0.25, 0.75, broad2));
-    const rootColor = groundTone.mul(vec3(0.46, 0.52, 0.42));
-    const tipColor = mix(groundTone, this.second, 0.64).mul(vec3(1.18, 1.16, 0.90)).mul(patchShift);
+    const rootColor = groundTone.mul(vec3(0.46, 0.52, 0.44));
+    const tipColor = mix(groundTone, this.second, 0.66).mul(vec3(1.24, 1.22, 0.88)).mul(patchShift);
     const midDist = smoothstep(float(8), float(34), away);
     const farDist = smoothstep(float(28), float(62), away);
-    const baseGreen = mix(rootColor, tipColor, smoothstep(0.0, 0.94, blade)).mul(mix(float(0.86), float(1.14), tone));
+    const toneJitter = mix(mix(float(0.86), float(1.14), tone), float(1.0), midDist.mul(0.36));
+    const baseGreen = mix(rootColor, tipColor, smoothstep(0.0, 0.92, blade)).mul(toneJitter);
     const warmMidGreen = mix(baseGreen, baseGreen.mul(vec3(1.06, 1.03, 0.93)), midDist.mul(0.45));
     const green = mix(warmMidGreen, groundTone.mul(0.88), farDist.mul(0.16));
     const snowMask = smoothstep(0.34, 0.94, blade.mul(0.55).add(this.snow.mul(0.78))).mul(smoothstep(0, 0.12, this.snow));
     material.colorNode = mix(green, vec3(0.82, 0.86, 0.92), snowMask);
-    // Sun/view-dependent subsurface scattering (SSS) + warm bounce so sunlit grass tips glow with velvet transmission.
-    const emissiveScale = smoothstep(0.0, 0.45, this.lush).mul(float(1).sub(snowMask.mul(0.9)));
+    // Sun/view-dependent subsurface scattering (SSS) + subtle bounce so sunlit tips glow while shadowed roots stay mossy.
+    const dayFactor = float(1).sub(smoothstep(0.05, 0.75, this.dusk));
+    const emissiveScale = smoothstep(0.0, 0.45, this.lush).mul(float(1).sub(snowMask.mul(0.9))).mul(dayFactor);
     const viewDir = normalize(cameraPosition.sub(foot));
-    const backLight = pow(max(float(0), dot(viewDir, this.sunDirection.negate())), float(2.5));
+    const backLight = pow(max(float(0), dot(viewDir, this.sunDirection.negate())), float(2.0));
     const bladeSq = blade.mul(blade);
-    const warmBounce = this.first.rgb.mul(vec3(0.095, 0.105, 0.07)).mul(blade.mul(0.5).add(0.5));
-    const sssTint = mix(tipColor, vec3(0.95, 0.84, 0.36), 0.42);
-    const tipTranslucency = sssTint.mul(backLight.mul(0.28).add(0.045)).mul(bladeSq);
+    const warmBounce = this.first.rgb.mul(vec3(0.055, 0.065, 0.045)).mul(blade.mul(0.7).add(0.3));
+    const sssTint = mix(tipColor, vec3(0.98, 0.88, 0.40), 0.45);
+    const tipTranslucency = sssTint.mul(backLight.mul(0.44).add(0.065)).mul(bladeSq);
     material.emissiveNode = warmBounce.add(tipTranslucency).mul(emissiveScale);
     // Rotate soft clump-center radial normal by instance yaw for silky directional sheen without harsh faceting.
     const gnx = normalGeometry.x;
@@ -343,7 +347,7 @@ export class Grass {
   private createBloomLayer(name: string, geometry: THREE.InstancedBufferGeometry, most: number, index: 0 | 1): BloomLayer {
     const places = new THREE.InstancedBufferAttribute(new Float32Array(most * TUFT), TUFT);
     geometry.setAttribute('place', places);
-    const material = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.95, metalness: 0 });
+    const material = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: index === 0 ? 0.86 : 0.88, metalness: 0 });
     const place = attribute<'vec4'>('place', 'vec4');
     const part = attribute<'float'>('part', 'float');
     const foot = vec3(place.x, place.z, place.y);
@@ -353,56 +357,56 @@ export class Grass {
     const { x, y, z } = positionGeometry;
     const fade = smoothstep(FLOWER_REACH, FLOWER_REACH * 0.62, distance(cameraPosition, foot));
     const size = place.w.mul(fade);
-    if (index === 0) {
-      // Tilt each camomile blossom at varied 3D pitch (10°..39°) around its head pivot before random yaw rotation.
-      const isHead = step(0.1, part);
-      const pitch = mix(float(0.18), float(0.68), tone2).mul(isHead);
-      const cp = cos(pitch);
-      const sp = sin(pitch);
-      const hy = y.sub(PETAL_HEAD_Y);
-      const ty = hy.mul(cp).sub(z.mul(sp)).add(PETAL_HEAD_Y);
-      const tz = hy.mul(sp).add(z.mul(cp));
-      const sway = y.mul(tone.sub(0.5)).mul(0.12);
-      material.positionNode = vec3(x.mul(c).add(tz.mul(s)).add(sway), ty, tz.mul(c).sub(x.mul(s))).mul(size).add(foot);
-      const nx = normalGeometry.x;
-      const ny = normalGeometry.y;
-      const nz = normalGeometry.z;
-      const nyp = ny.mul(cp).sub(nz.mul(sp));
-      const nzp = ny.mul(sp).add(nz.mul(cp));
-      const petalNormal = vec3(nx.mul(c).add(nzp.mul(s)), nyp, nzp.mul(c).sub(nx.mul(s)));
-      material.normalNode = transformNormalToView(petalNormal).normalize();
-    } else {
+    const nx = normalGeometry.x;
+    const ny = normalGeometry.y;
+    const nz = normalGeometry.z;
+    const computeBloomWorldNormal = () => {
+      if (index === 0) {
+        // Tilt each camomile blossom at varied 3D pitch (10°..39°) around its head pivot before random yaw rotation.
+        const isHead = step(0.1, part);
+        const pitch = mix(float(0.18), float(0.68), tone2).mul(isHead);
+        const cp = cos(pitch);
+        const sp = sin(pitch);
+        const hy = y.sub(PETAL_HEAD_Y);
+        const ty = hy.mul(cp).sub(z.mul(sp)).add(PETAL_HEAD_Y);
+        const tz = hy.mul(sp).add(z.mul(cp));
+        const sway = y.mul(tone.sub(0.5)).mul(0.12);
+        material.positionNode = vec3(x.mul(c).add(tz.mul(s)).add(sway), ty, tz.mul(c).sub(x.mul(s))).mul(size).add(foot);
+        const nyp = ny.mul(cp).sub(nz.mul(sp));
+        const nzp = ny.mul(sp).add(nz.mul(cp));
+        return vec3(nx.mul(c).add(nzp.mul(s)), nyp, nzp.mul(c).sub(nx.mul(s))).normalize();
+      }
       const sway = y.mul(tone.sub(0.5)).mul(0.24);
       material.positionNode = vec3(x.mul(c).add(z.mul(s)).add(sway), y, z.mul(c).sub(x.mul(s))).mul(size).add(foot);
       // Rotate outward radial floret normals by instance yaw so every spire has a sunlit side and shadowed side.
-      const nx = normalGeometry.x;
-      const ny = normalGeometry.y;
-      const nz = normalGeometry.z;
-      const worldNormal = vec3(nx.mul(c).add(nz.mul(s)), ny, nz.mul(c).sub(nx.mul(s)));
-      material.normalNode = transformNormalToView(worldNormal).normalize();
-    }
+      return vec3(nx.mul(c).add(nz.mul(s)), ny, nz.mul(c).sub(nx.mul(s))).normalize();
+    };
+    const bloomWorldNormal = computeBloomWorldNormal();
+    material.normalNode = transformNormalToView(bloomWorldNormal).normalize();
     const stemGreen = mix(this.first, this.second, 0.25).mul(0.62);
     const bloomColor = this.blooms[index];
     const goldCore = vec3(HONEY_GOLD.r, HONEY_GOLD.g, HONEY_GOLD.b);
-    const domeColor = mix(goldCore.mul(1.16), goldCore.mul(0.84), smoothstep(0.36, 0.49, part));
-    const petalTint = bloomColor.rgb.mul(mix(vec3(0.92, 0.89, 0.85), vec3(1.06, 1.03, 0.98), tone2));
+    const domeColor = mix(goldCore.mul(1.28), goldCore.mul(0.84), smoothstep(0.36, 0.49, part));
+    const petalTint = bloomColor.rgb.mul(mix(vec3(0.94, 0.91, 0.87), vec3(1.16, 1.13, 1.07), tone2));
     const petalBase = mix(goldCore.mul(0.95), petalTint, 0.58);
     const petalBody = mix(petalBase, petalTint, smoothstep(0.56, 0.88, part));
     const petalGrad = mix(domeColor, petalBody, smoothstep(0.47, 0.57, part));
     // Grounded palette-driven spire gradient: deeper moody base rising into sunlit upper florets.
     const tipGrad = smoothstep(0.34, 1.22, y);
     const budShade = smoothstep(0.46, 0.98, part);
-    const spireLift = mix(float(0.66), float(1.22), tipGrad.mul(0.68).add(budShade.mul(0.32)));
-    const spireCol = bloomColor.rgb.mul(spireLift).mul(mix(vec3(0.90, 0.88, 0.94), vec3(1.08, 1.05, 1.1), tone));
-    const spikeAo = tipGrad.mul(0.42).add(0.64);
+    const spireLift = mix(float(0.58), float(1.36), tipGrad.mul(0.68).add(budShade.mul(0.32)));
+    const spireCol = bloomColor.rgb.mul(spireLift).mul(mix(vec3(0.90, 0.88, 0.94), vec3(1.10, 1.07, 1.13), tone));
+    const spikeAo = tipGrad.mul(0.46).add(0.58);
     const flowerColor = index === 0 ? petalGrad : spireCol.mul(spikeAo);
     const petalMask = smoothstep(0.05, 0.32, part);
     material.colorNode = mix(stemGreen, flowerColor, petalMask);
-    const emissiveScale = smoothstep(0.0, 0.45, this.lush);
+    const dayFactor = float(1).sub(smoothstep(0.05, 0.75, this.dusk));
+    const sunSparkle = max(float(0), dot(bloomWorldNormal, this.sunDirection));
+    const emissiveScale = smoothstep(0.0, 0.45, this.lush).mul(dayFactor);
     material.emissiveNode =
       index === 0
-        ? petalGrad.mul(0.044).mul(petalMask).mul(emissiveScale)
-        : bloomColor.rgb.mul(0.062).mul(petalMask).mul(tipGrad.mul(0.55).add(0.45)).mul(emissiveScale);
+        ? petalGrad.mul(sunSparkle.mul(0.055).add(0.025)).mul(petalMask).mul(emissiveScale)
+        : bloomColor.rgb.mul(sunSparkle.mul(0.072).add(0.032)).mul(petalMask).mul(tipGrad.mul(0.55).add(0.45)).mul(emissiveScale);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
     mesh.receiveShadow = true;
@@ -429,6 +433,10 @@ export class Grass {
 
   public setSun(dir: THREE.Vector3): void {
     this.sunDirection.value.copy(dir).normalize();
+  }
+
+  public setDusk(dusk: number): void {
+    this.dusk.value = Math.max(0, Math.min(1, dusk));
   }
 
   public setLook(amount: number, snow: number, palette: Palette | null = null): void {

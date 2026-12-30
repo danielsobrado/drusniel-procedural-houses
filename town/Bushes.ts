@@ -26,9 +26,112 @@ import {
   vec4
 } from 'three/tsl';
 import { seededRandom } from '../src/app/villageLayout';
-import type { Palette } from '../src/config/labConfig';
+import type { Palette, TownLook } from '../src/config/labConfig';
 import type { TownOrder, TownWeather } from '../src/engine/TownCompany';
 import type { Place } from './routes';
+
+type FoliageStyleId = 'ancient_woodland' | 'northern_taiga' | 'grim_bog' | 'cozy_village';
+
+interface FoliageProfile {
+  readonly id: FoliageStyleId;
+  readonly heightScale: number;
+  readonly radiusScale: number;
+  readonly hedgeHeightScale: number;
+  readonly hedgeRadiusScale: number;
+  readonly bloomChance: number;
+  readonly vineChanceCorner: number;
+  readonly vineChanceWall: number;
+  readonly vineMaxHeight: readonly [number, number];
+  readonly coreDarken: number;
+  /** Atlas quadrant selection weights: [woodland(0), ivy(1), laurel(2), bramble(3)]. */
+  readonly atlasWeights: readonly [number, number, number, number];
+}
+
+const FOLIAGE_PROFILES: Readonly<Record<FoliageStyleId, FoliageProfile>> = {
+  ancient_woodland: {
+    id: 'ancient_woodland',
+    heightScale: 1.25,
+    radiusScale: 1.12,
+    hedgeHeightScale: 1.18,
+    hedgeRadiusScale: 1.08,
+    bloomChance: 0.52,
+    vineChanceCorner: 0.88,
+    vineChanceWall: 0.75,
+    vineMaxHeight: [1.8, 3.6],
+    coreDarken: 0.05,
+    atlasWeights: [0.3, 0.28, 0.34, 0.08]
+  },
+  northern_taiga: {
+    id: 'northern_taiga',
+    heightScale: 0.65,
+    radiusScale: 1.15,
+    hedgeHeightScale: 0.74,
+    hedgeRadiusScale: 1.14,
+    bloomChance: 0.15,
+    vineChanceCorner: 0.16,
+    vineChanceWall: 0.06,
+    vineMaxHeight: [0.9, 1.5],
+    coreDarken: 0.02,
+    atlasWeights: [0.24, 0.06, 0.52, 0.18]
+  },
+  grim_bog: {
+    id: 'grim_bog',
+    heightScale: 0.88,
+    radiusScale: 1.18,
+    hedgeHeightScale: 0.9,
+    hedgeRadiusScale: 1.16,
+    bloomChance: 0.18,
+    vineChanceCorner: 0.42,
+    vineChanceWall: 0.22,
+    vineMaxHeight: [1.0, 2.0],
+    coreDarken: 0.08,
+    atlasWeights: [0.1, 0.08, 0.16, 0.66]
+  },
+  cozy_village: {
+    id: 'cozy_village',
+    heightScale: 1.0,
+    radiusScale: 1.0,
+    hedgeHeightScale: 1.0,
+    hedgeRadiusScale: 1.0,
+    bloomChance: 0.62,
+    vineChanceCorner: 0.8,
+    vineChanceWall: 0.48,
+    vineMaxHeight: [1.5, 3.2],
+    coreDarken: 0.0,
+    atlasWeights: [0.3, 0.18, 0.32, 0.2]
+  }
+};
+
+/** Derives a biome- and people-specific understory profile from TownLook without breaking palette-driven shading. */
+function foliageProfileOf(look: TownLook): FoliageProfile {
+  const { trees, plants, rocks } = look;
+  if (trees.includes('dead') || plants.includes('bramble_bush')) {
+    return FOLIAGE_PROFILES.grim_bog;
+  }
+  if (trees.includes('ancient_oak') || plants.includes('fern_lady') || rocks.moss >= 0.65) {
+    return FOLIAGE_PROFILES.ancient_woodland;
+  }
+  if (
+    plants.includes('dwarf_birch') ||
+    (trees.length > 0 && trees.every((id) => id === 'spruce' || id === 'pine' || id === 'larch' || id === 'fir'))
+  ) {
+    return FOLIAGE_PROFILES.northern_taiga;
+  }
+  return FOLIAGE_PROFILES.cozy_village;
+}
+
+/** Picks a normalized phase in [0, 1) targeting one of the 4 atlas quadrants according to weighted probabilities. */
+function pickAtlasPhase(weights: readonly [number, number, number, number], random: () => number): number {
+  const r = random();
+  let acc = 0;
+  for (let q = 0; q < 4; q += 1) {
+    acc += weights[q] ?? 0.25;
+    if (r <= acc || q === 3) {
+      return q * 0.25 + 0.01 + random() * 0.23;
+    }
+  }
+  return random();
+}
 
 interface Lobe {
   readonly x: number;
@@ -623,6 +726,7 @@ function shuffle<T>(items: T[], random: () => number): void {
 /** Collects organic foundation bush lobes hugging EVERY visible building (central plaza building + all houses). */
 function collectFoundationLobes(
   { plan, away, land, greenery }: TownOrder,
+  profile: FoliageProfile,
   toStreet: (x: number, z: number) => number,
   random: () => number
 ): Lobe[] {
@@ -633,11 +737,12 @@ function collectFoundationLobes(
     if (centers.some(([cx, cz]) => Math.hypot(cx - x, cz - z) < minGap)) return false;
 
     centers.push([x, z]);
-    const puffCount = 2 + Math.floor(random() * 3); // 2-4 overlapping sculpted lobes
+    const puffCount = preferCorner ? 3 + (random() < 0.45 ? 1 : 0) : 2 + Math.floor(random() * 2);
     const baseTint = random();
     const basePhase = random();
-    const hasBlooms = random() < 0.55;
-    const growVines = wallDist < 0.85 && (preferCorner ? random() < 0.78 : random() < 0.48);
+    const hasBlooms = random() < profile.bloomChance;
+    const vineProb = preferCorner ? profile.vineChanceCorner : profile.vineChanceWall;
+    const growVines = wallDist < 0.85 && random() < vineProb;
     const [nx, nz] = wallGradient(away, x, z);
     const tx = -nz;
     const tz = nx;
@@ -646,19 +751,21 @@ function collectFoundationLobes(
       let lx = x;
       let lz = z;
       if (p > 0) {
-        // Fan secondary lobes mostly along the wall tangent and slightly outward so they hug the base
+        // Fan secondary flanking cushions along the wall tangent and slightly outward to frame the primary anchor shrub
         const side = p % 2 === 1 ? 1 : -1;
-        const along = (0.38 + random() * 0.52) * side * (p >= 3 ? 0.65 : 1);
-        const out = (random() - 0.25) * 0.34;
+        const along = (0.48 + random() * 0.48) * side * (p >= 3 ? 0.72 : 1);
+        const out = (random() - 0.22) * 0.36;
         lx = x + tx * along + nx * out;
         lz = z + tz * along + nz * out;
         const subWall = away(lx, lz);
         if (subWall < 0.12 || (subWall > 0.75 && toStreet(lx, lz) < 2.15)) continue;
       }
 
-      const scaleDrop = p === 0 ? (preferCorner ? 1.12 : 1.02) : 0.65 + random() * 0.32;
-      const radius = Math.min(1.18, Math.max(0.48, (0.56 + random() * 0.5) * scaleDrop));
-      const height = Math.min(1.65, Math.max(0.62, (0.76 + random() * 0.84) * scaleDrop));
+      // Pair a taller sculpted anchor shrub (1.1-1.7m) with low flanking cushions (0.45-0.75m), scaled by biome style
+      const rawRadius = p === 0 ? (preferCorner ? 0.82 + random() * 0.38 : 0.72 + random() * 0.36) : 0.5 + random() * 0.34;
+      const rawHeight = p === 0 ? (preferCorner ? 1.25 + random() * 0.45 : 1.08 + random() * 0.48) : 0.45 + random() * 0.3;
+      const radius = Math.min(1.52, Math.max(0.42, rawRadius * profile.radiusScale));
+      const height = Math.min(2.2, Math.max(0.34, rawHeight * profile.heightScale));
       const groundY = land.at(lx, lz);
 
       lobes.push({
@@ -671,7 +778,7 @@ function collectFoundationLobes(
         tint: Math.min(1, Math.max(0, baseTint + (random() - 0.5) * 0.22)),
         shadeBias: 1.0,
         phase: (basePhase + random() * 0.18) % 1,
-        cards: Math.round(53 + radius * 47),
+        cards: Math.round(54 + radius * 48),
         cardScale: [0.19, 0.31],
         blooms: hasBlooms && (p === 0 || random() < 0.65),
         vineAnchor: p === 0 && growVines ? { x: lx, z: lz, groundY } : undefined
@@ -787,6 +894,7 @@ function collectFoundationLobes(
 /** Collects tall billowing hedge/understory mounds ringing the treeline seamlessly so no horizon gap shows. */
 function collectPerimeterHedgeLobes(
   { plan, away, land, greenery }: TownOrder,
+  profile: FoliageProfile,
   woods: readonly Place[],
   toStreet: (x: number, z: number) => number,
   random: () => number
@@ -819,11 +927,11 @@ function collectPerimeterHedgeLobes(
       if (p > 0 && (away(lx, lz) < 1.0 || toStreet(lx, lz) < 2.35)) continue;
       const scaleDrop = p === 0 ? 1 : 0.58 + random() * 0.38;
       const radius = tallUnderstory
-        ? Math.min(4.2, Math.max(1.25, (1.65 + random() * 1.45) * sizeMult * scaleDrop))
-        : (0.82 + random() * 0.78) * scaleDrop;
+        ? Math.min(4.6, Math.max(1.25, (1.65 + random() * 1.45) * sizeMult * scaleDrop * profile.hedgeRadiusScale))
+        : (0.82 + random() * 0.78) * scaleDrop * profile.hedgeRadiusScale;
       const height = tallUnderstory
-        ? Math.min(5.2, Math.max(1.25, (1.85 + random() * 1.85) * sizeMult * scaleDrop))
-        : (0.95 + random() * 1.1) * scaleDrop;
+        ? Math.min(5.6, Math.max(0.95, (1.85 + random() * 1.85) * sizeMult * scaleDrop * profile.hedgeHeightScale))
+        : (0.95 + random() * 1.1) * scaleDrop * profile.hedgeHeightScale;
       const groundY = land.at(lx, lz);
       lobes.push({
         x: lx,
@@ -897,6 +1005,7 @@ export class Bushes {
   private readonly grassDarkCol = uniform(new THREE.Color('#4d5433'));
   private readonly grassLightCol = uniform(new THREE.Color('#968a50'));
   private readonly airCol = uniform(new THREE.Color('#e6c79a'));
+  private readonly coreDarken = uniform(0);
   private activePalette: Palette | null = null;
 
   private leafMesh: THREE.Mesh | null = null;
@@ -920,9 +1029,12 @@ export class Bushes {
     this.clear();
     if (order.greenery <= 0) return;
 
+    const profile = foliageProfileOf(order.look);
+    this.coreDarken.value = profile.coreDarken;
+
     const random = seededRandom(order.seed * 41 + 19);
-    const foundation = collectFoundationLobes(order, toStreet, random);
-    const hedges = collectPerimeterHedgeLobes(order, woods, toStreet, random);
+    const foundation = collectFoundationLobes(order, profile, toStreet, random);
+    const hedges = collectPerimeterHedgeLobes(order, profile, woods, toStreet, random);
     const lobes = [...foundation, ...hedges];
     if (lobes.length === 0) return;
 
@@ -1011,7 +1123,14 @@ export class Bushes {
           const heightAO = Math.min(0.96, 0.48 + t * 0.48);
           const radialDepth = Math.min(0.96, 0.52 + t * 0.44);
 
-          const cardPhase = random() < 0.75 ? 0.76 + random() * 0.23 : 0.02 + random() * 0.22;
+          const cardPhase =
+            profile.id === 'grim_bog'
+              ? random() < 0.75
+                ? 0.76 + random() * 0.23
+                : 0.26 + random() * 0.23
+              : random() < 0.75
+                ? 0.26 + random() * 0.23
+                : 0.51 + random() * 0.23;
           vineCenters.push(cx, cy, cz, scale);
           vineNormals.push(vnx, vny, vnz, roll);
           vineTones.push(heightAO, Math.min(1, Math.max(0, tint + (random() - 0.5) * 0.16)), cardPhase, radialDepth);
@@ -1076,7 +1195,7 @@ export class Bushes {
 
         leafCenters.set([px, py, pz, scale], cardIndex * 4);
         leafNormals.set([lnx, lny, lnz, roll], cardIndex * 4);
-        leafTones.set([heightAO, tint, random(), radialDepth], cardIndex * 4);
+        leafTones.set([heightAO, tint, pickAtlasPhase(profile.atlasWeights, random), radialDepth], cardIndex * 4);
         leafShades[cardIndex] = lobe.shadeBias;
         cardIndex += 1;
       }
@@ -1124,9 +1243,10 @@ export class Bushes {
         const [nx, nz] = wallGradient(order.away, lobe.vineAnchor.x, lobe.vineAnchor.z);
         const tx = -nz;
         const tz = nx;
+        const [minVineH, maxVineH] = profile.vineMaxHeight;
         for (let s = 0; s < stemCount; s += 1) {
           const offset = stemCount === 1 ? 0 : (s === 0 ? -1 : 1) * (0.20 + random() * 0.28);
-          const maxH = 1.4 + random() * 1.8; // 1.4m .. 3.2m up the stone piers & flanking timber corners
+          const maxH = minVineH + random() * (maxVineH - minVineH);
           growVineStem(
             lobe.vineAnchor.x + tx * offset,
             lobe.vineAnchor.z + tz * offset,
@@ -1135,7 +1255,7 @@ export class Bushes {
             maxH,
             lobe.tint,
             (lobe.phase + s * 0.31) % 1,
-            lobe.blooms || random() < 0.35
+            lobe.blooms || random() < profile.bloomChance * 0.6
           );
         }
       }
@@ -1281,7 +1401,7 @@ export class Bushes {
     const wrapSun = pow(clamp(dot(lobeNormal, this.sunDirection).mul(0.5).add(0.5), float(0), float(1)), float(1.12));
     const upperCrown = smoothstep(0.08, 0.92, lobeNormal.y);
     const coreDepth = clamp(radialDepth.mul(0.65).add(heightAO.mul(0.35)), float(0), float(1));
-    const volumeAO = mix(float(0.40), float(1.0), coreDepth);
+    const volumeAO = mix(float(0.36).sub(this.coreDarken), float(1.04), coreDepth);
     const perimeterFactor = smoothstep(float(0.88), float(0.62), shadeBias);
 
     // Living deep woodland moss-emerald & forest-olive ramp (derived from woods[0] & grass[0], gently warmed toward grass[1])
@@ -1298,7 +1418,7 @@ export class Bushes {
       .mul(mix(float(1.0), float(0.24), perimeterFactor));
     const surfaceCol = mix(shadeToMid, sunlitTopCol, topMask);
 
-    const sunShade = mix(float(0.56), float(1.18), wrapSun);
+    const sunShade = mix(float(0.48), float(1.24), wrapSun);
     const sculptedCol = mix(coreShadowCol, surfaceCol, smoothstep(0.08, 0.72, coreDepth)).mul(volumeAO).mul(sunShade);
 
     // Crisp individual leaf-over-leaf tonal variation + within-card vertical/radial gradient inside the cohesive macro puff
@@ -1328,7 +1448,7 @@ export class Bushes {
     const leafTranslucency = mix(float(0.45), float(1.15), sprig.g);
     const shadowBounce = this.shadeCol.rgb.mul(float(0.14).mul(mix(float(1.0), float(0.28), wrapSun)).mul(shadeBias));
     const warmMossSSS = mix(sunlitTopCol, this.grassLightCol.rgb.mul(vec3(1.12, 1.08, 0.74)), float(0.42));
-    const sssIntensity = outerSunlit.mul(backlit.mul(0.24)).add(grazingCrown.mul(0.13));
+    const sssIntensity = outerSunlit.mul(backlit.mul(0.26)).add(grazingCrown.mul(0.18));
     const sunlitWrap = warmMossSSS
       .mul(sssIntensity.mul(leafTranslucency).mul(shadeBias))
       .mul(mix(float(1.0), float(0.32), perimeterFactor));
@@ -1404,7 +1524,7 @@ export class Bushes {
 
     const disc = texture(getShadowTexture(), uv());
     material.colorNode = color('#0b1f14');
-    material.opacityNode = disc.a.mul(0.62).mul(this.snow.mul(0.45).oneMinus());
+    material.opacityNode = disc.a.mul(0.72).mul(this.snow.mul(0.45).oneMinus());
 
     return material;
   }

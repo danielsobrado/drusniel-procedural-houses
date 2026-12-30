@@ -44,10 +44,10 @@ export class Greenery {
       footSoil: true,
       barkGrade: true
     });
-    this.kit.environment.setLeafLight({ transmission: 0.92, wrap: 0.78, occlusion: 0.62 });
+    this.kit.environment.setLeafLight({ transmission: 1.0, wrap: 0.44, occlusion: 0.9 });
     this.kit.environment.groundTone.value.set('#4d5433');
     this.kit.environment.skyHorizon.value.set('#e6c79a');
-    this.kit.environment.haze.value = 0.35;
+    this.kit.environment.haze.value = 0.46;
     this.kit.environment.setWind({ bearing: 20, strength: 0.45, gusts: 0.5 });
     this.view.crownShadows = true;
     this.object.add(this.bushes.object);
@@ -59,6 +59,7 @@ export class Greenery {
       this.kit.environment.groundTone.value.set(palette.grass[0]);
       this.kit.environment.skyHorizon.value.set(palette.air);
     }
+    this.kit.environment.setShadowArea({ x: 0, y: 0, z: 0 }, plan.radius + 8);
     this.bushes.setPalette(palette ?? null);
     const toStreet = (x: number, z: number): number => Math.min(...plan.streets.map(({ points }) => distanceToLine(points, x, z)));
     const random = seededRandom(seed * 17 + 1);
@@ -140,7 +141,7 @@ export class Greenery {
         const roll = pickRandom();
         if (cherryTree && far > plan.radius + 7 && roll < 0.08) {
           cherryPlaces.push(spot);
-        } else if (birchTree && far > plan.radius + 4 && roll < 0.18) {
+        } else if (birchTree && far > plan.radius + 11 && roll < 0.1) {
           birchPlaces.push(spot);
         } else if (companionTrees.length > 0 && roll < 0.52) {
           companionPlaces.push(spot);
