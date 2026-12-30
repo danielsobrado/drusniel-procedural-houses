@@ -36,7 +36,7 @@ const policies = {
   }).refine(p => p.stableFrames <= p.settleFrames &&
     p.scales[0] === 1 && p.scales.every((v,i) => !i || v < p.scales[i-1])),
   'config/room-transport.yaml': z.strictObject({
-    schema: count, epsilonM: positive, cellM: positive, retryCellM: positive, maxSamples: count.max(8192),
+    schema: count, epsilonM: positive, cellM: positive, retryCellM: positive, retryPlaneM: positive, maxSamples: count.max(65535),
     maxNormalDegrees: positive.max(90), rays: count.max(256), maxLinks: count, rangeM: positive, glassTransmission: z.number().min(0).max(1)
   }).refine(p => p.retryCellM >= p.cellM && p.maxLinks <= p.rays)
 };

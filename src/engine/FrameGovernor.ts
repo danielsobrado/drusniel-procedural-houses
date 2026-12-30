@@ -29,17 +29,17 @@ export class FrameGovernor {
     return this.current;
   }
 
-  /** Add a frame; true when it is too slow even at the lowest resolution. */
-  public sample(frameMs: number): boolean {
+  /** Add a frame; once enough are measured, whether they were too slow even at the lowest resolution. */
+  public sample(frameMs: number): boolean | undefined {
     const { slowMs, smoothMs, pauseMs, samples, step, smallest } = this.settings;
     if (frameMs > pauseMs) {
       this.restart();
-      return false;
+      return undefined;
     }
     this.total += frameMs;
     this.count += 1;
     if (this.count < samples) {
-      return false;
+      return undefined;
     }
     const average = this.total / this.count;
     const elapsed = this.total;

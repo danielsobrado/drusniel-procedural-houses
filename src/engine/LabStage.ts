@@ -390,7 +390,8 @@ export class LabStage {
       return;
     }
     this.wanted -= 1;
-    if (this.governor.sample(elapsed)) this.display.pressure();
+    const strained = this.governor.sample(elapsed);
+    if (strained !== undefined) this.display.pressure(strained);
     // The picture that stays on screen is always a sharp one.
     this.setScale(!moving && this.wanted < lighting.stableFrames ? 1 : this.governor.scale);
     const refresh = this.shadowFrames > 0;

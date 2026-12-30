@@ -27,6 +27,21 @@ test('disposing cancels an outstanding contact import and releases an active pas
   }
 });
 
+test('only consecutive strained measurements pause contact shading', async () => {
+  const stage = { drawnWith: { backend: 'WebGPU' }, invalidate: vi.fn() } as unknown as LabStage;
+  const display = new LightingDisplay(stage);
+  try {
+    await display.apply('high');
+    for (const strained of [true, false, true]) display.pressure(strained);
+    expect(display.state.effective).toBe('high');
+    display.pressure(true);
+    expect(display.state.effective).toBe('balanced');
+  } finally {
+    display.dispose();
+    selectLighting(initialProfile);
+  }
+});
+
 test('failed passes restore the original scene, camera and lighting context', async () => {
   const { savePassState, restorePassState } = await import('../../src/engine/lighting/passState.js');
   const renderer = new Proxy(

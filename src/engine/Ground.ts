@@ -71,9 +71,9 @@ export class Ground {
   private readonly flat = plain(128, 128, 255);
   /** Not the same picture as `flat`: two nodes that begin with one texture would share it for good. */
   private readonly blank = plain(255, 255, 255);
-  private readonly earthMap: ReturnType<typeof texture>;
-  private readonly pavingMap: ReturnType<typeof texture>;
-  private readonly reliefMap: ReturnType<typeof texture>;
+  private readonly earthMap: THREE.TextureNode<'vec4'>;
+  private readonly pavingMap: THREE.TextureNode<'vec4'>;
+  private readonly reliefMap: THREE.TextureNode<'vec4'>;
   /** Repeats a metre of earth, paving and whichever of them is felt. */
   private readonly earthScale = uniform(1);
   private readonly pavingScale = uniform(1 / COBBLES);

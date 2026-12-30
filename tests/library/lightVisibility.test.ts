@@ -84,9 +84,14 @@ test('disconnected surfaces in one cell keep distinct IDs and overflow falls bac
     normals:new Float32Array(Array(6).fill([0,1,0]).flat()), samples:new Uint16Array(6).fill(1),
     indices:new Uint16Array([0,1,2,3,4,5])
   } as const;
-  const run = (limit:number) => samples([part as unknown as import('../../src/library/meshPieces').OpenPart], [new Uint8Array(12)],
-    [{plan:{openings:[]}} as unknown as import('../../src/library/interior/roomLight').LitRoom],0.25,limit);
+  const run = (limit:number, plane?:number, light=new Uint8Array(12)) => samples([part as unknown as import('../../src/library/meshPieces').OpenPart], [light],
+    [{plan:{openings:[]}} as unknown as import('../../src/library/interior/roomLight').LitRoom],0.25,limit,plane);
+  const lit = run(2, 0, new Uint8Array([0,0, 40,0, 0,9, 0,0, 0,0, 0,0]));
+  expect(lit.positions[0]).toBeCloseTo(0.1);
+  expect(lit.illumination).toEqual([40,0,0,0]);
   expect([...run(2).ids[0]!]).toEqual([1,1,1,2,2,2]);
+  expect([...run(2,0.02).ids[0]!]).toEqual([1,1,1,2,2,2]);
+  expect([...run(2,0.05).ids[0]!]).toEqual([1,1,1,1,1,1]);
   const capped=run(1);
   expect(capped.dropped).toEqual([0]);
   expect(capped.positions).toHaveLength(0);

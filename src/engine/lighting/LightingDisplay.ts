@@ -49,8 +49,11 @@ export class LightingDisplay {
     this.changed = () => {};
   }
 
-  public pressure(): void {
-    if (!this.contact || ++this.strikes < 2) return;
+  /** Two strained measurements in a row pause contact shading; a good one in between clears the first. */
+  public pressure(strained: boolean): void {
+    if (!this.contact) return;
+    this.strikes = strained ? this.strikes + 1 : 0;
+    if (this.strikes < 2) return;
     this.failure = 'Contact shading paused to keep frame rate stable';
     this.contact.dispose();
     this.contact = undefined;

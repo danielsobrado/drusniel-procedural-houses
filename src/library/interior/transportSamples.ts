@@ -29,7 +29,7 @@ function inverseBase2(value: number) {
 
 export function transportSamples(parts: readonly OpenPart[], lights: readonly Uint8Array[], rooms: readonly LitRoom[]) {
   let data = samples(parts, lights, rooms, cfg.cellM);
-  if (data.overflow) data = samples(parts, lights, rooms, cfg.retryCellM);
+  if (data.overflow) data = samples(parts, lights, rooms, cfg.retryCellM, cfg.maxSamples, cfg.retryPlaneM);
   const { positions, normals, diffuse, illumination, ids } = data;
   const index = lightIndex(
     parts,

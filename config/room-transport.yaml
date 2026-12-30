@@ -2,7 +2,10 @@ schema: 1
 epsilonM: 0.005
 cellM: 0.25
 retryCellM: 0.5
-maxSamples: 8192
+# On the retry, loose stones, boards and props this close to one plane share a sample.
+retryPlaneM: 0.1
+# A vertex names its sample in 16 bits. Rooms that do not fit keep the bake without bounced light.
+maxSamples: 32768
 maxNormalDegrees: 20
 rays: 16
 maxLinks: 8
