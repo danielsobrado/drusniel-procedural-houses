@@ -111,6 +111,7 @@ export class App {
   private jobs = 0;
   /** Rooms being filled behind an open arch. Nothing has to wait for them but a picture. */
   private furnishing = 0;
+  private villageProgress: { readonly label: string; readonly value: number } | null = null;
   private panels: ViewInsets = { top: 0, right: 0, bottom: 0, left: 0 };
   /** Pixels at the foot of the stage under the tools of the walls. It is taken when the scene is framed, so that a picked tool moves nothing. */
   private under = 0;
@@ -608,6 +609,10 @@ export class App {
 
   /** Nothing is ready before its materials are. The last scene stays until then. */
   private drawState(): void {
+    if (this.villageProgress) {
+      this.shell.setBusy(this.villageProgress.label, this.villageProgress.value);
+      return;
+    }
     this.shell.setBusy(this.jobs > 0 ? 'Building' : this.loading ? 'Loading materials' : null);
   }
 
@@ -685,22 +690,45 @@ export class App {
     const key = villageKey(project);
     if (key !== this.shownVillage) {
       this.shownVillage = key;
+      this.villageProgress = { label: 'Preparing village…', value: 0.06 };
+      this.drawState();
       try {
         this.populated = '';
-        if (!(await this.village.show(project.village, project.site, (done, all) => this.describe(`Building ${done} of ${all} designs`)))) {
+        const ok = await this.village.show(project.village, project.site, (done, all) => {
+          this.describe(`Building ${done} of ${all} designs`);
+          this.villageProgress = { label: `Building village (${done}/${all})…`, value: 0.08 + 0.68 * (done / Math.max(1, all)) };
+          this.drawState();
+        });
+        if (!ok) {
           if (this.shownVillage === key) this.shownVillage = '';
+          this.villageProgress = null;
+          this.drawState();
           return;
         }
       } catch (error) {
         this.shownVillage = '';
+        this.villageProgress = null;
+        this.drawState();
         throw error;
       }
     }
-    if (this.store.project.mode !== 'village') return;
+    if (this.store.project.mode !== 'village') {
+      this.villageProgress = null;
+      this.drawState();
+      return;
+    }
+    this.villageProgress = { label: 'Laying streets & meadow…', value: 0.8 };
+    this.drawState();
     this.setStage('village');
     this.village.settle();
     this.describe();
-    void this.attempt(() => this.populate(project));
+    const town = `${villageKey(project)} ${project.site?.biome ?? ''}`;
+    if (town === this.populated) {
+      this.villageProgress = null;
+      this.drawState();
+    } else {
+      void this.attempt(() => this.populate(project));
+    }
     if (!this.framed.startsWith('village')) {
       const first = this.framed === '';
       this.framed = 'village';
@@ -717,6 +745,8 @@ export class App {
     if (town === this.populated) return;
     this.populated = town;
     this.furnishing += 1;
+    this.villageProgress = { label: 'Populating village — folk, trees & stones…', value: 0.9 };
+    this.drawState();
     try {
       await this.village.fill(project.village, project.site);
     } catch (error) {
@@ -724,6 +754,10 @@ export class App {
       throw error;
     } finally {
       this.furnishing -= 1;
+      if (this.furnishing === 0) {
+        this.villageProgress = null;
+        this.drawState();
+      }
     }
   }
 
@@ -787,7 +821,15 @@ export class App {
       return;
     }
     this.leaveWalk();
-    if (mode !== this.store.project.mode) this.store.update({ ...this.store.project, mode });
+    if (mode !== this.store.project.mode) {
+      if (mode === 'village' && villageKey(this.store.project) !== this.shownVillage) {
+        this.villageProgress = { label: 'Preparing village…', value: 0.04 };
+      } else if (mode !== 'village') {
+        this.villageProgress = null;
+      }
+      this.drawState();
+      this.store.update({ ...this.store.project, mode });
+    }
   }
 
   private beginWalk(): void {

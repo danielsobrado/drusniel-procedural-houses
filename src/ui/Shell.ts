@@ -117,7 +117,7 @@ export class Shell {
         <main class="viewport">
           <div class="stage-label"><strong data-role="name" aria-live="polite"></strong><p data-role="detail"></p></div>
           <div class="tool-rail" role="toolbar" aria-label="Tools">${TOOLS.map(iconButton).join('')}</div>
-          <p class="stage-state" data-role="state" role="status" hidden></p>
+          <div class="stage-state" data-role="state" role="status" hidden><span data-role="state-label"></span><div class="stage-progress" aria-hidden="true"><i></i></div></div>
           <div class="stage-notice" data-role="notice" role="alert" hidden></div>
           <div class="walk-stick" aria-hidden="true"><span></span></div>
           <p class="walk-help">W A S D to walk · Shift to run · drag to look</p>
@@ -222,13 +222,18 @@ export class Shell {
     this.markTabs();
   }
 
-  /** Says what is still on its way, or null when the scene is ready. Brief waits stay unseen: the style sheet holds the words back. */
-  public setBusy(state: string | null): void {
+  /** Says what is still on its way, or null when the scene is ready. When `progress` (0..1) is given, shows an immediate progress bar. */
+  public setBusy(state: string | null, progress?: number): void {
     this.root.classList.toggle('is-busy', state !== null);
     this.root.setAttribute('aria-busy', String(state !== null));
-    const line = this.role('state');
-    line.hidden = state === null;
-    if (state !== null && line.textContent !== state) line.textContent = state;
+    const box = this.role('state');
+    const label = this.role('state-label');
+    box.hidden = state === null;
+    const hasProgress = progress !== undefined && Number.isFinite(progress);
+    box.classList.toggle('has-progress', hasProgress);
+    if (hasProgress) box.style.setProperty('--progress', `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`);
+    else box.style.removeProperty('--progress');
+    if (state !== null && label.textContent !== state) label.textContent = state;
   }
 
   /** A message that stays until it is closed, with one thing to do about it. Null takes it away. */

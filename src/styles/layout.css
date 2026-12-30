@@ -222,20 +222,48 @@
 .compare-more thead th { border: 0; color: var(--ink-soft); }
 .compare-more tbody th { width: 60%; }
 
-/* What is on its way. A short wait needs no words. */
+/* What is on its way. A short wait needs no words; a progress bar shows right away. */
 .stage-state {
   position: absolute;
-  z-index: 3;
+  z-index: 5;
   top: 56px;
   left: var(--middle, 50%);
-  padding: 4px 12px;
-  border-radius: 999px;
+  display: grid;
+  gap: 6px;
+  min-width: 120px;
+  padding: 6px 14px;
+  border-radius: 12px;
   background: var(--overlay);
-  box-shadow: 0 1px 5px rgb(20 18 12 / 0.35);
-  font-weight: 540;
+  box-shadow: 0 2px 10px rgb(8 8 14 / 0.45);
+  font-weight: 560;
+  text-align: center;
   animation: arrive 160ms 500ms both;
   pointer-events: none;
   transform: translateX(-50%);
+}
+.stage-state.has-progress {
+  top: 50%;
+  min-width: min(300px, calc(100vw - 48px));
+  padding: 12px 18px;
+  animation: arrive 140ms 0ms both;
+  transform: translate(-50%, -50%);
+}
+.stage-progress {
+  display: none;
+  overflow: hidden;
+  height: 7px;
+  border-radius: 999px;
+  background: rgb(14 14 20 / 0.72);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.65);
+}
+.stage-state.has-progress .stage-progress { display: block; }
+.stage-progress i {
+  display: block;
+  width: var(--progress, 12%);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #5d7ea8, #8eb0db 68%, #dfc088);
+  transition: width 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 @keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
 
