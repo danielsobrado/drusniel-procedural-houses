@@ -40,6 +40,7 @@ import { withPartAction } from './partActions';
 import { readShareLink } from './ShareLink';
 import { isPainted, paintAll, paintFace, partOf, titleOf, type PaintScope } from './surfaces';
 import { SurfaceTool } from './SurfaceTool';
+import { TouchGestures, type TouchPoint } from './TouchGestures';
 import { finishRecovery, recoveredProject, restartGraphics } from './graphicsRecovery';
 import { UiPreferences } from './UiPreferences';
 import { WallEditor } from './WallEditor';
@@ -90,6 +91,7 @@ export class App {
   private readonly ring: DyeRing;
   private readonly quick: QuickBar;
   private readonly surfaces: SurfaceTool;
+  private readonly raycaster = new THREE.Raycaster();
   private readonly preferences = new UiPreferences();
   private readonly exports: ExportDialog;
   private readonly sounds = new Sounds(this.preferences.sound);
@@ -239,6 +241,11 @@ export class App {
       return false;
     });
     this.exports = new ExportDialog(shell.root, (level, options) => this.attempt(() => this.files.saveHouse(level, options)));
+    new TouchGestures(stage.renderer.domElement, {
+      enabled: () => !this.walker && !this.resizer.pulling && !this.openings.pointing && this.store.project.mode !== 'walls',
+      doubleTap: (place) => void this.handleTouchDoubleTap(place),
+      longPress: (place) => void this.handleTouchLongPress(place)
+    });
     this.bind();
   }
 
@@ -811,6 +818,91 @@ export class App {
       if (this.store.project.level !== 'near') this.store.update({ ...this.store.project, level: 'near' });
     } else this.paint.close();
     this.draw();
+  }
+
+  /** Moves the point of view to a terrain spot, or selects and focuses a tapped construction part. */
+  private async handleTouchDoubleTap(place: TouchPoint): Promise<void> {
+    if (this.walker || this.resizer.pulling || this.openings.pointing) return;
+    const { mode } = this.store.project;
+    if (mode === 'house') {
+      await this.surfaces.ready();
+      if (this.walker || this.resizer.pulling || this.store.project.mode !== 'house') return;
+      const found = this.surfaces.at(place);
+      if (found !== null) {
+        const spot = this.surfaces.spotAt(place);
+        this.surfaces.choose(found);
+        this.sounds.play('page');
+        if (this.resizing) {
+          const surface = this.surfaces.all.find((entry) => entry.id === found);
+          const part = surface && partOf(this.store.project, surface);
+          if (part && part !== this.resizer.selected) this.choosePart(part);
+        } else if (spot) {
+          this.stage.rig.focus(spot, { minDistance: 4.5, maxDistance: 16 });
+        }
+        return;
+      }
+      const groundHit = this.pickWorldPoint(place, this.stage.ground.mesh);
+      if (groundHit) {
+        this.surfaces.choose(null);
+        this.stage.rig.focus(groundHit, { lift: 1.1, minDistance: 5, maxDistance: 22 });
+      }
+      return;
+    }
+    if (mode === 'village') {
+      const buildingHit = this.pickWorldPoint(place, this.village.group);
+      if (buildingHit) {
+        this.sounds.play('page');
+        this.stage.rig.focus(buildingHit, { lift: 1.2, minDistance: 6, maxDistance: 22 });
+        return;
+      }
+      const groundHit = this.pickWorldPoint(place, this.stage.ground.mesh);
+      if (groundHit) this.stage.rig.focus(groundHit, { lift: 1.2, minDistance: 7, maxDistance: 28 });
+    }
+  }
+
+  /** Long-pressing a house part opens Shape mode (or Paint mode when already shaping); long-pressing terrain steps back. */
+  private async handleTouchLongPress(place: TouchPoint): Promise<void> {
+    if (this.walker || this.resizer.pulling || this.openings.pointing) return;
+    const { mode } = this.store.project;
+    if (mode === 'house') {
+      await this.surfaces.ready();
+      if (this.walker || this.resizer.pulling || this.store.project.mode !== 'house') return;
+      const found = this.surfaces.at(place);
+      if (found !== null) {
+        const surface = this.surfaces.all.find((entry) => entry.id === found);
+        const part = surface && partOf(this.store.project, surface);
+        this.sounds.play('grab');
+        if (!this.resizing) {
+          this.surfaces.choose(found);
+          this.setResizing(true);
+          if (part && this.resizing) this.choosePart(part);
+          if (this.resizing) this.shell.toast('Shape mode — drag handles to resize');
+        } else {
+          this.surfaces.choose(found);
+          this.setPainting(true);
+          if (this.painting) this.shell.toast('Paint mode — pick a material');
+        }
+        return;
+      }
+      if (this.resizing) this.setResizing(false);
+      else if (this.painting) this.setPainting(false);
+      else this.frame(true);
+      return;
+    }
+    if (mode === 'village') {
+      this.sounds.play('grab');
+      this.setMode('walk');
+    }
+  }
+
+  private pickWorldPoint(place: TouchPoint, target: THREE.Object3D): THREE.Vector3 | null {
+    const { left, top, width, height } = this.stage.renderer.domElement.getBoundingClientRect();
+    if (width <= 0 || height <= 0) return null;
+    const x = ((place.clientX - left) / width) * 2 - 1;
+    const y = 1 - ((place.clientY - top) / height) * 2;
+    this.raycaster.setFromCamera(new THREE.Vector2(x, y), this.stage.camera);
+    const hits = this.raycaster.intersectObject(target, true);
+    return hits[0]?.point.clone() ?? null;
   }
 
   /** Grips to pull the house by. */

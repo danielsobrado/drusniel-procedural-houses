@@ -48,6 +48,22 @@ export class CameraRig {
     this.fly({ position: position.toArray(), target: target.toArray() });
   }
 
+  /** Moves the point of view to look at a world spot while keeping the current angle. */
+  public focus(
+    point: THREE.Vector3,
+    { lift = 0, minDistance = 4, maxDistance = 24 }: { readonly lift?: number; readonly minDistance?: number; readonly maxDistance?: number } = {}
+  ): void {
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const current = offset.length();
+    const distance = THREE.MathUtils.clamp(current || minDistance, minDistance, maxDistance);
+    if (current > 1e-4) offset.multiplyScalar(distance / current);
+    else offset.set(0, distance * 0.4, distance * 0.9);
+    const target = new THREE.Vector3(point.x, point.y + lift, point.z);
+    const position = target.clone().add(offset);
+    position.y = Math.max(point.y + 0.6, position.y);
+    this.fly({ position: position.toArray(), target: target.toArray() });
+  }
+
   public set({ position, target }: CameraView): void {
     this.stop();
     this.camera.position.fromArray(position);

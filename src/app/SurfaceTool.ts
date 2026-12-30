@@ -94,6 +94,11 @@ export class SurfaceTool {
     return this.view.pick(place);
   }
 
+  /** World point on the house at a place of the page, or null beside it. */
+  public spotAt(place: { readonly clientX: number; readonly clientY: number }): THREE.Vector3 | null {
+    return this.built ? this.view.spot(place) : null;
+  }
+
   /** How far away the house is at a place of the page, or null while its surfaces are not there. */
   public distance(place: { readonly clientX: number; readonly clientY: number }): number | null {
     return this.built ? this.view.distance(place) : null;
