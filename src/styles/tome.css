@@ -1,21 +1,29 @@
-/* What makes the interface a page from an old book on a workbench. Only looks: sizes and places are set elsewhere. */
+/* Carved dark-wood, tarnished silver-iron, warm hearth gold and Drow ash-blue interface. */
 .sheet, .tabs, .dialog, .popover, .stage-notice, .toast, .stage-state,
-:is(.wall-bar, .paint-bar, .quick-bar, .compare-bar) { background-image: var(--page); }
+:is(.wall-bar, .paint-bar, .quick-bar, .compare-bar) {
+  background-color: var(--panel);
+  background-image: var(--page), linear-gradient(180deg, rgb(58 50 56 / 0.42), rgb(24 20 26 / 0.6));
+}
 
 :is(.wall-bar, .paint-bar, .quick-bar, .compare-bar), .dialog, .popover, .toast {
   border: 0;
-  box-shadow: inset 0 0 0 1px rgb(255 248 224 / 0.7), inset 0 0 0 3px rgb(169 130 60 / 0.55), inset 0 0 22px rgb(120 80 30 / 0.22), 0 0 0 1px #4a3218, 0 5px 18px rgb(20 12 4 / 0.42);
+  box-shadow:
+    inset 0 1px 0 rgb(210 222 238 / 0.24),
+    inset 0 0 0 2px rgb(118 126 144 / 0.42),
+    inset 0 -3px 10px rgb(8 6 12 / 0.62),
+    0 0 0 1px #141218,
+    0 8px 22px rgb(6 5 12 / 0.62);
 }
 .toast[data-kind="error"] { background-image: none; }
 .dialog header { background: none; }
 
-/* Titles as in a rulebook: small capitals in dark red. */
+/* Titles in warm pale hearth-gold small capitals. */
 .group-title span, .tile-shelf h3, .dialog h2, .dialog-body h3, .paint-bar header strong, .compare-more thead th {
-  color: var(--accent);
+  color: #dfc088;
   font-family: var(--title);
   font-variant-caps: small-caps;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
 }
 .group-title span { font-size: 17px; }
 .group.is-off .group-title span { color: var(--ink-faint); }
@@ -25,24 +33,72 @@
 .paint-bar header strong { font-size: 15.500px; }
 .stage-label strong { font-family: var(--title); font-size: 22px; font-variant-caps: small-caps; letter-spacing: 0.02em; }
 
-/* A gilt rule that thins out to the right parts one thing from the next. */
+/* A tarnished-silver / ash-blue rule that thins out to the right. */
 .group, .help-list div { border-top: 0; }
 .group + .group::before, .tile-shelf h3::after, .dialog-body h3::after {
   display: block;
-  height: 3px;
-  margin: 3px 0;
-  background: linear-gradient(90deg, var(--gilt), rgb(169 130 60 / 0.08));
+  height: 2px;
+  margin: 4px 0;
+  background: linear-gradient(90deg, var(--gilt), rgb(130 154 184 / 0.08));
   clip-path: polygon(0 0, 100% 50%, 0 100%);
   content: "";
 }
 .help-list div { border-top: 1px solid var(--line); }
 
 .quick-action, .wall-tools button, .topbar button { font-weight: 600; }
-:is(.quick-action, .wall-tools button) { box-shadow: inset 0 0 0 1px rgb(120 86 34 / 0.45), inset 0 1px 0 1px rgb(255 248 224 / 0.45); }
-:is(.chip, .button:not(.wide-only), .segmented:not(.mode-switch), .search-field, .field, .choice-field select, .library-filters select, .quick-surface select) { box-shadow: inset 0 0 0 1px rgb(120 86 34 / 0.24); }
+:is(.quick-action, .wall-tools button) {
+  background: linear-gradient(180deg, #434452, #2e2e39);
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 0 rgb(212 224 242 / 0.22),
+    inset 0 0 0 1px rgb(132 142 162 / 0.45),
+    inset 0 -2px 4px rgb(10 10 16 / 0.55),
+    0 1px 3px rgb(6 6 12 / 0.48);
+  transition: background 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+}
+@media (hover: hover) {
+  :is(.quick-action, .wall-tools button):hover:not(:disabled) {
+    background: linear-gradient(180deg, #50576b, #383d4d);
+    box-shadow:
+      inset 0 1px 0 rgb(224 236 252 / 0.3),
+      inset 0 0 0 1px rgb(142 174 214 / 0.72),
+      inset 0 -2px 4px rgb(10 12 20 / 0.52),
+      0 2px 6px rgb(6 8 16 / 0.55);
+  }
+}
+:is(.chip, .button:not(.wide-only), .segmented:not(.mode-switch), .search-field, .field, .choice-field select, .library-filters select, .quick-surface select) {
+  box-shadow:
+    inset 0 1px 0 rgb(206 218 236 / 0.14),
+    inset 0 0 0 1px rgb(124 132 150 / 0.4),
+    inset 0 -1px 3px rgb(8 8 14 / 0.45);
+}
+:is(.choice-field select, .library-filters select, .quick-surface select) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 30px;
+  background-color: #2f2f3a;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%23c4cedc' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='M2.5 4.25 6 7.75l3.5-3.5'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #3c3c49, #292933);
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 10px center, 0 0;
+  background-size: 12px 12px, 100% 100%;
+  color: var(--ink);
+  text-overflow: ellipsis;
+}
+:is(.choice-field select, .library-filters select, .quick-surface select):hover {
+  box-shadow:
+    inset 0 1px 0 rgb(220 232 248 / 0.22),
+    inset 0 0 0 1px rgb(142 174 214 / 0.68),
+    inset 0 -1px 3px rgb(8 8 14 / 0.45);
+}
+select option {
+  background: #25222a;
+  color: #ece4d8;
+}
 .search-field:focus-within { box-shadow: none; }
-.tile-picture { box-shadow: 0 0 0 1px #6b4d24, 0 1px 3px rgb(40 22 6 / 0.35); }
-.switch { box-shadow: inset 0 0 0 1px rgb(120 86 34 / 0.5); }
+.tile-picture { box-shadow: 0 0 0 1px #5a5e6e, 0 2px 6px rgb(6 6 12 / 0.5); }
+.switch { box-shadow: inset 0 0 0 1px rgb(134 148 172 / 0.55); }
 
 /* The tools stand on a carved dark-wood dock with silver filigree and arcane gems. */
 @media (min-width: 1024px) and (min-height: 500px) {
@@ -159,20 +215,26 @@
     filter: grayscale(0.45) brightness(0.8);
   }
   .topbar button:focus-visible {
-    outline: 2px solid #c9a0ff;
+    outline: 2px solid #8eb0db;
     outline-offset: 2px;
   }
 
-  .sheet, .tabs { box-shadow: inset 0 0 26px rgb(120 80 30 / 0.24), 0 0 0 1px #4a3218, 0 0 0 3px #a9823c, 0 0 0 4px #4a3218, 0 8px 26px rgb(20 12 4 / 0.42); }
+  .sheet, .tabs {
+    box-shadow:
+      inset 0 1px 0 rgb(210 222 238 / 0.2),
+      inset 0 0 0 2px rgb(118 126 144 / 0.4),
+      0 0 0 1px #141218,
+      0 10px 28px rgb(6 6 12 / 0.6);
+  }
   .tabs { clip-path: inset(-6px -6px 0 -6px); }
   .topbar button[data-tip]:is(:hover, :focus-visible)::after {
     bottom: calc(100% + 12px);
     padding: 5px 11px;
-    border: 1px solid rgb(198 176 220 / 0.45);
+    border: 1px solid rgb(146 174 208 / 0.48);
     border-radius: 8px;
-    background: linear-gradient(180deg, #2e2433, #1f1723);
-    box-shadow: 0 4px 14px rgb(8 5 14 / 0.65);
-    color: #f4ead6;
+    background: linear-gradient(180deg, #2a2d38, #1c1e26);
+    box-shadow: 0 4px 14px rgb(6 8 14 / 0.68);
+    color: #eef1f7;
   }
 }
 
@@ -193,6 +255,7 @@
 }
 
 @media (max-width: 1023px), (max-height: 499px) {
-  .sheet { box-shadow: inset 0 3px 0 #a9823c, 0 -1px 0 1px #4a3218, 0 -6px 24px rgb(20 12 4 / 0.4); }
-  .tabs .tab { font-family: var(--title); font-size: 11.500px; font-weight: 700; }
+  .sheet { box-shadow: inset 0 2px 0 rgb(138 164 198 / 0.55), 0 -1px 0 1px #141218, 0 -6px 24px rgb(6 6 12 / 0.6); }
+  .tabs .tab { font-family: var(--title); font-size: 11.500px; font-weight: 700; color: var(--ink); }
+  .tabs .tab[aria-pressed="true"] { color: #eef2f8; }
 }

@@ -1,31 +1,31 @@
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* Old parchment and iron-gall ink; the accent is the dark red of rulebook headings, the rules between are gilt. */
-  --ink: #2a2118;
-  --ink-soft: #54452f;
-  --ink-faint: #5d4d36;
-  --ground: #a9b0a4;
-  --panel: #eadfc6;
-  --raised: #dccdac;
-  --raised-strong: #c9b68e;
-  --line: #cdbb94;
-  --accent: #7a2017;
-  --accent-ink: #fff6e2;
-  --accent-soft: #dda98c;
-  --changed: #1c5a5c;
-  --danger: #ef8f80;
-  --overlay: rgb(234 223 198 / 0.96);
-  --gilt: #a9823c;
+  /* Carved dark wood, tarnished silver-iron, warm hearth gold and Drow ash-blue. */
+  --ink: #ece4d8;
+  --ink-soft: #b8b5c2;
+  --ink-faint: #848494;
+  --ground: #1c1d22;
+  --panel: #262228;
+  --raised: #353440;
+  --raised-strong: #46495a;
+  --line: #494857;
+  --accent: #7e9bc2;
+  --accent-ink: #121721;
+  --accent-soft: #4e6380;
+  --changed: #d4a65a;
+  --danger: #c85b53;
+  --overlay: rgb(35 31 38 / 0.95);
+  --gilt: #829ab8;
   --title: "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, "Noto Serif", serif;
-  /* Fibres and stains of a page, drawn once by the browser and laid over the colour of whatever is made of it. */
-  --page: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.011 .017' numOctaves='5' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .27 0 0 0 0 .1 .72 0 0 0 -.27'/%3E%3C/filter%3E%3Crect width='360' height='360' filter='url(%23f)'/%3E%3C/svg%3E");
-  /* Grain of an old board, along it. */
-  --board: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='84'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .24' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .035 0 0 0 0 .015 1.7 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='420' height='84' filter='url(%23f)'/%3E%3C/svg%3E");
+  /* Subtle dark slate/wood surface grain. */
+  --page: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.014 .022' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .06 0 0 0 0 .06 0 0 0 0 .09 .45 0 0 0 -.18'/%3E%3C/filter%3E%3Crect width='360' height='360' filter='url(%23f)'/%3E%3C/svg%3E");
+  /* Grain of a carved dark-wood board, along it. */
+  --board: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='84'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .24' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .04 0 0 0 0 .025 0 0 0 0 .035 1.4 0 0 0 -.45'/%3E%3C/filter%3E%3Crect width='420' height='84' filter='url(%23f)'/%3E%3C/svg%3E");
 
-  /* A tile of the dock: enamel in a worn brass frame. Each tool has its own colour in `--tile`. */
-  --tile: #dccdac;
-  --stone-edge: inset 0 0 0 2px #b08a45, inset 0 0 0 3px rgb(60 38 14 / 0.55), inset 0 0 9px rgb(70 40 12 / 0.4), 0 0 0 1px #3b2712, 0 2px 5px rgb(20 10 4 / 0.5);
+  /* A beveled stone-and-iron tile. */
+  --tile: #3a3b47;
+  --stone-edge: inset 0 1px 0 rgb(208 220 238 / 0.18), inset 0 -2px 3px rgb(8 8 14 / 0.55), 0 0 0 1px #141219, 0 2px 6px rgb(6 6 12 / 0.52);
 
   --target: 32px;
   --gap: 8px;

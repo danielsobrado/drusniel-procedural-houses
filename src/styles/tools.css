@@ -109,9 +109,20 @@
   transform: translateX(-50%);
 }
 .quick-surface { display: flex; align-items: center; gap: 4px; }
-.quick-surface select { flex: 1; min-width: 0; height: 36px; padding: 0 8px; border: 0; border-radius: 9px; background: var(--raised); }
-.quick-surface .icon-button { visibility: hidden; }
-.has-surface .quick-surface .icon-button { visibility: visible; }
+.quick-surface select {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 30px 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--raised);
+  line-height: 36px;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.quick-surface .icon-button { display: none; }
+.has-surface .quick-surface .icon-button { display: inline-grid; }
 .has-surface .quick-surface select { font-weight: 620; }
 .quick-actions { display: flex; gap: 6px; }
 .quick-action {
