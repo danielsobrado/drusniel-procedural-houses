@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three/webgpu';
+import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three/webgpu';
 import { normalMap, texture, vec2, mix, float } from 'three/tsl';
 import { craft } from '../craft/settings.generated.js';
 import { BOARD_COURSE } from '../workshop/shapes/ShapeBoarding.js';
@@ -6,7 +6,8 @@ import { BOARD_COURSE } from '../workshop/shapes/ShapeBoarding.js';
 const cfg = craft.bake;
 const size = cfg.resolution;
 const tau = 2 * Math.PI;
-const profiles = new Map();
+const layers = ['tiles', 'logs'];
+let atlas;
 
 /** Rasterize the overlapping lip or the circular log section in metres. Alpha holds cavity light. */
 export function bakePixels(kind) {
@@ -49,22 +50,23 @@ export function bakePixels(kind) {
   return data;
 }
 
-function acquire(kind) {
-  let entry = profiles.get(kind);
-  if (!entry) {
-    const map = new DataTexture(bakePixels(kind), size, size);
-    map.name = 'house-relief-' + kind;
+function acquire() {
+  if (!atlas) {
+    const stride = size * size * 4;
+    const data = new Uint8Array(stride * layers.length);
+    layers.forEach((kind, layer) => data.set(bakePixels(kind), layer * stride));
+    const map = new DataArrayTexture(data, size, size, layers.length);
+    map.name = 'house-relief-atlas';
     map.wrapS = map.wrapT = RepeatWrapping;
     map.generateMipmaps = true;
     map.minFilter = LinearMipmapLinearFilter;
     map.magFilter = LinearFilter;
     map.anisotropy = 4;
     map.needsUpdate = true;
-    entry = { map, refs: 0 };
-    profiles.set(kind, entry);
+    atlas = { map, refs: 0 };
   }
-  entry.refs++;
-  return entry;
+  atlas.refs++;
+  return atlas;
 }
 
 /** One variant per base material and profile. Base maps remain owned by the house. */
@@ -76,24 +78,24 @@ export function distanceMaterials(weather) {
       const key = source.uuid + kind;
       if (!variants.has(key)) {
         const material = source.clone();
-        const entry = acquire(kind);
-        const packed = texture(entry.map);
+        const entry = acquire();
+        const packed = texture(entry.map).depth(layers.indexOf(kind));
         material.normalMap = entry.map;
         material.normalScale.set(1, 1);
         material.bumpMap = null;
         material.normalNode = normalMap(packed, vec2(weather.relief.mul(weather.snow.mul(0.65).oneMinus())));
         material.colorNode = source.colorNode.mul(mix(packed.a, float(1), weather.snow));
-        variants.set(key, { material, kind, entry });
+        variants.set(key, { material, entry });
       }
       return variants.get(key).material;
     },
     materials: () => Array.from(variants.values(), v => v.material),
     dispose() {
-      for (const { material, entry, kind } of variants.values()) {
+      for (const { material, entry } of variants.values()) {
         material.dispose();
         if (--entry.refs === 0) {
           entry.map.dispose();
-          profiles.delete(kind);
+          atlas = undefined;
         }
       }
       variants.clear();

@@ -1,3 +1,4 @@
+import { bakeDaylight } from './daylightProbes';
 import { Triangle, Vector3 } from 'three';
 import { samples } from './surfaceSamples';
 import type { OpenPart } from '../meshPieces';
@@ -7,6 +8,7 @@ import cfg from './roomTransport.generated.json';
 
 export interface Transport {
   droppedRooms?: Uint32Array;
+  daylightProbe?: Float32Array;
   sky?: Float32Array;
   fireStarts?: Uint32Array;
   fireIds?: Uint32Array;
@@ -40,6 +42,7 @@ export function transportSamples(parts: readonly OpenPart[], lights: readonly Ui
   const starts = [0],
     senders: number[] = [],
     weights: number[] = [];
+  const moments = cfg.probes.enabled ? new Float32Array(positions.length) : null;
   const sky = new Float32Array(positions.length / 3);
   const fireStarts = [0],
     fireIds: number[] = [],
@@ -84,10 +87,13 @@ export function transportSamples(parts: readonly OpenPart[], lights: readonly Ui
             const facing = n.dot(direction),
               leaving = nx * direction.x + nz * direction.z;
             if (facing <= 0 || leaving <= 0 || index.blocked(origin, target)) continue;
-            amount += ((facing * leaving * area) / (Math.PI * d2 + area)) * (kind === 'window' ? cfg.glassTransmission : 1);
+            const contribution = ((facing * leaving * area) / (Math.PI * d2 + area)) * (kind === 'window' ? cfg.glassTransmission : 1);
+            amount += contribution;
+            if (moments) for (let k = 0; k < 3; k++) moments[i+k] = moments[i+k]! + direction.getComponent(k)*contribution;
           }
       }
       sky[row] = Math.min(1, amount);
+      if (moments && amount > 1) for (let k = 0; k < 3; k++) moments[i+k] = moments[i+k]! / amount;
       room.lights.forEach(({ at, strength }, id) => {
         if (strength <= 0 || index.blocked(origin, at)) return;
         direction.fromArray(at).sub(point.fromArray(origin));
@@ -147,5 +153,6 @@ export function transportSamples(parts: readonly OpenPart[], lights: readonly Ui
     senders: new Uint16Array(senders),
     weights: new Float32Array(weights)
   };
+  if (moments) transport.daylightProbe = bakeDaylight(transport, moments);
   return { transport, ids };
 }

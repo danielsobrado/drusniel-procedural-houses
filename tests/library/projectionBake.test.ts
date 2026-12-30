@@ -69,3 +69,19 @@ test.each([['house-cottage','tiles'],['frostgard-inn-tavern','logs']])('%s has s
   b.dispose();
   expect(disposed).toHaveBeenCalledTimes(1);
 });
+
+test('the shared material array keeps each profile in its own layer', () => {
+  const recipes = ['house-cottage','frostgard-inn-tavern'].map(id => createHouseRecipe(id,{seed:7}));
+  const houses = recipes.map(recipe => createHouseObject(recipe,generateHouseLevels(recipe,['far'])));
+  const maps = houses.map(house => {
+    const mesh = house.levels[0]!.children.find(child => child.userData.housePart?.relief) as Mesh;
+    return (mesh.material as MeshStandardNodeMaterial).normalMap!;
+  });
+  expect(maps[0]).toBe(maps[1]);
+  const {data,width,height,depth} = maps[0]!.image as {data: Uint8Array; width:number; height:number; depth:number};
+  expect(depth).toBe(2);
+  const stride = width*height*4;
+  expect(data.slice(0,stride)).toEqual(bakePixels('tiles'));
+  expect(data.slice(stride)).toEqual(bakePixels('logs'));
+  houses.forEach(house => house.dispose());
+});

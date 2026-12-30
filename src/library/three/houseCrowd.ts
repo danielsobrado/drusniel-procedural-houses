@@ -1,4 +1,5 @@
-import { Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D, Sphere, type Camera, type Mesh } from 'three/webgpu';
+import { geometryView, indirectCrowd, supportsIndirect } from './indirectCrowd.js';
+import { Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D, Sphere, type WebGPURenderer, type Camera, type Mesh } from 'three/webgpu';
 import type { HouseLevel, HouseMesh } from '../HouseMesh';
 import type { GroundContact } from './groundContact';
 import type { HouseObject } from './houseObject';
@@ -15,6 +16,10 @@ export interface HouseCopy {
 }
 
 export interface HouseCrowdOptions {
+  /** Initialized WebGPU renderer for large, static crowds. Omit to use CPU visibility. */
+  readonly renderer?: WebGPURenderer;
+  /** Minimum copies of this design for indirect drawing. */
+  readonly gpuMinimum?: number;
   readonly windowLevel?: (copy: number) => number;
   readonly contact?: GroundContact;
   /** Multiplies the distances at which plainer levels take over. */
@@ -24,6 +29,7 @@ export interface HouseCrowdOptions {
 /** Copies of one house, drawn together: one draw call for each of its parts, however many stand there. */
 export interface HouseCrowd {
   readonly object: Object3D;
+  readonly indirect: boolean;
   /** Hides a copy, and its shadow, while something else stands in its place. */
   show(copy: number, visible: boolean): void;
   refreshWindows(): void;
@@ -40,7 +46,8 @@ interface Level {
   revision: number;
 }
 
-export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[], { contact, lodScale = 1, windowLevel }: HouseCrowdOptions = {}): HouseCrowd {
+export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[], { contact, lodScale = 1, windowLevel, renderer, gpuMinimum }: HouseCrowdOptions = {}): HouseCrowd {
+  const indirect = !house.motion && !!supportsIndirect(renderer, copies.length, gpuMinimum) && house.levels.every(level => level.children.length > 0);
   const object = new Group();
   object.name = 'house-crowd';
   const place = new Object3D();
@@ -57,13 +64,13 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
 
   const windows = new Map<InstancedMesh, InstancedBufferAttribute>();
   let windowRevision = 0;
-  function instanced({ geometry, material, name, receiveShadow, userData }: Mesh): InstancedMesh {
+  function instanced({ geometry, material, name, receiveShadow, userData }: Mesh, gpu = false): InstancedMesh {
     const scheduled = windowLevel && userData.housePart?.slot === 'recess';
-    const mesh = new InstancedMesh(scheduled ? geometry.clone() : geometry, material, copies.length);
+    const mesh = new InstancedMesh(gpu ? geometryView(geometry) : scheduled ? geometry.clone() : geometry, material, copies.length);
     if (scheduled) {
       const gain = new InstancedBufferAttribute(new Float32Array(copies.length),1);
       mesh.geometry.setAttribute('houseLamp',gain);
-      windows.set(mesh,gain);
+      if (!gpu) windows.set(mesh,gain);
     }
     mesh.name = name;
     mesh.receiveShadow = receiveShadow;
@@ -77,7 +84,7 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
   }
   const partsOf = (level: number): Mesh[] => (house.levels[level]?.children ?? []) as Mesh[];
   const levels: Level[] = house.meshes.map((mesh, index) => ({
-    error: detailError(mesh, house.meshes[0] as HouseMesh, lodScale), meshes: partsOf(index).map(instanced), shown: [], revision: 0
+    error: detailError(mesh, house.meshes[0] as HouseMesh, lodScale), meshes: partsOf(index).map(part => instanced(part, indirect)), shown: [], revision: 0
   }));
   levels.sort((a, b) => a.error - b.error);
   const errors = levels.map(level => level.error);
@@ -128,15 +135,18 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
   }
   setStanding();
 
+  const compute = indirect ? indirectCrowd(renderer, levels, spheres, matrices, windowLevel) : null;
+  let dirty = true;
   const chosen = new Uint8Array(copies.length);
   const wanted: number[][] = levels.map(() => []);
   const [world, view, frustum] = [new Sphere(), new Matrix4(), new Frustum()];
   return {
-    object,
-    refreshWindows() { windowRevision++; },
+    object, indirect,
+    refreshWindows() { windowRevision++; dirty = true; },
     show(copy, on) {
       if (visible[copy] === on) return;
       visible[copy] = on;
+      dirty = true;
       setStanding();
     },
     update(camera, viewportHeight) {
@@ -145,6 +155,11 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
       const scale = object.matrixWorld.getMaxScaleOnAxis();
       const focal = focalPixels(camera, viewportHeight);
       frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
+      if (compute) {
+        compute.update(camera, object, frustum, focal, scale, visible, dirty);
+        dirty = false;
+        return;
+      }
       for (const list of wanted) list.length = 0;
       for (let copy = 0; copy < spheres.length; copy++) {
         if (!visible[copy]) continue;
@@ -160,6 +175,7 @@ export function createHouseCrowd(house: HouseObject, copies: readonly HouseCopy[
     },
     dispose() {
       object.removeFromParent();
+      compute?.dispose();
       for (const mesh of windows.keys()) mesh.geometry.dispose();
       for (const mesh of all) mesh.dispose();
     }

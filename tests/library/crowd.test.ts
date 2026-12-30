@@ -87,3 +87,31 @@ test('screen height and parent scale change the chosen level of a stationary cop
     expect(count(4320)).toBe(0);
   } finally { crowd.dispose(); }
 });
+
+test('indirect draws are isolated from source geometry and skip unchanged views', () => {
+  const camera = new PerspectiveCamera(50, 1.5, 0.1, 2000);
+  let dispatches = 0;
+  const renderer = { initialized: true, backend: { isWebGPUBackend: true }, compute() { dispatches++; } } as unknown as import('three/webgpu').WebGPURenderer;
+  const copies = [{x:0,z:0,yaw:0}];
+  const small = createHouseCrowd(house,copies,{renderer});
+  expect(small.indirect).toBe(false);
+  small.dispose();
+  const crowd = createHouseCrowd(house,copies,{renderer,gpuMinimum:1,windowLevel:()=>1});
+  const mesh = crowd.object.children[0] as InstancedMesh;
+  const source = house.levels[0]!.children[0] as InstancedMesh;
+  expect(crowd.indirect).toBe(true);
+  expect(mesh.geometry.index).toBe(source.geometry.index);
+  expect(mesh.geometry.indirect).toBeTruthy();
+  expect(source.geometry.indirect).toBeNull();
+  crowd.update(camera,1080);
+  crowd.update(camera,1080);
+  expect(dispatches).toBe(1);
+  crowd.refreshWindows();
+  crowd.update(camera,1080);
+  crowd.object.position.x = 10;
+  crowd.update(camera,1080);
+  crowd.update(camera,720);
+  expect(dispatches).toBe(4);
+  crowd.dispose();
+  expect(source.geometry.index).toBeTruthy();
+});

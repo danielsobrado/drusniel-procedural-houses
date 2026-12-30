@@ -335,6 +335,7 @@ export class VillageScene {
     if (copies.length === 0) return;
     const crowd = createHouseCrowd(design.house, copies.map(({ placement, y }) => ({ ...placement, y })), {
       contact: design.contact,
+      renderer: this.stage.renderer,
       windowLevel: index => {
         const { x,z } = copies[index]!.placement;
         return lampLevel(design.house.recipe.seed, x,z,this.stage.weather.dusk);

@@ -275,5 +275,9 @@ export const craft = {
     "logLength": 2,
     "logDepth": 0.13,
     "tileDepth": 0.036
+  },
+  "crowd": {
+    "gpuMinimum": 64,
+    "indirect": true
   }
 };

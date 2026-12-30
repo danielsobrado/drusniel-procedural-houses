@@ -24,6 +24,7 @@ const policies = {
     }).refine(({ layers }) => layers.reduce((sum, layer) => sum + layer.segments * 4, 0) < 8000)
   }),
   'config/craftsmanship.yaml': z.object({
+    crowd: z.strictObject({ gpuMinimum: count, indirect: z.boolean() }),
     projection: z.strictObject({
       referenceHeight: count, errorPixels: positive, middleError: positive, farError: positive,
       hysteresis: z.number().min(0).max(0.4), minimumSize: positive
@@ -63,6 +64,7 @@ const policies = {
   }).refine(p => p.stableFrames <= p.settleFrames &&
     p.scales[0] === 1 && p.scales.every((v,i) => !i || v < p.scales[i-1])),
   'config/room-transport.yaml': z.strictObject({
+    probes: z.strictObject({ enabled: z.boolean(), directionality: z.number().min(0).max(1), secondaryBounce: z.number().min(0).max(1) }),
     schema: count, epsilonM: positive, cellM: positive, retryCellM: positive, retryPlaneM: positive, maxSamples: count.max(65535),
     maxNormalDegrees: positive.max(90), rays: count.max(256), maxLinks: count, rangeM: positive, glassTransmission: z.number().min(0).max(1)
   }).refine(p => p.retryCellM >= p.cellM && p.maxLinks <= p.rays)
