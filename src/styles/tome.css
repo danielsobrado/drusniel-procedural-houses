@@ -102,6 +102,8 @@ select option {
 
 /* Hand-painted sprite tiles for the Walls tool bar (above the main dock). */
 .wall-bar:not(.part-bar) {
+  width: max-content;
+  max-width: calc(100% - 16px);
   gap: 8px;
   padding: 9px 14px 10px;
 }
@@ -358,6 +360,55 @@ select option {
 
 @media (max-width: 1023px), (max-height: 499px) {
   .sheet { box-shadow: inset 0 2px 0 rgb(138 164 198 / 0.55), 0 -1px 0 1px #141218, 0 -6px 24px rgb(6 6 12 / 0.6); }
-  .tabs .tab { font-family: var(--title); font-size: 11.500px; font-weight: 700; color: var(--ink); }
-  .tabs .tab[aria-pressed="true"] { color: #eef2f8; }
+
+  /* Compact/mobile top bar & bottom tabs match the carved dark-wood and Drow ash-blue theme. */
+  .topbar > .icon-button,
+  .topbar .mode-switch,
+  .viewport > .tool-rail {
+    background: linear-gradient(180deg, #3e3f4d, #292934);
+    box-shadow:
+      inset 0 1px 0 rgb(210 222 238 / 0.2),
+      inset 0 0 0 1px rgb(124 134 154 / 0.45),
+      0 2px 8px rgb(6 6 12 / 0.55);
+    color: var(--ink);
+  }
+  .topbar > .icon-button:disabled { color: rgb(236 228 216 / 0.35); }
+  .topbar .mode-switch button { color: var(--ink-soft); }
+  .topbar .mode-switch button[aria-pressed="true"] {
+    background: linear-gradient(180deg, #5c789e, #415878);
+    color: #f4f7fc;
+  }
+
+  .tabs {
+    background: linear-gradient(180deg, rgb(32 28 36 / 0.94), rgb(20 18 24 / 0.98));
+    box-shadow: inset 0 1px 0 rgb(186 202 224 / 0.2), 0 -4px 16px rgb(6 6 12 / 0.6);
+  }
+  .tabs .tab {
+    font-family: var(--title);
+    font-size: 11.500px;
+    font-weight: 700;
+    background: linear-gradient(180deg, #3c3c4a, #272732);
+    box-shadow:
+      inset 0 1px 0 rgb(210 222 238 / 0.18),
+      inset 0 0 0 1px rgb(122 132 152 / 0.42),
+      inset 0 -2px 4px rgb(8 8 14 / 0.55);
+    color: var(--ink-soft);
+  }
+  .tabs .tab[aria-pressed="true"] {
+    background: linear-gradient(180deg, #567094, #3b4f6c);
+    box-shadow:
+      inset 0 1px 0 rgb(228 238 255 / 0.34),
+      inset 0 0 0 1.5px #9ab8df,
+      0 0 10px rgb(126 155 194 / 0.45);
+    color: #f4f7fc;
+  }
+
+  .wall-bar:not(.part-bar) {
+    width: max-content;
+    max-width: calc(100% - 16px);
+  }
+  .wall-bar:not(.part-bar) .wall-options {
+    overflow-x: auto;
+    justify-content: flex-start;
+  }
 }
