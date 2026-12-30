@@ -40,9 +40,10 @@ export const onTerrace = (terrace: Terrace, { x, z }: GroundPoint): boolean => w
 export const terraceHeight = (terraces: readonly Terrace[], place: GroundPoint): number => terraces.reduce((most, terrace) => (terrace.dimensions.height > most && onTerrace(terrace, place) ? terrace.dimensions.height : most), 0);
 
 /** A terrace whose edge was drawn on the ground; it need not end where it began. Null while it is too small. */
-export function drawTerrace(points: readonly GroundPoint[], { id, shape = 'freehand', seed = 1, look = {}, height }: { readonly id: string; readonly shape?: 'freehand' | 'circle'; readonly seed?: number; readonly look?: Partial<WallLook>; readonly height: number }): Terrace | null {
-  if (points.length < (shape === 'circle' ? 2 : 4)) return null;
-  const wall = drawWall(shape === 'circle' ? points : [...points, points[0]!], { id, shape, seed, look: { thickness: 0.6, growth: true, ...look, top: 'flat', height } });
+export function drawTerrace(points: readonly GroundPoint[], { id, shape = 'freehand', seed = 1, look = {}, height }: { readonly id: string; readonly shape?: 'freehand' | 'circle' | 'square'; readonly seed?: number; readonly look?: Partial<WallLook>; readonly height: number }): Terrace | null {
+  const closedShape = shape === 'circle' || shape === 'square';
+  if (points.length < (closedShape ? 2 : 4)) return null;
+  const wall = drawWall(closedShape ? points : [...points, points[0]!], { id, shape, seed, look: { thickness: 0.6, growth: true, ...look, top: 'flat', height } });
   if (!wall?.path.closed) return null;
   const line = wallLine(wall);
   const area = Math.abs(line.reduce((sum, { x, z }, index) => { const next = line[(index + 1) % line.length]!; return sum + x * next.z - next.x * z; }, 0)) / 2;

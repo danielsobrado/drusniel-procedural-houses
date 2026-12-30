@@ -1,7 +1,7 @@
 import { CUBIC_BEZIER_PATH_VERSION, normalizeConstructionPath } from './ConstructionSchema.js';
 import { createCubicBezierPathFromStroke } from './curve/CubicBezierPath.js';
 
-export const CONSTRUCTION_DRAW_SHAPES = Object.freeze(['freehand', 'line', 'circle']);
+export const CONSTRUCTION_DRAW_SHAPES = Object.freeze(['freehand', 'line', 'circle', 'square']);
 
 /** Returning to the start closes a freehand courtyard, including its preview. */
 export function isUsableConstructionStroke(stroke, { closureTolerance = 0.5, minimumLength = 0.5 } = {}) {
@@ -35,6 +35,25 @@ export function constructionPathFromGesture(stroke, { shape = 'freehand', id = '
   const radius = Math.hypot(end.x - start.x, end.z - start.z);
   if (radius < 0.5) return null;
   if (shape === 'line') return createCubicBezierPathFromStroke([start, end], options);
+  if (shape === 'square') {
+    const half = Math.max(Math.abs(end.x - start.x), Math.abs(end.z - start.z));
+    if (half < 0.5) return null;
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    const anchors = corners.map(([x, z], i) => ({
+      id: `${options.anchorPrefix}-${i + 1}`,
+      position: [start.x + x * half, start.z + z * half],
+    }));
+    const segments = corners.map((_, i) => {
+      const next = (i + 1) % 4;
+      return {
+        id: `${options.segmentPrefix}-${i + 1}`,
+        startAnchorId: anchors[i].id, endAnchorId: anchors[next].id,
+        startHandle: [0, 0],
+        endHandle: [0, 0],
+      };
+    });
+    return normalizeConstructionPath({ version: CUBIC_BEZIER_PATH_VERSION, type: 'cubicBezier', closed: true, anchors, segments, features: [] });
+  }
   const quarterHandle = radius * 4 * (Math.sqrt(2) - 1) / 3;
   const axes = [[1, 0], [0, 1], [-1, 0], [0, -1]];
   const anchors = axes.map(([x, z], i) => ({

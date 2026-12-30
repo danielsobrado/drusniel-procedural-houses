@@ -179,7 +179,7 @@ export class WallEditor {
     this.state = { ...before, ...state };
     // A circle is no path, and a picked gate belongs to the tool it was picked with.
     if (this.state.tool === 'terrace' && this.state.shape === 'line') this.state = { ...this.state, shape: 'freehand' };
-    if (this.state.tool === 'path' && this.state.shape === 'circle') this.state = { ...this.state, shape: 'freehand' };
+    if (this.state.tool === 'path' && (this.state.shape === 'circle' || this.state.shape === 'square')) this.state = { ...this.state, shape: 'freehand' };
     if (this.state.tool !== before.tool && this.picked?.kind === 'crossing') this.picked = null;
     const terrace = this.terrace();
     if (terrace && state.high !== undefined) {
@@ -370,14 +370,15 @@ export class WallEditor {
 
   private drawing(from: Pointer): Pick<Gesture, 'move' | 'end'> {
     const { shape } = this.state;
+    const closedShape = shape === 'circle' || shape === 'square';
     this.base = this.host.plan();
     const start = this.ground(from);
-    this.stroke = start ? [shape === 'circle' ? start : this.caught(start)] : [];
+    this.stroke = start ? [closedShape ? start : this.caught(start)] : [];
     const id = nextWallId(this.base.list);
     let wall: Wall | null = null;
     const trace = (): void => {
       const line = [...this.stroke];
-      if (shape !== 'circle' && line.length > 1) line[line.length - 1] = this.caught(line.at(-1) as GroundPoint);
+      if (!closedShape && line.length > 1) line[line.length - 1] = this.caught(line.at(-1) as GroundPoint);
       wall = drawWall(line, { id, shape, seed: this.base.list.length + 1, look: this.base.next });
       this.bad = wall !== null && wallCrossesItself(wall);
     };
@@ -402,7 +403,7 @@ export class WallEditor {
 
   /** Raised ground rises while its edge is drawn. A tap picks one that is there. */
   private terracing(from: Pointer): Pick<Gesture, 'move' | 'end'> {
-    const shape = this.state.shape === 'circle' ? 'circle' : 'freehand';
+    const shape = this.state.shape === 'circle' || this.state.shape === 'square' ? this.state.shape : 'freehand';
     this.base = this.host.plan();
     const { terraces } = this.base;
     const start = this.ground(from);

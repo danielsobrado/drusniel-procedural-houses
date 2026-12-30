@@ -2,8 +2,8 @@ import { constructionPathFromGesture } from '../../kernel/construction/Construct
 import { normalizeWall, WALL_LOOK, type Wall, type WallLook } from './Wall';
 import type { GroundPoint } from './wallCurve';
 
-/** `line` and `circle` use only the first and the last point; a circle runs from its middle to its rim. */
-export type WallShape = 'freehand' | 'line' | 'circle';
+/** `line`, `circle` and `square` use only the first and the last point; circles and squares run from their middle outward. */
+export type WallShape = 'freehand' | 'line' | 'circle' | 'square';
 
 export interface DrawWallOptions {
   /** Lower case letters, digits and dashes; one of a kind among your walls. */

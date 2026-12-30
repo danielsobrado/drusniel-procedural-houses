@@ -120,7 +120,7 @@ select option {
   min-height: 52px;
 }
 .wall-bar:not(.part-bar) .wall-tools button,
-.wall-bar:not(.part-bar) .chip:is([data-set="opening"], [data-set="profile"]) {
+.wall-bar:not(.part-bar) .chip:is([data-set="opening"], [data-set="profile"], [data-set="shape"]) {
   position: relative;
   display: grid;
   flex: none;
@@ -137,12 +137,12 @@ select option {
 }
 .wall-bar:not(.part-bar) .wall-tools button { width: 44px; height: 44px; }
 .wall-bar:not(.part-bar) .wall-tools button[aria-checked="true"] { z-index: 2; width: 52px; height: 52px; --wall-row: 100%; background: none; }
-.wall-bar:not(.part-bar) .chip:is([data-set="opening"], [data-set="profile"]) { width: 38px; height: 38px; }
-.wall-bar:not(.part-bar) .chip:is([data-set="opening"], [data-set="profile"])[aria-checked="true"] { z-index: 2; width: 44px; height: 44px; --wall-row: 100%; background: none; }
+.wall-bar:not(.part-bar) .chip:is([data-set="opening"], [data-set="profile"], [data-set="shape"]) { width: 38px; height: 38px; }
+.wall-bar:not(.part-bar) .chip:is([data-set="opening"], [data-set="profile"], [data-set="shape"])[aria-checked="true"] { z-index: 2; width: 44px; height: 44px; --wall-row: 100%; --ps-row: 100%; background: none; }
 
 .wall-bar:not(.part-bar) .wall-tools button .icon,
 .wall-bar:not(.part-bar) .wall-tools button span,
-.wall-bar:not(.part-bar) .chip:is([data-set="opening"], [data-set="profile"]) span {
+.wall-bar:not(.part-bar) .chip:is([data-set="opening"], [data-set="profile"], [data-set="shape"]) span {
   position: absolute;
   overflow: hidden;
   width: 1px;
@@ -157,6 +157,16 @@ select option {
   background-repeat: no-repeat;
   background-size: 1400% 200%;
   background-position: calc(var(--wall-col, 0) * 100% / 13) var(--wall-row, 0%);
+  content: "";
+  pointer-events: none;
+}
+.wall-bar:not(.part-bar) .chip[data-set="shape"]::before {
+  position: absolute;
+  inset: -13%;
+  background-image: url('../assets/ui/panel-shape-buttons.webp');
+  background-repeat: no-repeat;
+  background-size: 1100% 200%;
+  background-position: calc(var(--ps-col, 7) * 100% / 10) var(--ps-row, 0%);
   content: "";
   pointer-events: none;
 }
@@ -175,9 +185,13 @@ select option {
 .wall-bar:not(.part-bar) [data-set="tool"][data-value="carve"] { --wall-col: 11; }
 .wall-bar:not(.part-bar) [data-set="tool"][data-value="raise"] { --wall-col: 12; }
 .wall-bar:not(.part-bar) [data-set="tool"][data-value="edit"] { --wall-col: 13; }
+.wall-bar:not(.part-bar) [data-set="shape"][data-value="freehand"] { --ps-col: 7; }
+.wall-bar:not(.part-bar) [data-set="shape"][data-value="line"] { --ps-col: 8; }
+.wall-bar:not(.part-bar) [data-set="shape"][data-value="circle"] { --ps-col: 9; }
+.wall-bar:not(.part-bar) [data-set="shape"][data-value="square"] { --ps-col: 10; }
 
 @media (hover: hover) {
-  .wall-bar:not(.part-bar) :is(.wall-tools button, .chip[data-set="opening"], .chip[data-set="profile"]):hover:not(:disabled) {
+  .wall-bar:not(.part-bar) :is(.wall-tools button, .chip[data-set="opening"], .chip[data-set="profile"], .chip[data-set="shape"]):hover:not(:disabled) {
     z-index: 3;
     background: none;
     box-shadow: none;
@@ -185,7 +199,7 @@ select option {
     filter: brightness(1.08);
   }
 }
-.wall-bar:not(.part-bar) :is(.wall-tools button, .chip[data-set="opening"], .chip[data-set="profile"])[data-tip]:is(:hover, :focus-visible)::after {
+.wall-bar:not(.part-bar) :is(.wall-tools button, .chip[data-set="opening"], .chip[data-set="profile"], .chip[data-set="shape"])[data-tip]:is(:hover, :focus-visible)::after {
   position: absolute;
   z-index: 10;
   bottom: calc(100% + 10px);
@@ -358,6 +372,38 @@ select option {
   [data-panels="shown"].app-shell .topbar button[aria-pressed="true"] { width: 48px; height: 48px; }
 }
 
+/* Hand-painted sprite icons for panel tabs (Library, Look, Shape, Surface, Material, Scene, Light). */
+.tabs .tab[data-panel] .icon { display: none; }
+.tabs .tab[data-panel] {
+  gap: 2px;
+  padding: 4px 2px 3px;
+}
+.tabs .tab[data-panel]::before {
+  display: block;
+  width: 30px;
+  height: 30px;
+  margin: 0 auto;
+  background-image: url('../assets/ui/panel-shape-buttons.webp');
+  background-repeat: no-repeat;
+  background-size: 1100% 200%;
+  background-position: calc(var(--ps-col, 0) * 100% / 10) var(--ps-row, 0%);
+  content: "";
+  pointer-events: none;
+  transition: transform 140ms ease, filter 140ms ease;
+}
+.tabs .tab[data-panel="library"] { --ps-col: 0; }
+.tabs .tab[data-panel="look"] { --ps-col: 1; }
+.tabs .tab[data-panel="shape"] { --ps-col: 2; }
+.tabs .tab[data-panel="surface"] { --ps-col: 3; }
+.tabs .tab[data-panel="material"] { --ps-col: 4; }
+.tabs .tab[data-panel="scene"] { --ps-col: 5; }
+.tabs .tab[data-panel="light"] { --ps-col: 6; }
+.tabs .tab[data-panel][aria-pressed="true"] { --ps-row: 100%; }
+.tabs .tab[data-panel][aria-pressed="true"]::before { transform: scale(1.1); }
+@media (hover: hover) {
+  .tabs .tab[data-panel]:hover::before { transform: translateY(-1px) scale(1.08); filter: brightness(1.08); }
+}
+
 @media (max-width: 1023px), (max-height: 499px) {
   .sheet { box-shadow: inset 0 2px 0 rgb(138 164 198 / 0.55), 0 -1px 0 1px #141218, 0 -6px 24px rgb(6 6 12 / 0.6); }
 
@@ -385,17 +431,21 @@ select option {
   }
   .tabs .tab {
     font-family: var(--title);
-    font-size: 11.500px;
+    font-size: 10.500px;
     font-weight: 700;
-    background: linear-gradient(180deg, #3c3c4a, #272732);
+    background: linear-gradient(180deg, #343440, #23232d);
     box-shadow:
-      inset 0 1px 0 rgb(210 222 238 / 0.18),
-      inset 0 0 0 1px rgb(122 132 152 / 0.42),
+      inset 0 1px 0 rgb(210 222 238 / 0.16),
+      inset 0 0 0 1px rgb(122 132 152 / 0.38),
       inset 0 -2px 4px rgb(8 8 14 / 0.55);
     color: var(--ink-soft);
   }
+  .tabs .tab[data-panel]::before {
+    width: 34px;
+    height: 34px;
+  }
   .tabs .tab[aria-pressed="true"] {
-    background: linear-gradient(180deg, #567094, #3b4f6c);
+    background: linear-gradient(180deg, #4b6282, #31435c);
     box-shadow:
       inset 0 1px 0 rgb(228 238 255 / 0.34),
       inset 0 0 0 1.5px #9ab8df,

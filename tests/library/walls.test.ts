@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHouseWallSegments, pushOutOfWalls } from '../../src/library/collision';
 import {
-  addWallPoint, buildWallPiece, carveWalls, drawWall, generateWall, levelWallTop, moveWall, moveWallPoint, openWall, parseWalls, planWall, pointOnWall, raiseWall, removeWallPoint,
+  addWallPoint, buildWallPiece, carveWalls, drawTerrace, drawWall, generateWall, levelWallTop, moveWall, moveWallPoint, openWall, parseWalls, planWall, pointOnWall, raiseWall, removeWallPoint,
   sampleWallGround, serializeWalls, snapWallPoint, wallCrossesItself, wallHeightAt, wallLength, wallParts, withWallLook, WALL_STYLES, type Wall
 } from '../../src/library/walls/index';
 import { createWallBuilder, createWallObject, exportWallsGlb, wallTriangles } from '../../src/library/three/index';
@@ -179,5 +179,18 @@ describe('showing walls', () => {
     expect(text.startsWith('glTF')).toBe(true);
     expect(text).toContain('drusniel-walls');
     object.dispose();
+  });
+
+  it('draws a closed square wall and square terrace from centre outward', () => {
+    const wall = drawWall([{ x: 0, z: 0 }, { x: 4, z: 2 }], { id: 'square-wall', shape: 'square' });
+    expect(wall).not.toBeNull();
+    expect(wall!.path.closed).toBe(true);
+    expect(wall!.path.anchors).toHaveLength(4);
+    expect(wall!.path.segments).toHaveLength(4);
+    expect(wall!.path.anchors.map((a) => a.position)).toEqual([[-4, -4], [4, -4], [4, 4], [-4, 4]]);
+    const terrace = drawTerrace([{ x: 0, z: 0 }, { x: 3, z: 1 }], { id: 'square-terrace', shape: 'square', height: 1.6 });
+    expect(terrace).not.toBeNull();
+    expect(terrace!.path.closed).toBe(true);
+    expect(terrace!.dimensions.height).toBe(1.6);
   });
 });

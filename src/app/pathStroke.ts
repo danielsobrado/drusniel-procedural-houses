@@ -57,7 +57,7 @@ function withEnd(points: readonly GroundPoint[], options: TraceOptions): GroundP
 export function tracePath(stroke: readonly GroundPoint[], options: TraceOptions): WallPath | null {
   const { id, shape, width } = options;
   if (stroke.length < 2) return null;
-  const points = shape === 'circle' ? [...stroke] : withEnd(withEnd([...stroke].reverse(), options).reverse(), options);
+  const points = shape === 'circle' || shape === 'square' ? [...stroke] : withEnd(withEnd([...stroke].reverse(), options).reverse(), options);
   return drawPath(points, { id, shape, width });
 }
 

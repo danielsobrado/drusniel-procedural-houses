@@ -36,7 +36,7 @@ const HINTS: Readonly<Record<WallTool, string>> = {
 const PICKED = { wall: 'Drag points and openings, or the wall', path: 'Drag its points, or the path', terrace: 'Drag its points, or the ground' };
 
 type Choice = readonly [value: string, label: string];
-const SHAPES: readonly Choice[] = [['freehand', 'Freehand'], ['line', 'Line'], ['circle', 'Circle']];
+const SHAPES: readonly Choice[] = [['freehand', 'Freehand'], ['line', 'Line'], ['circle', 'Circle'], ['square', 'Square']];
 const OPENINGS: readonly Choice[] = [['arch', 'Arch'], ['door', 'Door'], ['gate', 'Gate'], ['window', 'Window']];
 const PROFILES: readonly Choice[] = [['round', 'Round'], ['pointed', 'Pointed'], ['segmental', 'Low arch'], ['flat', 'Flat']];
 const WIDTHS: readonly Choice[] = [['1', 'Footpath'], ['1.6', 'Lane'], ['2.6', 'Cart track']];
@@ -89,7 +89,7 @@ export class WallBar {
     const options: Readonly<Record<WallTool, string>> = {
       draw: chips('shape', 'Shape', SHAPES),
       path: crossing ? decide[crossing.state] : chips('width', 'How wide', WIDTHS) + (picked?.kind === 'path' ? action('delete', 'Delete path') : chips('shape', 'Shape', SHAPES.slice(0, 2)) + toggle),
-      terrace: chips('high', 'How high', HEIGHTS) + (picked?.kind === 'terrace' ? action('delete', 'Delete terrace') : chips('shape', 'Shape', [SHAPES[0]!, SHAPES[2]!])),
+      terrace: chips('high', 'How high', HEIGHTS) + (picked?.kind === 'terrace' ? action('delete', 'Delete terrace') : chips('shape', 'Shape', [SHAPES[0]!, SHAPES[2]!, SHAPES[3]!])),
       carve: chips('opening', 'Opening', OPENINGS) + chips('profile', 'Top of the opening', PROFILES),
       raise: chips('radius', 'How wide', RADII) + (picked && picked.kind !== 'path' && picked.kind !== 'terrace' ? action('level', 'Level') : ''),
       edit: picked ? (picked.kind === 'path' || picked.kind === 'terrace' ? '' : action('level', 'Level top')) + action('delete', `Delete ${picked.kind}`) : ''

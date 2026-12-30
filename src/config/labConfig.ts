@@ -98,7 +98,7 @@ export interface WallExample {
     readonly openings: readonly { readonly at: readonly [number, number]; readonly kind: WallOpeningKind; readonly profile?: WallOpeningProfile; readonly y?: number }[];
   }[];
   readonly paths?: readonly { readonly points: readonly (readonly [number, number])[]; readonly width: number }[];
-  readonly terraces?: readonly { readonly shape?: 'freehand' | 'circle'; readonly points: readonly (readonly [number, number])[]; readonly height: number; readonly look?: Partial<WallLook> }[];
+  readonly terraces?: readonly { readonly shape?: 'freehand' | 'circle' | 'square'; readonly points: readonly (readonly [number, number])[]; readonly height: number; readonly look?: Partial<WallLook> }[];
 }
 
 interface LabConfig {
