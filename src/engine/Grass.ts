@@ -7,8 +7,8 @@ import { houseNoiseTexture } from '../kernel/materials/houseNoise.js';
 import { GRASS_BLEND, GRASS_REACHES, GrassCells, TUFT } from './grassCells';
 
 const MOST = 185000;
-const PETAL_MOST = 30000;
-const SPIKE_MOST = 11500;
+const PETAL_MOST = 32000;
+const SPIKE_MOST = 15000;
 const FLOWER_REACH = 54;
 const OWN_GREENS = ['#4d5433', '#968a50'] as const;
 const OWN_BLOOMS = ['#d8cba6', '#75657a'] as const;
@@ -121,13 +121,13 @@ function tuftGeometry({ blades, half, segments }: TuftKind): THREE.InstancedBuff
   return geometry;
 }
 
-const PETAL_HEAD_Y = 0.54;
+const PETAL_HEAD_Y = 0.58;
 
 /** Delicate wild camomile / meadow daisy head (18 tris: 6-tri raised honey-gold pollen dome + 6 softly rounded petite petals). */
 function petalDriftGeometry(): THREE.InstancedBufferGeometry {
   const model: BloomModel = { positions: [], normals: [], part: [] };
   const y = PETAL_HEAD_Y;
-  const baseR = 0.17;
+  const baseR = 0.20;
   const coreR = baseR * 0.40;
   const apex: Vec3 = [0, y + 0.035, 0];
   const up: Vec3 = [0, 1, 0];
@@ -315,14 +315,19 @@ export class Grass {
     const patchMix = smoothstep(0.24, 0.78, broad.mul(0.42).add(broad2.mul(0.38)).add(middle.mul(0.20)));
     const groundTone = mix(this.first, this.second, patchMix);
     const patchShift = mix(vec3(0.88, 0.93, 0.86), vec3(1.10, 1.06, 0.92), smoothstep(0.25, 0.75, broad2));
-    const rootColor = groundTone.mul(vec3(0.46, 0.52, 0.44));
-    const tipColor = mix(groundTone, this.second, 0.66).mul(vec3(1.24, 1.22, 0.88)).mul(patchShift);
-    const midDist = smoothstep(float(8), float(34), away);
+    // Smoothly narrow root-to-tip contrast and per-tuft jitter in the midground to eliminate sub-pixel aliasing static.
+    const midSmooth = smoothstep(float(7), float(26), away);
     const farDist = smoothstep(float(28), float(62), away);
-    const toneJitter = mix(mix(float(0.86), float(1.14), tone), float(1.0), midDist.mul(0.36));
+    const nearRoot = groundTone.mul(vec3(0.50, 0.55, 0.47));
+    const midRoot = groundTone.mul(0.84);
+    const rootColor = mix(nearRoot, midRoot, midSmooth);
+    const nearTip = mix(groundTone, this.second, 0.64).mul(vec3(1.22, 1.20, 0.90)).mul(patchShift);
+    const midTip = mix(groundTone, this.second, 0.55).mul(1.08).mul(mix(vec3(1.0), patchShift, 0.75));
+    const tipColor = mix(nearTip, midTip, midSmooth);
+    const toneJitter = mix(mix(float(0.87), float(1.13), tone), mix(float(0.96), float(1.04), tone), midSmooth);
     const baseGreen = mix(rootColor, tipColor, smoothstep(0.0, 0.92, blade)).mul(toneJitter);
-    const warmMidGreen = mix(baseGreen, baseGreen.mul(vec3(1.06, 1.03, 0.93)), midDist.mul(0.45));
-    const green = mix(warmMidGreen, groundTone.mul(0.88), farDist.mul(0.16));
+    const warmMidGreen = mix(baseGreen, baseGreen.mul(vec3(1.03, 1.02, 0.96)), midSmooth.mul(0.35));
+    const green = mix(warmMidGreen, groundTone.mul(0.92), farDist.mul(0.22));
     const snowMask = smoothstep(0.34, 0.94, blade.mul(0.55).add(this.snow.mul(0.78))).mul(smoothstep(0, 0.12, this.snow));
     material.colorNode = mix(green, vec3(0.82, 0.86, 0.92), snowMask);
     // Sun/view-dependent subsurface scattering (SSS) + subtle bounce so sunlit tips glow while shadowed roots stay mossy.
@@ -335,11 +340,12 @@ export class Grass {
     const sssTint = mix(tipColor, vec3(0.98, 0.88, 0.40), 0.45);
     const tipTranslucency = sssTint.mul(backLight.mul(0.44).add(0.065)).mul(bladeSq);
     material.emissiveNode = warmBounce.add(tipTranslucency).mul(emissiveScale);
-    // Rotate soft clump-center radial normal by instance yaw for silky directional sheen without harsh faceting.
+    // Rotate soft clump-center radial normal by instance yaw and calm it toward up in the midground for a velvety carpet.
     const gnx = normalGeometry.x;
     const gny = normalGeometry.y;
     const gnz = normalGeometry.z;
-    const grassNormal = vec3(gnx.mul(c).add(gnz.mul(s)), gny, gnz.mul(c).sub(gnx.mul(s)));
+    const rawNormal = vec3(gnx.mul(c).add(gnz.mul(s)), gny, gnz.mul(c).sub(gnx.mul(s)));
+    const grassNormal = mix(rawNormal, vec3(0, 1, 0), midSmooth.mul(0.55)).normalize();
     material.normalNode = transformNormalToView(grassNormal).normalize();
     return material;
   }
@@ -508,37 +514,37 @@ export class Grass {
       const x = tufts[i * TUFT] as number;
       const z = tufts[i * TUFT + 1] as number;
       const wave = driftWave(x, z);
-      // Tiny organic 2–3 head camomile meadow drifts nestled into the grass tips.
+      // Cozy 3-head camomile meadow drifts sparkling gently across the grass tips.
       if (petals.planted < PETAL_MOST - 3) {
-        const chance = Math.min(0.20, 0.048 + Math.max(0, wave + 0.76) * 0.115);
+        const chance = Math.min(0.22, 0.055 + Math.max(0, wave + 0.76) * 0.125);
         if (random() < chance) {
-          const heads = 2 + (random() < 0.48 ? 1 : 0);
+          const heads = 3;
           for (let h = 0; h < heads && petals.planted < PETAL_MOST; h += 1) {
             const a = random() * Math.PI * 2;
-            const r = h === 0 ? random() * 0.14 : 0.06 + Math.sqrt(random()) * 0.22;
+            const r = h === 0 ? random() * 0.14 : 0.07 + Math.sqrt(random()) * 0.26;
             const px = x + Math.cos(a) * r;
             const pz = z + Math.sin(a) * r;
             if (clear(px, pz)) continue;
-            const size = 0.24 + random() * 0.20;
+            const size = 0.28 + random() * 0.20;
             petals.places.array.set([px, pz, land.at(px, pz), size], petals.planted * TUFT);
             petals.planted += 1;
           }
         }
       }
-      // Fuller Drusniel heather-plum spires in cozy 5–8 stem groups in the foreground & midground.
-      if (spikes.planted < SPIKE_MOST - 8 && (wave < -0.26 || (wave > -0.02 && wave < 0.28))) {
+      // Fuller Drusniel heather-plum spires in 6–9 stem foreground & midground drifts rising above the velvety grass.
+      if (spikes.planted < SPIKE_MOST - 9 && (wave < -0.24 || (wave > -0.04 && wave < 0.30))) {
         const distSq = x * x + z * z;
-        const nearBoost = distSq < 900 ? 1.35 : 1.0;
-        if (random() < 0.046 * nearBoost) {
-          const clump = 5 + Math.floor(random() * 4);
+        const nearBoost = distSq < 1150 ? 1.45 : 1.0;
+        if (random() < 0.052 * nearBoost) {
+          const clump = 6 + Math.floor(random() * 4);
           for (let k = 0; k < clump && spikes.planted < SPIKE_MOST; k += 1) {
             const a = random() * Math.PI * 2;
-            const r = 0.05 + Math.sqrt(random()) * 0.42;
+            const r = 0.06 + Math.sqrt(random()) * 0.48;
             const sx = x + Math.cos(a) * r;
             const sz = z + Math.sin(a) * r;
             if (clear(sx, sz)) continue;
             const heightBoost = k === 0 ? 1.18 : 0.74 + random() * 0.42;
-            const size = (0.34 + random() * 0.28) * heightBoost * 1.15;
+            const size = (0.34 + random() * 0.28) * heightBoost * 1.15 * 1.12;
             spikes.places.array.set([sx, sz, land.at(sx, sz), size], spikes.planted * TUFT);
             spikes.planted += 1;
           }
