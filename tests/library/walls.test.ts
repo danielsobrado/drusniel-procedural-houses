@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHouseWallSegments, pushOutOfWalls } from '../../src/library/collision';
 import {
-  addWallPoint, buildWallPiece, carveWalls, drawWall, generateWall, levelWallTop, moveWall, moveWallPoint, openWall, parseWalls, planWall, raiseWall, removeWallPoint,
+  addWallPoint, buildWallPiece, carveWalls, drawWall, generateWall, levelWallTop, moveWall, moveWallPoint, openWall, parseWalls, planWall, pointOnWall, raiseWall, removeWallPoint,
   sampleWallGround, serializeWalls, snapWallPoint, wallCrossesItself, wallHeightAt, wallLength, wallParts, withWallLook, WALL_STYLES, type Wall
 } from '../../src/library/walls/index';
 import { createWallBuilder, createWallObject, exportWallsGlb, wallTriangles } from '../../src/library/three/index';
@@ -102,6 +102,16 @@ describe('changing walls', () => {
     const at = (x: number): number => Math.hypot(...pushOutOfWalls(segments, x, 0.4, 0.3).map((value, i) => value - [x, 0.4][i]!) as [number, number]);
     expect(at(2)).toBeLessThan(0.01);
     expect(at(-3)).toBeGreaterThan(0.05);
+  });
+
+  it('pushes colliding carved arches apart so their stone rings never overlap', () => {
+    const first = openWall(straight(), { x: 0, z: 0 }, { kind: 'arch' });
+    const both = openWall(first, { x: 0.4, z: 0 }, { kind: 'arch' });
+    expect(both.features).toHaveLength(2);
+    const [a, b] = both.features.map((f) => pointOnWall(both, f));
+    const sep = Math.hypot(a!.x - b!.x, a!.z - b!.z);
+    const minSep = (both.features[0]!.width + both.features[1]!.width) / 2 + 0.54;
+    expect(sep).toBeGreaterThanOrEqual(minSep);
   });
 
   it('raises, lowers and levels the top', () => {
