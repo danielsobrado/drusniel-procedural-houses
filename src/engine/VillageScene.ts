@@ -105,6 +105,7 @@ export class VillageScene {
     // Who looks at one house needs no villages on the graphics card; the builder still has their meshes.
     if (!visible) this.shelf.clear();
     this.stage.ground.setLand(visible ? this.shape : FLAT_LAND);
+    this.stage.display.setDof(visible);
     this.pave(visible);
   }
 

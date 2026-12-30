@@ -696,18 +696,6 @@ function createGroundQuad(): THREE.InstancedBufferGeometry {
   return geom;
 }
 
-/** Low-poly unit inner bush core dome (80 tris per lobe) as InstancedBufferGeometry. */
-function createCoreDome(): THREE.InstancedBufferGeometry {
-  const ico = new THREE.IcosahedronGeometry(1, 1);
-  const geom = new THREE.InstancedBufferGeometry();
-  const index = ico.getIndex();
-  if (index) geom.setIndex(index);
-  geom.setAttribute('position', ico.getAttribute('position'));
-  geom.setAttribute('normal', ico.getAttribute('normal'));
-  ico.dispose();
-  return geom;
-}
-
 /** Estimates outward wall normal from the distance field `away(x, z)`. */
 function wallGradient(away: (x: number, z: number) => number, x: number, z: number): readonly [number, number, number] {
   const eps = 0.22;
@@ -766,7 +754,7 @@ function collectFoundationLobes(
     if (centers.some(([cx, cz]) => Math.hypot(cx - x, cz - z) < minGap)) return false;
 
     centers.push([x, z]);
-    const puffCount = preferCorner ? 3 + (random() < 0.45 ? 1 : 0) : 2 + Math.floor(random() * 2);
+    const puffCount = preferCorner ? 4 + (random() < 0.45 ? 1 : 0) : 3 + (random() < 0.65 ? 1 : 0);
     const baseTint = random();
     const basePhase = random();
     const hasBlooms = random() < profile.bloomChance;
@@ -780,34 +768,51 @@ function collectFoundationLobes(
       let lx = x;
       let lz = z;
       if (p > 0) {
-        // Fan secondary flanking cushions along the wall tangent and slightly outward to frame the primary anchor shrub
+        // Fan flanking cushions (p=1..2) and wider low bridging cushions (p=3..4) along the wall tangent
         const side = p % 2 === 1 ? 1 : -1;
-        const along = (0.48 + random() * 0.48) * side * (p >= 3 ? 0.72 : 1);
-        const out = (random() - 0.22) * 0.36;
+        const along =
+          p >= 3
+            ? (1.02 + random() * 0.62) * side
+            : (0.50 + random() * 0.46) * side;
+        const out = p >= 3 ? (random() - 0.35) * 0.28 : (random() - 0.22) * 0.36;
         lx = x + tx * along + nx * out;
         lz = z + tz * along + nz * out;
         const subWall = away(lx, lz);
-        if (subWall < 0.12 || (subWall > 0.75 && toStreet(lx, lz) < 2.15)) continue;
+        if (subWall < 0.12 || (subWall > 0.78 && toStreet(lx, lz) < 2.05)) continue;
       }
 
-      // Pair a taller sculpted anchor shrub (1.1-1.7m) with low flanking cushions (0.45-0.75m), scaled by biome style
-      const rawRadius = p === 0 ? (preferCorner ? 0.82 + random() * 0.38 : 0.72 + random() * 0.36) : 0.5 + random() * 0.34;
-      const rawHeight = p === 0 ? (preferCorner ? 1.25 + random() * 0.45 : 1.08 + random() * 0.48) : 0.45 + random() * 0.3;
-      const radius = Math.min(1.52, Math.max(0.42, rawRadius * profile.radiusScale));
-      const height = Math.min(2.2, Math.max(0.34, rawHeight * profile.heightScale));
+      // Pair a taller sculpted anchor shrub with flanking cushions and low bridging greenery along the masonry base
+      const rawRadius =
+        p === 0
+          ? preferCorner
+            ? 0.88 + random() * 0.38
+            : 0.78 + random() * 0.36
+          : p >= 3
+            ? 0.56 + random() * 0.32
+            : 0.54 + random() * 0.34;
+      const rawHeight =
+        p === 0
+          ? preferCorner
+            ? 1.25 + random() * 0.45
+            : 1.08 + random() * 0.48
+          : p >= 3
+            ? 0.36 + random() * 0.24
+            : 0.48 + random() * 0.30;
+      const radius = Math.min(1.56, Math.max(0.42, rawRadius * profile.radiusScale));
+      const height = Math.min(2.2, Math.max(0.32, rawHeight * profile.heightScale));
       const groundY = land.at(lx, lz);
 
       lobes.push({
         x: lx,
         y: groundY + height * 0.42,
         z: lz,
-        rx: radius * (0.92 + random() * 0.18),
+        rx: radius * (0.94 + random() * 0.18),
         ry: height * 0.54,
-        rz: radius * (0.92 + random() * 0.18),
+        rz: radius * (0.94 + random() * 0.18),
         tint: Math.min(1, Math.max(0, baseTint + (random() - 0.5) * 0.22)),
         shadeBias: 1.0,
         phase: (basePhase + random() * 0.18) % 1,
-        cards: Math.round(62 + radius * 52),
+        cards: Math.round(68 + radius * 56),
         cardScale: [0.23, 0.37],
         blooms: hasBlooms && (p === 0 || random() < 0.65),
         vineAnchor: p === 0 && growVines && canClimbWall(lx, lz) ? { x: lx, z: lz, groundY } : undefined
@@ -860,7 +865,7 @@ function collectFoundationLobes(
     // Keep the arched central doorway clear while allowing lush bushes on the flanking stone piers & corners
     return Math.abs(x) < 1.35 && Math.abs(z) > 0.5;
   });
-  const plazaTarget = Math.max(10, Math.round(18 * greenery));
+  const plazaTarget = Math.max(12, Math.round(20 * greenery));
   let plazaPlaced = 0;
 
   // Guarantee lush sculpted foundation bushes at all 4 stone corners/piers of the central market hall (front-left, front-right, back-left, back-right)
@@ -882,20 +887,20 @@ function collectFoundationLobes(
         best = cand;
       }
     }
-    if (best && placeCluster(best.x, best.z, best.wallDist, 1.25, true)) {
+    if (best && placeCluster(best.x, best.z, best.wallDist, 1.2, true)) {
       plazaPlaced += 1;
     }
   }
 
   for (const cand of plazaCandidates) {
     if (plazaPlaced >= plazaTarget) break;
-    if (placeCluster(cand.x, cand.z, cand.wallDist, 1.6, cand.cornerScore > 0.14)) {
+    if (placeCluster(cand.x, cand.z, cand.wallDist, 1.45, cand.cornerScore > 0.14)) {
       plazaPlaced += 1;
     }
   }
 
   // 2. Every village house (including foreground flanking cottages, smithy awnings, and side walls)
-  const perHouseTarget = Math.max(3, Math.round(6.5 * greenery));
+  const perHouseTarget = Math.max(4, Math.round(7.0 * greenery));
   for (const house of plan.houses) {
     const cosY = Math.cos(house.yaw);
     const sinY = Math.sin(house.yaw);
@@ -911,7 +916,7 @@ function collectFoundationLobes(
     let placedForHouse = 0;
     for (const cand of houseCandidates) {
       if (placedForHouse >= perHouseTarget) break;
-      if (placeCluster(cand.x, cand.z, cand.wallDist, 1.55, cand.cornerScore > 0.14)) {
+      if (placeCluster(cand.x, cand.z, cand.wallDist, 1.42, cand.cornerScore > 0.14)) {
         placedForHouse += 1;
       }
     }
@@ -972,7 +977,7 @@ function collectPerimeterHedgeLobes(
         tint: Math.min(1, Math.max(0, baseTint + (random() - 0.5) * 0.26)),
         shadeBias: Math.min(0.8, Math.max(0.58, clusterShade + (random() - 0.5) * 0.08)),
         phase: (basePhase + random() * 0.2) % 1,
-        cards: tallUnderstory ? Math.round(24 + radius * 4.5) : Math.round(28 + radius * 8),
+        cards: Math.round(28 + radius * 5),
         cardScale: tallUnderstory ? [0.48, 0.76] : [0.3, 0.46],
         blooms: false
       });
@@ -1037,7 +1042,6 @@ export class Bushes {
   private readonly coreDarken = uniform(0);
   private activePalette: Palette | null = null;
 
-  private coreMesh: THREE.Mesh | null = null;
   private leafMesh: THREE.Mesh | null = null;
   private vineMesh: THREE.Mesh | null = null;
   private blossomMesh: THREE.Mesh | null = null;
@@ -1079,9 +1083,6 @@ export class Bushes {
     const vineTones: number[] = [];
     const vineShades: number[] = [];
 
-    const corePositions = new Float32Array(lobes.length * 4);
-    const coreScales = new Float32Array(lobes.length * 4);
-    const coreShades = new Float32Array(lobes.length);
     const shadowData = new Float32Array(lobes.length * 4);
     const blossomCenters: number[] = [];
     const blossomNormals: number[] = [];
@@ -1191,46 +1192,59 @@ export class Bushes {
       const lobe = lobes[li] as Lobe;
       const groundY = order.land.at(lobe.x, lobe.z);
 
-      // Deep shaded inner core dome strictly buried inside foundation bushes (0.46x); disabled on treeline hedges so no bald boulders show
-      const coreFactor = lobe.shadeBias >= 0.9 ? 0.46 : 0;
-      corePositions.set([lobe.x, lobe.y, lobe.z, lobe.phase], li * 4);
-      coreScales.set([lobe.rx * coreFactor, lobe.ry * coreFactor, lobe.rz * coreFactor, lobe.tint], li * 4);
-      coreShades[li] = lobe.shadeBias;
-
       // Crisp dark ground contact occlusion disc tucked tightly beneath each lobe
       const shadowScale = Math.max(lobe.rx, lobe.rz) * 2.35;
       shadowData.set([lobe.x, groundY + 0.022, lobe.z, shadowScale], li * 4);
 
+      // 2-tier layered organic leaf volume: ~35% shaded inner leaf core + ~65% outer sculpted canopy shell
+      const innerCount = Math.round(lobe.cards * 0.35);
+      const outerCount = Math.max(1, lobe.cards - innerCount);
+      const [minS, maxS] = lobe.cardScale;
+
       for (let i = 0; i < lobe.cards; i += 1) {
+        const isInnerCore = i < innerCount;
+        const tierIdx = isInnerCore ? i : i - innerCount;
+        const tierTotal = isInnerCore ? Math.max(1, innerCount) : outerCount;
+
         // Stratified spherical direction over the bush dome (slightly below equator up to zenith)
-        const u = (i + 0.5) / Math.max(1, lobe.cards);
-        const nyRaw = -0.26 + u * 1.24 + (random() - 0.5) * 0.14;
+        const u = (tierIdx + 0.5) / tierTotal;
+        const nyRaw = (isInnerCore ? -0.24 + u * 1.18 : -0.26 + u * 1.24) + (random() - 0.5) * 0.14;
         const ny = Math.max(-0.32, Math.min(0.99, nyRaw));
         const ring = Math.sqrt(Math.max(0, 1 - ny * ny));
-        const theta = i * goldenAngle + lobe.phase * 6.283 + (random() - 0.5) * 0.42;
+        const phaseOffset = isInnerCore ? lobe.phase : lobe.phase + 0.37;
+        const theta = tierIdx * goldenAngle + phaseOffset * 6.283 + (random() - 0.5) * 0.42;
         const nx = Math.cos(theta) * ring;
         const nz = Math.sin(theta) * ring;
 
-        // Place leaf cards outside the 0.46x inner core (0.55 -> 1.02) so the foliage shell completely blankets the dome
-        const rFrac = 0.55 + 0.47 * Math.pow(random(), 0.55);
+        const rFrac = isInnerCore
+          ? 0.28 + 0.30 * Math.pow(random(), 0.65)
+          : 0.58 + 0.44 * Math.pow(random(), 0.52);
         const px = lobe.x + nx * lobe.rx * rFrac;
         const py = Math.max(groundY + 0.06, lobe.y + ny * lobe.ry * rFrac);
         const pz = lobe.z + nz * lobe.rz * rFrac;
 
-        // Smooth outward bent spherical normal from lobe center
-        const nLen = Math.hypot(nx, ny + 0.22, nz) || 1;
-        const lnx = nx / nLen;
-        const lny = (ny + 0.22) / nLen;
-        const lnz = nz / nLen;
+        // Smooth outward canopy-level dome normal blended with subtle per-card organic variation on the outer shell
+        const jitter = isInnerCore ? 0.05 : 0.16;
+        const jx = nx + (random() - 0.5) * jitter;
+        const jy = ny + (isInnerCore ? 0.20 : 0.24) + (random() - 0.5) * jitter;
+        const jz = nz + (random() - 0.5) * jitter;
+        const nLen = Math.hypot(jx, jy, jz) || 1;
+        const lnx = jx / nLen;
+        const lny = jy / nLen;
+        const lnz = jz / nLen;
 
-        const [minS, maxS] = lobe.cardScale;
-        const scale = (minS + random() * (maxS - minS)) * (0.94 + random() * 0.18);
+        const coreBoost = isInnerCore ? 1.22 : 1.0;
+        const scale = (minS + random() * (maxS - minS)) * coreBoost * (0.94 + random() * 0.18);
         const roll = random() * Math.PI * 2;
 
-        // Smooth continuous radial core-to-tip AO & vertical AO
+        // Inner core cards stay in deep rich mossy woodland core tone (radialDepth 0.0..0.32); outer shell shades 0.36..1.0
         const verticalAO = Math.max(0, Math.min(1, (ny + 0.34) / 1.34));
-        const radialDepth = Math.max(0, Math.min(1, (rFrac - 0.38) / 0.62));
-        const heightAO = Math.max(0.08, Math.min(1, verticalAO * 0.62 + radialDepth * 0.38));
+        const radialDepth = isInnerCore
+          ? Math.max(0, Math.min(0.32, ((rFrac - 0.28) / 0.30) * 0.32))
+          : Math.max(0.36, Math.min(1.0, 0.36 + ((rFrac - 0.58) / 0.44) * 0.64));
+        const heightAO = isInnerCore
+          ? Math.max(0.06, Math.min(0.45, verticalAO * 0.48 + radialDepth * 0.52))
+          : Math.max(0.22, Math.min(1.0, verticalAO * 0.60 + radialDepth * 0.40));
         const tint = Math.max(0, Math.min(1, lobe.tint + (random() - 0.5) * 0.14));
 
         leafCenters.set([px, py, pz, scale], cardIndex * 4);
@@ -1311,19 +1325,6 @@ export class Bushes {
     this.shadowMesh.renderOrder = 1;
     this.object.add(this.shadowMesh);
 
-    // 1b. Solid shaded inner core domes (1 instanced draw call, 80 tris per lobe) to eliminate see-through holes
-    const coreGeom = createCoreDome();
-    coreGeom.setAttribute('aCorePos', new THREE.InstancedBufferAttribute(corePositions, 4));
-    coreGeom.setAttribute('aCoreScale', new THREE.InstancedBufferAttribute(coreScales, 4));
-    coreGeom.setAttribute('aCoreShade', new THREE.InstancedBufferAttribute(coreShades, 1));
-    coreGeom.instanceCount = lobes.length;
-    this.coreMesh = new THREE.Mesh(coreGeom, this.createCoreMaterial());
-    this.coreMesh.name = 'bush-cores';
-    this.coreMesh.castShadow = false;
-    this.coreMesh.receiveShadow = false;
-    this.coreMesh.frustumCulled = false;
-    this.object.add(this.coreMesh);
-
     // 2. Billboard macro-volume leaf cards (receiveShadow=false prevents binary shadow-map steps across overlapping cards)
     const leafGeom = createUnitQuad();
     leafGeom.setAttribute('aCenter', new THREE.InstancedBufferAttribute(leafCenters, 4));
@@ -1384,7 +1385,7 @@ export class Bushes {
   }
 
   public clear(): void {
-    for (const mesh of [this.coreMesh, this.leafMesh, this.vineMesh, this.blossomMesh, this.shadowMesh]) {
+    for (const mesh of [this.leafMesh, this.vineMesh, this.blossomMesh, this.shadowMesh]) {
       if (!mesh) continue;
       mesh.removeFromParent();
       mesh.geometry.dispose();
@@ -1394,62 +1395,10 @@ export class Bushes {
         mesh.material.dispose();
       }
     }
-    this.coreMesh = null;
     this.leafMesh = null;
     this.vineMesh = null;
     this.blossomMesh = null;
     this.shadowMesh = null;
-  }
-
-  private createCoreMaterial(): THREE.MeshStandardNodeMaterial {
-    const material = new THREE.MeshStandardNodeMaterial({
-      roughness: 1.0,
-      metalness: 0
-    });
-
-    const aCorePos = attribute<'vec4'>('aCorePos', 'vec4');
-    const aCoreScale = attribute<'vec4'>('aCoreScale', 'vec4');
-    const shadeBias = attribute<'float'>('aCoreShade', 'float');
-
-    const phase = aCorePos.w;
-    const tint = aCoreScale.w;
-
-    const swayMask = clamp(positionGeometry.y.mul(0.5).add(0.5), float(0), float(1));
-    const sway = sin(this.time.mul(1.7).add(phase.mul(6.28318)).add(aCorePos.x.mul(0.45))).mul(0.014).mul(swayMask);
-    material.positionNode = aCorePos.xyz.add(vec3(sway, 0, sway.mul(0.55))).add(positionGeometry.mul(aCoreScale.xyz));
-
-    // Smooth analytic ellipsoid normal so the low-poly icosahedron shades as a soft velvety interior volume
-    const lobeNormal = normalize(positionGeometry.div(max(aCoreScale.xyz, vec3(0.01))));
-    material.normalNode = transformNormalToView(lobeNormal).normalize();
-
-    const wrapSun = pow(clamp(dot(lobeNormal, this.sunDirection).mul(0.5).add(0.5), float(0), float(1)), float(1.15));
-    const verticalAO = smoothstep(-0.75, 0.85, lobeNormal.y);
-    const perimeterFactor = smoothstep(float(0.88), float(0.62), shadeBias);
-
-    // Deep mossy interior shadow ramp (coreShadowCol -> shadowCol) wrapped by sunDirection
-    const coreShadowCol = this.shadeCol.rgb.mul(mix(vec3(0.44, 0.54, 0.49), vec3(0.54, 0.64, 0.55), tint));
-    const shadowCol = mix(this.shadeCol.rgb, this.grassDarkCol.rgb, float(0.28).add(tint.mul(0.14))).mul(vec3(0.78, 0.90, 0.80));
-    const coreAO = mix(float(0.42).sub(this.coreDarken), float(0.86), verticalAO.mul(0.55).add(wrapSun.mul(0.45)));
-    const baseCoreCol = mix(coreShadowCol, shadowCol, wrapSun.mul(0.72).add(verticalAO.mul(0.28))).mul(coreAO);
-
-    const deepWoodland = mix(baseCoreCol, this.shadeCol.rgb.mul(vec3(0.70, 0.84, 0.76)), float(0.38)).mul(vec3(0.78, 0.88, 0.83));
-    const shadedCoreCol = mix(baseCoreCol, deepWoodland, perimeterFactor).mul(mix(float(1.0), shadeBias, float(0.55)));
-
-    const snowMask = smoothstep(0.45, 0.92, lobeNormal.y).mul(this.snow).mul(0.65);
-    const weatheredCol = mix(shadedCoreCol, color('#dce4ee'), snowMask);
-
-    const daylight = clamp(float(1.0).sub(this.dusk.mul(0.90)), float(0.10), float(1.0));
-    const camDist = cameraPosition.sub(aCorePos.xyz).length();
-    const hazeFactor = smoothstep(float(28), float(76), camDist).mul(0.16).mul(mix(float(1.0), float(0.35), this.dusk));
-    const hazeCol = mix(this.airCol, this.shadeCol.rgb, float(0.45));
-    material.colorNode = mix(weatheredCol, hazeCol, hazeFactor);
-
-    const shadowBounce = this.shadeCol.rgb.mul(float(0.10).mul(mix(float(1.0), float(0.30), wrapSun)).mul(shadeBias));
-    const notSnow = this.snow.mul(0.8).oneMinus();
-    const airLift = hazeCol.mul(hazeFactor.mul(0.15));
-    material.emissiveNode = shadowBounce.mul(notSnow).add(airLift).mul(daylight);
-
-    return material;
   }
 
   private createLeafMaterial(): THREE.MeshStandardNodeMaterial {
@@ -1524,7 +1473,7 @@ export class Bushes {
     const surfaceCol = mix(shadeToMid, sunlitTopCol, topMask);
 
     const sunShade = mix(float(0.48), float(1.24), wrapSun);
-    const sculptedCol = mix(coreShadowCol, surfaceCol, smoothstep(0.08, 0.72, coreDepth)).mul(volumeAO).mul(sunShade);
+    const sculptedCol = mix(coreShadowCol, surfaceCol, smoothstep(0.14, 0.70, coreDepth)).mul(volumeAO).mul(sunShade);
 
     // Crisp leaf-over-leaf tonal variation tuned so adjacent cards blend smoothly without harsh card-to-card faceting
     const leafDetail = mix(vec3(0.72, 0.78, 0.74), vec3(1.11, 1.11, 1.04), sprig.rgb);
@@ -1545,15 +1494,21 @@ export class Bushes {
     const hazeCol = mix(this.airCol, this.shadeCol.rgb, float(0.45));
     material.colorNode = mix(weatheredCol, hazeCol, hazeFactor);
 
-    // View/sun-dependent warm backlit subsurface transmission (SSS) + soft emerald shadow bounce, smoothly attenuated at dusk/night
+    // View/sun-dependent warm backlit & grazing-rim subsurface transmission (SSS) + soft emerald shadow bounce, zero in deep core, damped at dusk
     const viewDir = normalize(cameraPosition.sub(aCenter.xyz));
-    const backlit = pow(max(dot(viewDir.negate(), this.sunDirection), float(0)), float(2.2));
-    const outerSunlit = smoothstep(0.30, 0.95, radialDepth).mul(smoothstep(0.28, 0.90, wrapSun));
-    const grazingCrown = upperCrown.mul(radialDepth).mul(smoothstep(0.24, 0.88, wrapSun));
-    const leafTranslucency = mix(float(0.45), float(1.15), sprig.g);
-    const shadowBounce = this.shadeCol.rgb.mul(float(0.14).mul(mix(float(1.0), float(0.28), wrapSun)).mul(shadeBias));
-    const warmMossSSS = mix(sunlitTopCol, this.grassLightCol.rgb.mul(vec3(1.12, 1.08, 0.74)), float(0.42));
-    const sssIntensity = outerSunlit.mul(backlit.mul(0.26)).add(grazingCrown.mul(0.18));
+    const outerShellMask = smoothstep(0.34, 0.94, radialDepth);
+    const backlit = pow(max(dot(viewDir.negate(), this.sunDirection), float(0)), float(2.0));
+    const rimGrazing = pow(clamp(float(1.0).sub(max(dot(lobeNormal, viewDir), float(0))), float(0), float(1)), float(1.85));
+    const outerSunlit = outerShellMask.mul(smoothstep(0.22, 0.86, wrapSun));
+    const grazingCrown = upperCrown.mul(outerShellMask).mul(smoothstep(0.22, 0.86, wrapSun));
+    const leafTranslucency = mix(float(0.42), float(1.20), sprig.g);
+    const shadowBounce = this.shadeCol.rgb.mul(float(0.15).mul(mix(float(1.0), float(0.28), wrapSun)).mul(shadeBias));
+    const warmMossSSS = mix(sunlitTopCol, this.grassLightCol.rgb.mul(vec3(1.14, 1.10, 0.72)), float(0.48));
+    const sssIntensity = clamp(
+      outerSunlit.mul(backlit.mul(0.26).add(rimGrazing.mul(0.14))).add(grazingCrown.mul(0.16)),
+      float(0),
+      float(0.26)
+    );
     const sunlitWrap = warmMossSSS
       .mul(sssIntensity.mul(leafTranslucency).mul(shadeBias))
       .mul(mix(float(1.0), float(0.32), perimeterFactor));

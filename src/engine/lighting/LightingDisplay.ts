@@ -1,11 +1,16 @@
 import type { LabStage } from '../LabStage';
+import { dofPass, type DofPassHandle } from './DofPass';
 import { lighting, resolveLighting, selectLighting, type Profile } from './LightingPolicy';
 
 export class LightingDisplay {
   private revision = 0;
   private contact?: ReturnType<typeof import('./ContactPass.js').contactPass>;
+  private dof?: DofPassHandle;
+  private dofEnabled = false;
+  private dofPaused = false;
   private failure = '';
   private strikes = 0;
+  private dofStrikes = 0;
   public loading = false;
   public changed = () => {};
 
@@ -30,6 +35,8 @@ export class LightingDisplay {
       const { contactPass } = await import('./ContactPass.js');
       if (revision !== this.revision) return;
       this.contact = contactPass(this.stage, profile === 'ultra' ? lighting.scales[0] : lighting.scales.at(-1));
+      this.dof?.dispose();
+      this.dof = undefined;
     } catch (error) {
       if (revision === this.revision) this.fallback(error);
     } finally {
@@ -41,23 +48,48 @@ export class LightingDisplay {
     }
   }
 
+  public setDof(enabled: boolean): void {
+    this.dofEnabled = enabled;
+    this.dofPaused = false;
+    this.dofStrikes = 0;
+    if (!enabled) {
+      this.dof?.dispose();
+      this.dof = undefined;
+    }
+    this.stage.invalidate();
+  }
+
   public dispose(): void {
     this.revision++;
     this.loading = false;
     this.contact?.dispose();
     this.contact = undefined;
+    this.dof?.dispose();
+    this.dof = undefined;
+    this.dofEnabled = false;
+    this.dofPaused = false;
+    this.dofStrikes = 0;
     this.changed = () => {};
   }
 
-  /** Two strained measurements in a row pause contact shading; a good one in between clears the first. */
+  /** Two strained measurements in a row pause contact shading or DoF; a good one in between clears the first. */
   public pressure(strained: boolean): void {
-    if (!this.contact) return;
-    this.strikes = strained ? this.strikes + 1 : 0;
-    if (this.strikes < 2) return;
-    this.failure = 'Contact shading paused to keep frame rate stable';
-    this.contact.dispose();
-    this.contact = undefined;
-    this.changed();
+    if (this.contact) {
+      this.strikes = strained ? this.strikes + 1 : 0;
+      if (this.strikes < 2) return;
+      this.failure = 'Contact shading paused to keep frame rate stable';
+      this.contact.dispose();
+      this.contact = undefined;
+      this.changed();
+      this.stage.invalidate();
+      return;
+    }
+    if (!this.dof) return;
+    this.dofStrikes = strained ? this.dofStrikes + 1 : 0;
+    if (this.dofStrikes < 2) return;
+    this.dofPaused = true;
+    this.dof.dispose();
+    this.dof = undefined;
     this.stage.invalidate();
   }
 
@@ -69,6 +101,13 @@ export class LightingDisplay {
     this.changed();
   }
 
+  private fallbackDof(error: unknown): void {
+    console.warn('Depth of field unavailable', error);
+    this.dofPaused = true;
+    this.dof?.dispose();
+    this.dof = undefined;
+  }
+
   public draw(): void {
     if (this.contact) {
       try {
@@ -76,6 +115,15 @@ export class LightingDisplay {
         return;
       } catch (error) {
         this.fallback(error);
+      }
+    }
+    if (this.dofEnabled && !this.dofPaused) {
+      try {
+        this.dof ??= dofPass(this.stage);
+        this.dof.render();
+        return;
+      } catch (error) {
+        this.fallbackDof(error);
       }
     }
     this.stage.renderer.render(this.stage.scene, this.stage.camera);
