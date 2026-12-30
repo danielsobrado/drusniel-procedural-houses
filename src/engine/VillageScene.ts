@@ -175,9 +175,9 @@ export class VillageScene {
       Math.sin(x * 0.72 + z * 0.43) * 0.52 +
       Math.cos(x * 1.35 - z * 1.18) * 0.28 +
       Math.sin(x * 2.55 + z * 2.05) * 0.14;
-    const plazaRadius = Math.max(0.25, plan.plaza - 3.65);
+    const plazaRadius = Math.max(0.25, plan.plaza - 4.1);
     stage.ground.paint((context) => {
-      context.filter = 'blur(4.2px)';
+      context.filter = 'blur(4.6px)';
       context.beginPath();
       const steps = 48;
       for (let i = 0; i <= steps; i += 1) {
@@ -196,19 +196,20 @@ export class VillageScene {
         points.forEach(([x, z], index) => (index === 0 ? context.moveTo(x, z) : context.lineTo(x, z)));
         context.stroke();
       }
-      wearFeet(context, feet, 0.03);
+      context.filter = 'blur(5.8px)';
+      wearFeet(context, feet, 0.02);
       context.filter = 'none';
     });
     const away = distanceToFeet(feet);
     const troddenDepth = (x: number, z: number): number => {
       const wobble = edgeNoise(x, z);
-      let nearest = Math.hypot(x, z) - (Math.max(0, plan.plaza - 3.65) + wobble * 1.25);
+      let nearest = Math.hypot(x, z) - (Math.max(0, plan.plaza - 4.1) + wobble * 1.25);
       for (const { points, width } of plan.streets) {
         nearest = Math.min(nearest, distanceToLine(points, x, z) - (width * 0.22 + wobble * 0.45));
       }
       return nearest;
     };
-    const trodden = (x: number, z: number, feather = 2.1): boolean => {
+    const trodden = (x: number, z: number, feather = 2.25): boolean => {
       const depth = troddenDepth(x, z);
       if (depth <= -feather) return true;
       if (depth >= feather) return false;

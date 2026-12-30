@@ -24,9 +24,9 @@ interface TuftKind {
 
 /** From the nearest to the farthest. */
 const KINDS: readonly TuftKind[] = [
-  { blades: 15, half: 0.017, segments: 3 },
+  { blades: 18, half: 0.016, segments: 3 },
   { blades: 7, half: 0.048, segments: 2 },
-  { blades: 4, half: 0.068, segments: 1 }
+  { blades: 3, half: 0.078, segments: 1 }
 ];
 
 type Vec3 = readonly [number, number, number];
@@ -342,10 +342,10 @@ export class Grass {
     // Smoothly narrow root-to-tip contrast and per-tuft jitter in the midground to eliminate sub-pixel aliasing static.
     const midSmooth = smoothstep(float(7), float(26), away);
     const farDist = smoothstep(float(28), float(62), away);
-    const nearRoot = groundTone.mul(vec3(0.50, 0.55, 0.47));
+    const nearRoot = groundTone.mul(vec3(0.56, 0.61, 0.52));
     const midRoot = groundTone.mul(0.84);
     const rootColor = mix(nearRoot, midRoot, midSmooth);
-    const nearTip = mix(groundTone, this.second, 0.64).mul(vec3(1.22, 1.20, 0.90)).mul(patchShift);
+    const nearTip = mix(groundTone, this.second, 0.66).mul(vec3(1.24, 1.21, 0.90)).mul(patchShift);
     const midTip = mix(groundTone, this.second, 0.55).mul(1.08).mul(mix(vec3(1.0), patchShift, 0.75));
     const tipColor = mix(nearTip, midTip, midSmooth);
     const toneJitter = mix(mix(float(0.87), float(1.13), tone), mix(float(0.96), float(1.04), tone), midSmooth);
@@ -354,16 +354,6 @@ export class Grass {
     const green = mix(warmMidGreen, groundTone.mul(0.92), farDist.mul(0.22));
     const snowMask = smoothstep(0.34, 0.94, blade.mul(0.55).add(this.snow.mul(0.78))).mul(smoothstep(0, 0.12, this.snow));
     material.colorNode = mix(green, vec3(0.82, 0.86, 0.92), snowMask);
-    // Sun/view-dependent subsurface scattering (SSS) + subtle bounce so sunlit tips glow while shadowed roots stay mossy.
-    const dayFactor = float(1).sub(smoothstep(0.05, 0.75, this.dusk));
-    const emissiveScale = smoothstep(0.0, 0.45, this.lush).mul(float(1).sub(snowMask.mul(0.9))).mul(dayFactor);
-    const viewDir = normalize(cameraPosition.sub(foot));
-    const backLight = pow(max(float(0), dot(viewDir, this.sunDirection.negate())), float(2.0));
-    const bladeSq = blade.mul(blade);
-    const warmBounce = this.first.rgb.mul(vec3(0.055, 0.065, 0.045)).mul(blade.mul(0.7).add(0.3));
-    const sssTint = mix(tipColor, vec3(0.98, 0.88, 0.40), 0.45);
-    const tipTranslucency = sssTint.mul(backLight.mul(0.44).add(0.065)).mul(bladeSq);
-    material.emissiveNode = warmBounce.add(tipTranslucency).mul(emissiveScale);
     // Rotate soft clump-center radial normal by instance yaw and calm it toward up in the midground for a velvety carpet.
     const gnx = normalGeometry.x;
     const gny = normalGeometry.y;
@@ -371,6 +361,17 @@ export class Grass {
     const rawNormal = vec3(gnx.mul(c).add(gnz.mul(s)), gny, gnz.mul(c).sub(gnx.mul(s)));
     const grassNormal = mix(rawNormal, vec3(0, 1, 0), midSmooth.mul(0.55)).normalize();
     material.normalNode = transformNormalToView(grassNormal).normalize();
+    // Sun/view-dependent subsurface scattering (SSS) + subtle bounce so sunlit tips glow warmly while shadowed roots and dusk stay grounded.
+    const dayFactor = float(1).sub(smoothstep(0.05, 0.75, this.dusk));
+    const emissiveScale = smoothstep(0.0, 0.45, this.lush).mul(float(1).sub(snowMask.mul(0.9))).mul(dayFactor);
+    const viewDir = normalize(cameraPosition.sub(foot));
+    const backLight = pow(max(float(0), dot(viewDir, this.sunDirection.negate())), float(2.0));
+    const sunFacing = smoothstep(-0.2, 0.8, dot(grassNormal, this.sunDirection));
+    const bladeSq = blade.mul(blade);
+    const warmBounce = this.first.rgb.mul(vec3(0.055, 0.065, 0.045)).mul(blade.mul(0.7).add(0.3));
+    const sssTint = mix(tipColor, vec3(0.99, 0.89, 0.42), 0.48);
+    const tipTranslucency = sssTint.mul(backLight.mul(0.54).add(sunFacing.mul(0.08)).add(0.04)).mul(bladeSq);
+    material.emissiveNode = warmBounce.add(tipTranslucency).mul(emissiveScale);
     return material;
   }
 
@@ -408,8 +409,9 @@ export class Grass {
       }
       const sway = y.mul(tone.sub(0.5)).mul(0.24);
       material.positionNode = vec3(x.mul(c).add(z.mul(s)).add(sway), y, z.mul(c).sub(x.mul(s))).mul(size).add(foot);
-      // Rotate outward radial floret normals by instance yaw so every spire has a sunlit side and shadowed side.
-      return vec3(nx.mul(c).add(nz.mul(s)), ny, nz.mul(c).sub(nx.mul(s))).normalize();
+      // Rotate outward radial floret normals by instance yaw and blend gently upward for silky bell shading.
+      const rawSpireNormal = vec3(nx.mul(c).add(nz.mul(s)), ny, nz.mul(c).sub(nx.mul(s))).normalize();
+      return mix(rawSpireNormal, vec3(0, 1, 0), 0.28).normalize();
     };
     const bloomWorldNormal = computeBloomWorldNormal();
     material.normalNode = transformNormalToView(bloomWorldNormal).normalize();
@@ -421,11 +423,13 @@ export class Grass {
     const petalBase = mix(goldCore.mul(0.95), petalTint, 0.58);
     const petalBody = mix(petalBase, petalTint, smoothstep(0.56, 0.88, part));
     const petalGrad = mix(domeColor, petalBody, smoothstep(0.47, 0.57, part));
-    // Grounded palette-driven spire gradient: deeper moody base rising into sunlit upper florets.
+    // Grounded palette-driven spire gradient with clean directional sun-wrap shading (no shadow-map stippling on thin petals).
     const tipGrad = smoothstep(0.34, 1.22, y);
     const budShade = smoothstep(0.46, 0.98, part);
-    const spireLift = mix(float(0.58), float(1.36), tipGrad.mul(0.68).add(budShade.mul(0.32)));
-    const spireCol = bloomColor.rgb.mul(spireLift).mul(mix(vec3(0.90, 0.88, 0.94), vec3(1.10, 1.07, 1.13), tone));
+    const sunWrap = smoothstep(-0.4, 0.85, dot(bloomWorldNormal, this.sunDirection));
+    const spireSunShade = mix(float(0.74), float(1.10), sunWrap);
+    const spireLift = mix(float(0.54), float(1.24), tipGrad.mul(0.68).add(budShade.mul(0.32)));
+    const spireCol = bloomColor.rgb.mul(spireLift).mul(spireSunShade).mul(mix(vec3(0.90, 0.88, 0.94), vec3(1.10, 1.07, 1.13), tone));
     const spikeAo = tipGrad.mul(0.46).add(0.58);
     const flowerColor = index === 0 ? petalGrad : spireCol.mul(spikeAo);
     const petalMask = smoothstep(0.05, 0.32, part);
@@ -436,10 +440,11 @@ export class Grass {
     material.emissiveNode =
       index === 0
         ? petalGrad.mul(sunSparkle.mul(0.055).add(0.025)).mul(petalMask).mul(emissiveScale)
-        : bloomColor.rgb.mul(sunSparkle.mul(0.072).add(0.032)).mul(petalMask).mul(tipGrad.mul(0.55).add(0.45)).mul(emissiveScale);
+        : bloomColor.rgb.mul(sunSparkle.mul(0.058).add(0.022)).mul(petalMask).mul(tipGrad.mul(0.55).add(0.45)).mul(emissiveScale);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
-    mesh.receiveShadow = true;
+    // Disable shadow-map reception on thin double-sided bell-floret spires to avoid close-up shadow-acne stippling.
+    mesh.receiveShadow = index === 0;
     mesh.frustumCulled = false;
     mesh.visible = false;
     this.object.add(mesh);

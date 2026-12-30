@@ -778,7 +778,7 @@ function collectFoundationLobes(
         const subWall = away(lx, lz);
         if (subWall < 0.12 || (subWall > 0.78 && toStreet(lx, lz) < 2.05)) continue;
         // Never let flanking puffs spill in front of the central arched doorway
-        if (Math.hypot(lx, lz) < plan.plaza - 0.8 && Math.abs(lx) < 2.15 && Math.abs(lz) > 0.4) continue;
+        if (Math.hypot(lx, lz) < plan.plaza - 0.8 && Math.abs(lx) < 2.1 && Math.abs(lz) > 0.4) continue;
       }
 
       // Pair a taller sculpted anchor shrub with flanking cushions and low bridging greenery along the masonry base
@@ -812,7 +812,7 @@ function collectFoundationLobes(
         tint: Math.min(1, Math.max(0, baseTint + (random() - 0.5) * 0.22)),
         shadeBias: 1.0,
         phase: (basePhase + random() * 0.18) % 1,
-        cards: Math.round(84 + radius * 64),
+        cards: Math.round(96 + radius * 72),
         cardScale: [0.16, 0.26],
         blooms: hasBlooms && (p === 0 || random() < 0.65),
         vineAnchor: p === 0 && growVines && canClimbWall(lx, lz) ? { x: lx, z: lz, groundY } : undefined
@@ -827,7 +827,8 @@ function collectFoundationLobes(
     cz: number,
     halfExtent: number,
     step: number,
-    skipPoint: (x: number, z: number) => boolean
+    skipPoint: (x: number, z: number) => boolean,
+    minWallStreetDist = 1.45
   ): WallCandidate[] => {
     const found: WallCandidate[] = [];
     for (let ox = -halfExtent; ox <= halfExtent; ox += step) {
@@ -838,7 +839,7 @@ function collectFoundationLobes(
         if (wallDist < 0.15 || wallDist > 0.95) continue;
         // Only avoid the center of streets; allow bushes right along walls, corners & awnings
         const streetDist = toStreet(x, z);
-        if (wallDist > 0.72 ? streetDist < 2.05 : streetDist < 1.45) continue;
+        if (wallDist > 0.72 ? streetDist < 2.05 : streetDist < minWallStreetDist) continue;
         if (skipPoint(x, z)) continue;
 
         // Detect outer building corners via positive tangential curvature of `away`
@@ -860,15 +861,22 @@ function collectFoundationLobes(
 
   // 1. Central plaza building at (0, 0): scan strictly within the plaza ring so neighboring houses cannot steal clusters
   const plazaScan = Math.min(plan.plaza, 18);
-  const plazaCandidates = collectWallCandidates(0, 0, plazaScan, 0.56, (x, z) => {
-    if (Math.hypot(x, z) >= plan.plaza - 0.8) return true;
-    // Keep the arched central doorway welcoming and clear while allowing lush bushes to frame both sides
-    return Math.abs(x) < 2.35 && Math.abs(z) > 0.4;
-  });
+  const plazaCandidates = collectWallCandidates(
+    0,
+    0,
+    plazaScan,
+    0.56,
+    (x, z) => {
+      if (Math.hypot(x, z) >= plan.plaza - 0.8) return true;
+      // Keep the arched central doorway welcoming and clear while allowing lush bushes to frame both sides
+      return Math.abs(x) < 2.1 && Math.abs(z) > 0.4;
+    },
+    0.45
+  );
   const plazaTarget = Math.max(12, Math.round(20 * greenery));
   let plazaPlaced = 0;
 
-  // Guarantee lush sculpted foundation bushes at all 4 stone corners/piers of the central market hall (front-left, front-right, back-left, back-right)
+  // Guarantee lush sculpted foundation bushes at all 4 stone corners of the central market hall (front-left, front-right, back-left, back-right)
   const quadrants: readonly (readonly [number, number])[] = [
     [-1, 1],
     [1, 1],
@@ -888,6 +896,28 @@ function collectFoundationLobes(
       }
     }
     if (best && placeCluster(best.x, best.z, best.wallDist, 1.2, true)) {
+      plazaPlaced += 1;
+    }
+  }
+
+  // Guarantee lush multi-lobe foundation bushes flanking BOTH the front-left (x < -2.35, z > 0.4)
+  // and front-right (x > 2.35, z > 0.4) stone piers under the arched windows while keeping |x| < 2.1 clear
+  for (const sx of [-1, 1] as const) {
+    let bestPier: WallCandidate | null = null;
+    let bestPierScore = -Infinity;
+    for (const cand of plazaCandidates) {
+      if (cand.x * sx <= 2.35 || cand.z <= 0.4) continue;
+      if (cand.wallDist < 0.16 || cand.wallDist > 0.65) continue;
+      const [, nz, gLen] = wallGradient(away, cand.x, cand.z);
+      if (gLen < 0.25 || nz < 0.45) continue;
+      // Prefer the stone pier/window base just outside the doorway clearance (|x| ~ 2.4..5.2)
+      const score = -Math.abs(cand.x * sx - 3.6) * 0.6 + nz * 1.4 - cand.wallDist * 0.5;
+      if (score > bestPierScore) {
+        bestPierScore = score;
+        bestPier = cand;
+      }
+    }
+    if (bestPier && placeCluster(bestPier.x, bestPier.z, bestPier.wallDist, 1.25, false)) {
       plazaPlaced += 1;
     }
   }
@@ -1193,7 +1223,7 @@ export class Bushes {
       const groundY = order.land.at(lobe.x, lobe.z);
 
       // Crisp dark ground contact occlusion disc tucked tightly beneath each lobe
-      const shadowScale = Math.max(lobe.rx, lobe.rz) * 2.35;
+      const shadowScale = Math.max(lobe.rx, lobe.rz) * 2.55;
       shadowData.set([lobe.x, groundY + 0.022, lobe.z, shadowScale], li * 4);
 
       // 2-tier layered organic leaf volume: ~35% shaded inner leaf core + ~65% outer sculpted canopy shell
@@ -1400,7 +1430,7 @@ export class Bushes {
   private createLeafMaterial(): THREE.MeshStandardNodeMaterial {
     const material = new THREE.MeshStandardNodeMaterial({
       side: THREE.DoubleSide,
-      alphaTest: 0.34,
+      alphaTest: 0.30,
       roughness: 0.96,
       metalness: 0
     });
@@ -1428,9 +1458,11 @@ export class Bushes {
     const billboardOffset = cameraWorldMatrix.mul(vec4(rx, ry, 0, 0)).xyz.mul(aCenter.w);
     material.positionNode = aCenter.xyz.add(vec3(sway, 0, sway.mul(0.55))).add(billboardOffset);
 
-    // Smooth bent spherical lobe normal so every bush shades as one continuous velvety volume with full IBL fill
+    // Feed a softly upward-biased dome normal into Three.js PBR so hard Lambertian max(0, dot(N, L))
+    // never clips to zero at the bush equator; our custom half-Lambert wrapSun + core AO sculpts the 3D volume smoothly
     const lobeNormal = normalize(aNormal.xyz);
-    material.normalNode = transformNormalToView(lobeNormal).normalize();
+    const softNormal = normalize(mix(lobeNormal, vec3(0, 1, 0), float(0.68)));
+    material.normalNode = transformNormalToView(softNormal).normalize();
 
     // Pick 1 of 4 botanical sprig silhouettes from the 2x2 atlas using per-card phase
     const cellIdx = floor(clamp(phase, float(0), float(0.999)).mul(4.0));
@@ -1448,10 +1480,10 @@ export class Bushes {
     const cardGrad = cardVertGrad.mul(cardRadGrad);
 
     // Smooth half-Lambert wrapped sun term + continuous radial core-to-tip AO, grounded in living woodland moss-emerald
-    const wrapSun = pow(clamp(dot(lobeNormal, this.sunDirection).mul(0.5).add(0.5), float(0), float(1)), float(1.12));
+    const wrapSun = pow(clamp(dot(lobeNormal, this.sunDirection).mul(0.5).add(0.5), float(0), float(1)), float(1.3));
     const upperCrown = smoothstep(0.08, 0.92, lobeNormal.y);
     const coreDepth = clamp(radialDepth.mul(0.65).add(heightAO.mul(0.35)), float(0), float(1));
-    const volumeAO = mix(float(0.44).sub(this.coreDarken), float(1.04), coreDepth);
+    const volumeAO = mix(float(0.42).sub(this.coreDarken), float(1.04), coreDepth);
     const perimeterFactor = smoothstep(float(0.88), float(0.62), shadeBias);
 
     // Living deep woodland moss-emerald & forest-olive ramp (derived from woods[0] & grass[0], gently warmed toward grass[1])
@@ -1468,7 +1500,7 @@ export class Bushes {
       .mul(mix(float(1.0), float(0.24), perimeterFactor));
     const surfaceCol = mix(shadeToMid, sunlitTopCol, topMask);
 
-    const sunShade = mix(float(0.56), float(1.22), wrapSun);
+    const sunShade = mix(float(0.48), float(1.18), wrapSun);
     const sculptedCol = mix(coreShadowCol, surfaceCol, smoothstep(0.04, 0.72, coreDepth)).mul(volumeAO).mul(sunShade);
 
     // Crisp leaf-over-leaf tonal variation tuned so adjacent cards blend smoothly without harsh card-to-card faceting
@@ -1544,11 +1576,12 @@ export class Bushes {
     material.positionNode = aCenter.xyz.add(vec3(sway, 0, sway.mul(0.55))).add(billboardOffset);
 
     const lobeNormal = normalize(aNormal.xyz);
-    material.normalNode = transformNormalToView(lobeNormal).normalize();
+    const softNormal = normalize(mix(lobeNormal, vec3(0, 1, 0), float(0.68)));
+    material.normalNode = transformNormalToView(softNormal).normalize();
 
-    // Smooth half-Lambert spherical shading matching parent bush lobe
-    const wrapSun = pow(clamp(dot(lobeNormal, this.sunDirection).mul(0.5).add(0.5), float(0), float(1)), float(1.12));
-    const sunShade = mix(float(0.64), float(1.08), wrapSun);
+    // Smooth half-Lambert spherical shading matching parent bush lobe without PBR equator cliff
+    const wrapSun = pow(clamp(dot(lobeNormal, this.sunDirection).mul(0.5).add(0.5), float(0), float(1)), float(1.3));
+    const sunShade = mix(float(0.58), float(1.06), wrapSun);
     const ao = mix(float(0.58), float(1.0), heightAO);
     const shadeTint = mix(vec3(0.84, 0.86, 0.88), vec3(1.0, 0.99, 0.96), wrapSun);
 
@@ -1582,7 +1615,7 @@ export class Bushes {
 
     const disc = texture(getShadowTexture(), uv());
     material.colorNode = color('#0b1f14');
-    material.opacityNode = disc.a.mul(0.72).mul(this.snow.mul(0.45).oneMinus());
+    material.opacityNode = disc.a.mul(0.78).mul(this.snow.mul(0.45).oneMinus());
 
     return material;
   }
