@@ -10,6 +10,7 @@ export {
   type RaiseOptions, type SnapOptions, type WallSnap
 } from './editWall';
 export { nearestOnWall, pointOnWall, wallCrossesItself, wallHeightAt, wallLength, wallLine, type GroundPoint } from './wallCurve';
+export { WALL_GENERATOR_VERSION } from '../generatorVersion';
 export {
   generateWall, sampleWallGround, wallParts,
   type GenerateWallOptions, type WallGround, type WallMesh, type WallPiece, type WallStats

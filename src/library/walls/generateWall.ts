@@ -7,12 +7,18 @@ import type { Wall } from './Wall';
 import { findStones } from './stones';
 import { wallLine } from './wallCurve';
 
-/** Heights of the land under a wall, as plain data. */
+/**
+ * Heights of the land under a wall, as plain data. Rows run towards +z: `values[row * width + column]` is the height at
+ * x = (minX + column) * tileSize and z = (minZ + row) * tileSize. A map whose rows run towards -z has to be turned over first.
+ */
 export interface WallGround {
+  /** The first column, counted in tiles and not in metres. */
   readonly minX: number;
+  /** The first row, counted in tiles and not in metres. */
   readonly minZ: number;
   readonly width: number;
   readonly height: number;
+  /** Metres between two samples. */
   readonly tileSize: number;
   readonly values: Float64Array;
 }
