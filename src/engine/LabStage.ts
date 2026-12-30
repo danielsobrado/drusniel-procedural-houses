@@ -189,6 +189,7 @@ export class LabStage {
     HOUSE_WEATHER.soilColor.value.set(LAB.grounds[look.ground].color).lerp(EARTH, 0.72);
     this.snowfall.set(this.adapted > INDOORS ? 0 : look.flakes);
     this.figure.visible = look.figure;
+    if (look.figure) this.figure.ensure(this.renderer, () => this.invalidate());
     for (const refresh of this.relight) refresh();
     this.aimShadow();
   }
@@ -399,9 +400,10 @@ export class LabStage {
     let moving = this.controls.autoRotate;
     for (const task of this.tasks) moving = task(dt) || moving;
     const wind = !this.still && (this.grass.updateWind(dt) || this.groves.update(dt));
+    const personMoved = this.figure.update(dt, this.still);
     if (this.controls.enabled) this.controls.update(dt);
     if (moving) this.wanted = Math.max(this.wanted, 2);
-    if (this.wanted <= 0 && !wind) {
+    if (this.wanted <= 0 && !wind && !personMoved) {
       this.governor.restart();
       this.statsAt = time;
       this.frames = 0;
