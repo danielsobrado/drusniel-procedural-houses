@@ -29,6 +29,7 @@ export interface Palette {
   readonly paint: Readonly<Record<'plaster' | 'timber' | 'roof' | 'stone', string>>;
   readonly grass: readonly [string, string];
   readonly flowers: { readonly share: number; readonly colors: readonly [string, string] };
+  readonly woods: readonly [string, string];
   readonly air: string;
 }
 

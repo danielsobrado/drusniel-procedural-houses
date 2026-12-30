@@ -5,6 +5,7 @@ import {
 } from 'three/tsl';
 import { clearGlass } from './houseRooms.js';
 import { NOISE, planarNoise } from './houseNoise.js';
+import { interiorMappedRoom } from './interiorMapping.js';
 
 /** Diamond quarries of the leading, in metres along the diagonal. */
 const QUARRY = 0.22;
@@ -48,11 +49,6 @@ function skyInPanes(piece, night) {
   return SKY.mul(smoothstep(-0.12, 0.5, reflect(sight, normal).y)).mul(mirror).mul(night.oneMinus());
 }
 
-/** Brighter where a flame stands, dim toward the corners. */
-function roomBehind() {
-  return mix(float(0.22), float(1.7), smoothstep(0.25, 0.75, planarNoise(NOISE.patch, vec2(across().mul(1.4), positionGeometry.y.mul(1.1)))));
-}
-
 /** By day only some rooms have a fire: patches of a few metres, larger than a window. */
 function fireByDay() {
   return smoothstep(0.5, 0.58, planarNoise(NOISE.patch, vec2(across().mul(0.12), positionGeometry.y.mul(0.17).add(0.37))));
@@ -65,18 +61,24 @@ export function glazeWindowRecess(recess, weather, shafts = null) {
   const water = step(0.95, normalGeometry.y);
   const pane = mix(PANE, PANE_GREEN, piece.mul(piece)).mul(piece.mul(0.5).add(0.75));
   const enamel = weather.heraldry.mul(jewel);
-  const glassTint = mix(pane, vec3(0.028, 0.175, 0.19), enamel);
+  const glassTint = mix(pane, vec3(0.062, 0.105, 0.05), enamel);
   recess.colorNode = mix(mix(glassTint, LEAD, lead), WATER, water);
   recess.roughnessNode = mix(mix(piece.mul(0.12).add(0.06), float(0.7), lead), float(0.08), water);
   recess.metalnessNode = mix(float(0.12), float(0.3), lead);
   const glass = lead.oneMinus().mul(piece.mul(0.6).add(0.7)).mul(water.oneMinus());
   const lamp = Fn((builder) => builder.hasGeometryAttribute('houseLamp') ? attribute('houseLamp','float') : float(1))();
-  const sky = PANE_DAY_GLOW.add(skyInPanes(piece, dusk));
+  const baseSky = PANE_DAY_GLOW.add(skyInPanes(piece, dusk));
   // Reuse the daytime fire field so the same bays stay occupied through dusk.
   const fire = fireByDay();
   const occupied = mix(float(craft.character.roomFloor), float(1), fire);
   const evening = mix(float(1), occupied, dusk.mul(weather.heraldry));
-  const lit = WINDOW_GLOW.mul(roomBehind()).mul(lamp).mul(evening);
+  let sky = baseSky;
+  let lit = WINDOW_GLOW.mul(lamp).mul(evening);
+  if (!shafts) {
+    const { dayRoom, litRoom } = interiorMappedRoom({ dusk, fire, lamp, evening });
+    sky = dayRoom.add(baseSky);
+    lit = litRoom;
+  }
   const warmth = max(dusk.mul(dusk), weather.amber.mul(fire));
   const light = mix(sky, lit, warmth);
   recess.emissiveNode = light.mul(mix(vec3(1), vec3(0.32, 0.89, 1.26), enamel)).mul(glass);

@@ -107,7 +107,7 @@ function laneSigned(hash, shift) {
 /** A timber longer than this is hewn along its length, and no edge of it is a straight line. */
 const LONG = 1.1;
 /** Metres between two places where the adze was set, how far it strays there, and how unevenly wide it leaves the timber. */
-const HEW = Object.freeze({ step: 0.75, stray: 0.011, width: 0.045 });
+const HEW = Object.freeze({ step: 0.75, stray: 0.016, width: 0.06 });
 
 /**
  * One long timber in its own frame: x in its face, y along it, z out of the wall. `stations` run up it as
@@ -158,7 +158,7 @@ function hewnShaft(stations, halfDepth, bevelRatio) {
 export function beamBetween(a, b, size, {
   depth = size,
   side = null,
-  bevelRatio = 0.165,
+  bevelRatio = 0.2,
   detail = 2,
   taper = 0,
   hewn = true,

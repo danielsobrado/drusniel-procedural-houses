@@ -3,14 +3,14 @@ import { Box3, Frustum, Matrix4, Vector3, type Camera } from 'three/webgpu';
 /** Numbers that place a tuft: x, z, height of the ground and size. */
 export const TUFT = 4;
 /** Metres from the eye at which a plainer tuft takes over, and at which only the ground's own colour is left. */
-export const GRASS_REACHES = [9, 21, 62] as const;
+export const GRASS_REACHES = [18, 44, 96] as const;
 /** Metres over which one kind gives way to the next, tuft by tuft. */
-export const GRASS_BLEND = 2.5;
+export const GRASS_BLEND = 4.5;
 
 const CELL = 4;
 /** Metres that blades lean out of their square, and that they grow. */
-const LEAN = 0.4;
-const TALLEST = 0.8;
+const LEAN = 0.6;
+const TALLEST = 0.9;
 
 interface Cell {
   readonly box: Box3;
@@ -81,11 +81,14 @@ export class GrassCells {
     if (key === this.shown) return null;
     this.shown = key;
     this.counts = buffers.map((buffer, kind) => {
+      const limit = Math.floor(buffer.length / TUFT);
       let at = 0;
       for (const [{ tufts }, kinds] of picks) {
         if ((kinds & (1 << kind)) === 0) continue;
         // Tufts lie in a square in the order they were sown, so that the first of them are spread over all of it.
-        const some = tufts.subarray(0, Math.round((tufts.length / TUFT) * share) * TUFT);
+        const take = Math.min(Math.round((tufts.length / TUFT) * share), limit - at / TUFT);
+        if (take <= 0) break;
+        const some = tufts.subarray(0, take * TUFT);
         buffer.set(some, at);
         at += some.length;
       }

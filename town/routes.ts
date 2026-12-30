@@ -73,3 +73,57 @@ export function wildPlaces(plan: VillagePlan, count: number, seed: number, clear
   }
   return places;
 }
+
+/**
+ * Dense, overlapping double-ring woodland grove ringing the outer village (`far >= plan.radius * 0.92`
+ * out to `plan.radius + reach`), keeping foreground meadow views clear while hiding the horizon behind
+ * layered billowing canopies.
+ */
+export function grovePlaces(plan: VillagePlan, count: number, seed: number, clear: number, reach: number, away: (x: number, z: number) => number, toStreet: (x: number, z: number) => number): Place[] {
+  const random = seededRandom(seed);
+  const places: Place[] = [];
+  const minFar = plan.radius * 0.92;
+  const innerRingTarget = Math.round(count * 0.46);
+  const outerRingTarget = Math.round(count * 0.86);
+
+  const tryAdd = (x: number, z: number, wallClear: number, treeGap: number): boolean => {
+    if (Math.hypot(x, z) < minFar) return false;
+    if (away(x, z) < wallClear || toStreet(x, z) < 2.4 + wallClear * 0.3) return false;
+    if (places.some(([ox, oz]) => Math.hypot(ox - x, oz - z) < treeGap)) return false;
+    places.push([x, z]);
+    return true;
+  };
+
+  // 1. Inner enclosing ring tightly behind the outer village (stratified 360° to leave no horizon gaps)
+  const innerSpan = Math.max(8, plan.radius * 0.16 + 7);
+  for (let i = 0; i < innerRingTarget; i += 1) {
+    const baseAngle = ((i + 0.5) / Math.max(1, innerRingTarget)) * Math.PI * 2;
+    for (let retry = 0; retry < 16; retry += 1) {
+      const angle = baseAngle + (random() - 0.5) * (retry < 6 ? 0.13 : 0.32);
+      const far = minFar + random() ** 1.05 * innerSpan;
+      if (tryAdd(Math.sin(angle) * far, Math.cos(angle) * far, clear * 0.85, clear * 0.54)) break;
+    }
+  }
+
+  // 2. Overlapping second ring staggered between Ring 1 trunks out to `radius + reach`
+  const outerCount = Math.max(1, outerRingTarget - places.length);
+  const outerStart = Math.max(minFar + 4.5, plan.radius * 1.02 + 4);
+  const outerSpan = Math.max(12, plan.radius + reach - outerStart);
+  for (let i = 0; i < outerCount; i += 1) {
+    const baseAngle = ((i + 0.25) / outerCount) * Math.PI * 2;
+    for (let retry = 0; retry < 16; retry += 1) {
+      const angle = baseAngle + (random() - 0.5) * (retry < 6 ? 0.15 : 0.36);
+      const far = outerStart + random() ** 0.9 * outerSpan;
+      if (tryAdd(Math.sin(angle) * far, Math.cos(angle) * far, clear * 0.9, clear * 0.58)) break;
+    }
+  }
+
+  // 3. Fill remaining budget across the double-ring backdrop so density stays lush and continuous
+  for (let attempt = 0; places.length < count && attempt < count * 35; attempt += 1) {
+    const angle = random() * Math.PI * 2;
+    const far = minFar + 1 + random() ** 0.9 * Math.max(10, plan.radius + reach - minFar - 1);
+    tryAdd(Math.sin(angle) * far, Math.cos(angle) * far, clear * 0.9, clear * 0.6);
+  }
+
+  return places;
+}

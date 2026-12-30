@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import type { TownLook } from '../config/labConfig';
+import type { Palette, TownLook } from '../config/labConfig';
 import type { Land } from '../app/land';
 import type { VillagePlan } from '../app/villageLayout';
 
@@ -16,6 +16,7 @@ export type Alone = <Result>(work: () => Promise<Result>) => Promise<Result>;
 
 export interface TownOrder {
   readonly look: TownLook;
+  readonly palette?: Palette | null;
   readonly plan: VillagePlan;
   readonly seed: number;
   /** How many people are out, and 0 to 1 for trees and rocks. */

@@ -8,7 +8,6 @@ import { craft } from '../../craft/settings.generated.js';
 import * as THREE from 'three/webgpu';
 import {
   applyWorkshopProjectedUv,
-  beveledBox,
   normalizeGeometry,
   quarterTurnUv,
 } from '../ProceduralWorkshopGeometry.js';
@@ -20,10 +19,10 @@ export { TILES_PER_ROOF } from './RoofCourses.js';
 import { addRoofTrim } from './HouseRoofTrim.js';
 
 const DECK_THICKNESS = 0.12;
-
-const TILE_THICKNESS = 0.052;
-/** Metres between two tiles, and how unevenly a tiler lays them: the joint and the lower edge as shares of a tile, and the tilt. */
-const TILE_GAP = 0.011, TILE_JOINT = 0.09, TILE_DROP = 0.13, TILE_SKEW = 0.045;
+const TILE_THICKNESS = 0.07;
+/** Metres between two tiles, and how unevenly a tiler lays them: the joint and the lower edge as shares of a tile, and the turn.
+ * One in so many has slipped. */
+const TILE_GAP = 0.006, TILE_JOINT = 0.13, TILE_DROP = 0.17, TILE_SKEW = 0.055, TILE_SLIPS = 16;
 
 /**
  * Triangulate a (columns+1) × (rows+1) point grid, wound so its normals face
@@ -156,6 +155,17 @@ function faceBasis(face, s, r, span) {
   return { position: p, basis: new THREE.Matrix4().makeBasis(x, y, z), normal: y };
 }
 
+/** One tile a metre wide, its lower corners worn off. It lies on y with the lip toward +z. */
+function tileBlank(depth) {
+  const bevel = 0.02, half = depth / 2 - bevel, wide = 0.5 - bevel;
+  const shape = new THREE.Shape([
+    [-wide, half], [-wide, -half + 0.02], [-wide + 0.026, -half + 0.002], [wide - 0.034, -half - 0.003], [wide, -half + 0.017], [wide, half],
+  ].map(([x, y]) => new THREE.Vector2(x, y)));
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: TILE_THICKNESS - bevel * 2, steps: 1, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1 });
+  geometry.translate(0, 0, bevel - TILE_THICKNESS / 2).rotateX(-Math.PI / 2);
+  return applyWorkshopProjectedUv(normalizeGeometry(geometry));
+}
+
 /** Individual overlapping tiles, sized so each roof stays inside its budget. */
 function addTiles(kit, faces, slantLength, { rows, width }) {
   const wobble = new THREE.Matrix4();
@@ -163,10 +173,7 @@ function addTiles(kit, faces, slantLength, { rows, width }) {
   const size = new THREE.Vector3(1, 1, 1);
   const offset = new THREE.Vector3();
   // All tiles on a roof come from one mould. Copy only its buffers before laying and tinting.
-  const blank = beveledBox({
-    width: 1, height: TILE_THICKNESS, depth: slantLength / rows * 1.55,
-    detail: 1, bevelRatio: 0.24,
-  });
+  const blank = tileBlank(slantLength / rows * 1.55);
   const detailed = detailedEnvelope(kit.recipe);
   const age = kit.recipe.age ?? kit.recipe.weathering ?? 0.4;
   for (const face of faces) {
@@ -184,11 +191,12 @@ function addTiles(kit, faces, slantLength, { rows, width }) {
         const wide = Math.max(0.05, (joints[column + 1] - joints[column]) * span - TILE_GAP);
         const { position, basis, normal } = faceBasis(face, s, r, span);
         const tile = new THREE.BufferGeometry().copy(blank);
-        const drop = (kit.random() - 0.5) * TILE_DROP * slantLength / rows;
+        const slipped = row + 1 < rows && kit.random() * TILE_SLIPS < 1 ? 0.16 : 0;
+        const drop = ((kit.random() - 0.5) * TILE_DROP + slipped) * slantLength / rows;
         wobble.makeRotationFromEuler(angles.set(
-          -0.05 - kit.random() * 0.04,
-          (kit.random() - 0.5) * TILE_SKEW,
-          (kit.random() - 0.5) * 0.03,
+          -0.055 - kit.random() * 0.075,
+          (kit.random() - 0.5) * TILE_SKEW + slipped * 0.4,
+          (kit.random() - 0.5) * 0.045,
         ));
         basis.multiply(wobble);
         const fresh = repair((s - 0.5) * span, rows - 1 - row);
@@ -287,19 +295,22 @@ function gablePanel(kit, surface, end, material, thickness = 0.2) {
 function gableTimbers(kit, surface, end) {
   const facade = gableFacade(surface, end);
   const size = 0.17;
-  const beam = (a, b) => kit.add('wood', facadeBeam(facade, a, b, size, { proud: 0.09 }));
+  const beam = (a, b, thick = size) => kit.add('wood', facadeBeam(facade, a, b, thick, { proud: 0.09 }));
   const halfDepth = surface.halfDepth;
   const ridge = surface.ridgeHeight(end * surface.halfSpan);
   // The tie beam sits just under the wall top: at the corners the roof deck
   // meets the wall line at exactly `wallTop`, so anything above it shows
   // through the tiles as a stub.
-  const tieY = surface.wallTop - size / 2 - 0.03;
-  beam([0, tieY, 0.02], [halfDepth * 2, tieY, 0.02]);
-  beam([halfDepth, surface.wallTop, 0.02], [halfDepth, ridge - 0.12, 0.02]);
+  // It is thick enough to bed on the top rail of the wall below.
+  const tie = size * 1.6;
+  const tieY = surface.wallTop - tie / 2 - 0.03;
+  beam([0, tieY, 0.02], [halfDepth * 2, tieY, 0.02], tie);
+  beam([halfDepth, tieY, 0.02], [halfDepth, ridge - 0.12, 0.02]);
   const collarY = surface.wallTop + (ridge - surface.wallTop) * 0.45;
   const collarR = Math.min(surface.wallRatio, surface.distanceAtHeight(collarY + 0.1, end * surface.halfSpan));
   const collarHalf = collarR * surface.eaves;
-  beam([halfDepth - collarHalf, collarY, 0.02], [halfDepth + collarHalf, collarY, 0.02]);
+  // In a low gable it would lie on the tie beam but for a sliver of plaster.
+  if (collarY - tieY > size * 2.6) beam([halfDepth - collarHalf, collarY, 0.02], [halfDepth + collarHalf, collarY, 0.02]);
   // Raking members follow the verge under the deck. A member's vertical
   // extent grows as 1/cos(pitch), so on a steep bell-cast gable a fixed drop
   // let it break through the tiles; it drops by the slope of each stretch.
