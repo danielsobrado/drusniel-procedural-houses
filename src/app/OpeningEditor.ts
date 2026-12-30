@@ -59,6 +59,9 @@ export class OpeningEditor {
   private key: string | null = null;
   private pointed: string | null = null;
   private drag: Drag | null = null;
+  private hover: { readonly clientX: number; readonly clientY: number } | null = null;
+  private hoverDirty = false;
+  private clickFrom: { readonly id: number; readonly x: number; readonly y: number; readonly at: number } | null = null;
 
   public constructor(viewport: HTMLElement, private readonly stage: LabStage, private readonly host: OpeningHost) {
     this.canvas = stage.renderer.domElement;
@@ -70,21 +73,41 @@ export class OpeningEditor {
     // Before the camera controls hear of it, so that a finger on a window does not turn the camera too.
     this.canvas.addEventListener('pointerdown', (event) => this.press(event), { capture: true });
     this.canvas.addEventListener('pointermove', (event) => {
-      if ((this.active || this.host.canSelect?.()) && !this.drag && event.pointerType === 'mouse' && event.buttons === 0) this.point(this.find(event)?.key ?? null);
+      if ((this.active || this.host.canSelect?.()) && !this.drag && event.pointerType === 'mouse' && event.buttons === 0) {
+        this.hover = { clientX: event.clientX, clientY: event.clientY };
+        this.hoverDirty = true;
+      } else if (this.hover) {
+        this.hover = null;
+        this.hoverDirty = false;
+        this.point(null);
+      }
     });
-    this.canvas.addEventListener('pointerleave', () => this.point(null));
+    this.canvas.addEventListener('pointerleave', () => {
+      this.hover = null;
+      this.hoverDirty = false;
+      this.point(null);
+    });
     window.addEventListener('pointermove', (event) => {
       if (event.pointerId === this.drag?.pointerId) this.move(event);
     });
     window.addEventListener('pointerup', (event) => {
       if (event.pointerId === this.drag?.pointerId) this.release();
+      else this.releaseClick(event);
     });
     window.addEventListener('pointercancel', (event) => {
       if (event.pointerId === this.drag?.pointerId) this.cancel();
+      if (event.pointerId === this.clickFrom?.id) this.clickFrom = null;
     });
-    window.addEventListener('blur', () => this.cancel());
-    // One step is built at a time, so the house keeps up with the finger as well as it can.
+    window.addEventListener('blur', () => {
+      this.clickFrom = null;
+      this.cancel();
+    });
+    // Once a frame: build the next drag step and update hover at most once per frame (never per mousemove).
     stage.tasks.add(() => {
+      if (this.hoverDirty && !this.drag) {
+        this.hoverDirty = false;
+        this.point(this.hover && (this.active || this.host.canSelect?.()) ? this.find(this.hover)?.key ?? null : null);
+      }
       const { drag } = this;
       if (drag && drag.asked !== host.project() && host.ready()) host.change(drag.asked, false);
       return false;
@@ -169,15 +192,15 @@ export class OpeningEditor {
     this.stage.look();
   }
 
-  private sight({ clientX, clientY }: PointerEvent): THREE.Ray {
+  private sight({ clientX, clientY }: { readonly clientX: number; readonly clientY: number }): THREE.Ray {
     const { left, top, width, height } = this.canvas.getBoundingClientRect();
     this.caster.setFromCamera(new THREE.Vector2(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2), this.stage.camera);
     return this.caster.ray;
   }
 
   /** The window or door under a pointer, unless another part of the house hides it. */
-  private find(event: PointerEvent): EditableOpening | null {
-    const sight = this.sight(event);
+  private find(place: { readonly clientX: number; readonly clientY: number }): EditableOpening | null {
+    const sight = this.sight(place);
     let [found, nearest]: [EditableOpening | null, number] = [null, Infinity];
     for (const opening of this.openings()) {
       const spot = onWall(sight, opening);
@@ -185,24 +208,39 @@ export class OpeningEditor {
       if (Math.abs(spot.along - opening.along) > opening.width / 2 + SLACK || spot.up < opening.foot - SLACK || spot.up > opening.foot + opening.height + SLACK) continue;
       [found, nearest] = [opening, spot.far];
     }
-    const house = found && this.host.distance(event);
+    const house = found && this.host.distance(place);
     return house !== null && house < nearest - BEHIND ? null : found;
   }
 
   private press(event: PointerEvent): void {
+    this.hover = null;
+    this.hoverDirty = false;
     if (this.drag || event.button !== 0 || !event.isPrimary) return;
-    if (!this.active && !this.host.canSelect?.()) return;
-    const found = this.find(event);
-    if (!found) {
-      if (this.active && this.key !== null) this.choose(null);
+    if (!this.active) {
+      // Outside Shape mode, never block camera drags on pointerdown; select a window only on a clean click.
+      this.clickFrom = this.host.canSelect?.() ? { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp } : null;
       return;
     }
-    if (!this.active) this.host.activate?.();
-    if (!this.active) return;
+    const found = this.find(event);
+    if (!found) {
+      if (this.key !== null) this.choose(null);
+      return;
+    }
     event.stopImmediatePropagation();
     event.preventDefault();
     this.choose(found.key);
     this.begin('body', event);
+  }
+
+  private releaseClick(event: PointerEvent): void {
+    const start = this.clickFrom;
+    this.clickFrom = null;
+    if (!start || start.id !== event.pointerId || this.active || !this.host.canSelect?.()) return;
+    if (event.timeStamp - start.at > 420 || Math.hypot(event.clientX - start.x, event.clientY - start.y) > STILL + 2) return;
+    const found = this.find(event);
+    if (!found) return;
+    this.host.activate?.();
+    if (this.active) this.choose(found.key);
   }
 
   private grab(grip: Grip, event: PointerEvent): void {

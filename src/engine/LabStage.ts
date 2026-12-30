@@ -412,8 +412,9 @@ export class LabStage {
     if (this.wanted > 0) this.wanted -= 1;
     const strained = this.governor.sample(elapsed);
     if (strained !== undefined) this.display.pressure(strained);
-    // The picture that stays on screen is always a sharp one.
-    this.setScale(!moving && this.wanted < lighting.stableFrames ? 1 : this.governor.scale);
+    // Keep resolution steady while wind or motion runs so camera turns never reallocate the WebGPU swapchain/DoF targets.
+    const live = moving || wind || personMoved;
+    this.setScale(!live && this.wanted < lighting.stableFrames ? 1 : this.governor.scale);
     const refresh = this.shadowFrames > 0;
     if (refresh) this.shadowFrames--;
     this.drawNow(refresh);

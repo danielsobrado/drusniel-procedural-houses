@@ -201,6 +201,7 @@ export class App {
       purpose: () => (this.store.project.mode !== 'house' || this.walker || this.resizer.pulling || this.openings.pointing ? null : this.resizing ? 'part' : this.painting ? 'paint' : 'choose'),
       changed: () => this.drawSurface(),
       part: (surface) => {
+        if (this.openings.selected) return;
         const part = partOf(this.store.project, surface);
         if (part && part !== this.resizer.selected) this.choosePart(part);
       },
