@@ -24,6 +24,20 @@ const policies = {
     }).refine(({ layers }) => layers.reduce((sum, layer) => sum + layer.segments * 4, 0) < 8000)
   }),
   'config/craftsmanship.yaml': z.object({
+    courses: z.strictObject({
+      width: positive.min(0.1), exposure: positive.min(0.1), perRoof: count, perHouse: count, maxScale: positive.min(1).max(6)
+    }),
+    character: z.strictObject({
+      stoneEdgeStep: positive.min(0.06).max(0.18),
+      jointDrift: positive.max(0.025), pantryChance: z.number().min(0).max(1), homeChance: z.number().min(0).max(1),
+      fruit: z.array(z.array(z.number().min(0).max(1)).length(3)).min(1),
+      ridgeMin: positive, finialHeight: positive.max(1), finialGauge: positive.max(0.1),
+      hornReach: positive.max(1), settle: positive.max(0.1),
+      repairWidth: positive, repairRows: count, repairGain: positive.max(0.5),
+      harvestWidth: positive, harvestDrop: positive.max(0.5), kitchenTrades: z.array(z.string().min(1)),
+      skyTint: z.array(positive.max(2)).length(3), earthTint: z.array(positive.max(2)).length(3),
+      nightTint: z.array(positive.max(2)).length(3), roomFloor: positive.max(1)
+    }),
     planter: z.strictObject({
       flowers: z.array(z.array(z.number().min(0).max(1)).length(3)).min(1), spacing: positive,
       trailLength: positive, leafSize: positive, petalReach: positive, maxPlants: count.min(4).max(24)

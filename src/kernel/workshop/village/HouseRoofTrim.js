@@ -1,3 +1,5 @@
+import { craft } from '../../craft/settings.generated.js';
+import { noise } from '../../craft/finish.js';
 import { beamBetween } from './HouseFacade.js';
 
 /**
@@ -29,7 +31,7 @@ function slopeDrop(a, b, deck, size) {
 function eavesTrim(kit, face, surface, deck) {
   const span = face.span(1);
   const segments = Math.max(2, Math.ceil(span / 1.6));
-  const edge = Array.from({ length: segments + 1 }, (_, index) => lowered(face.point(index / segments, 1), deck + FASCIA_HEIGHT / 2 - 0.02 + (kit.random() - 0.5) * 0.016));
+  const edge = Array.from({ length: segments + 1 }, (_, index) => lowered(face.point(index / segments, 1), deck + FASCIA_HEIGHT / 2 - 0.02 + (kit.random() * 2 - 1) * craft.character.jointDrift));
   kit.add('wood', beamBetween(edge[0], edge.at(-1), FASCIA_THICKNESS, { depth: FASCIA_HEIGHT, side: face.outward, via: edge.slice(1, -1) }));
   const inner = Math.max(0, surface.wallRatio - 0.03);
   const count = Math.max(2, Math.round(span / RAFTER_SPACING));
@@ -90,7 +92,8 @@ function gableApexHorns(kit, surface, end, deck) {
   const slopeLen = Math.hypot(halfRun, dy) || 1;
   const ux = halfRun / slopeLen;
   const uy = dy / slopeLen;
-  const hornReach = 0.52;
+  const sweep = noise(kit.recipe.seed, kit.path, 'prow');
+  const hornReach = craft.character.hornReach * (0.72 + 0.62 * sweep);
   const baseDrop = 0.34;
 
   // Crossed timber horns continuing each bargeboard slope past the apex.
@@ -99,7 +102,7 @@ function gableApexHorns(kit, surface, end, deck) {
     const to = surface.toWorld(along, ridgeY + uy * hornReach, side * ux * hornReach);
     kit.add('wood', beamBetween(from, to, 0.095, { depth: 0.15 }));
     // Carved upward-swept dragon-prow tip notch at the end of each horn.
-    const tipEnd = surface.toWorld(along, ridgeY + uy * hornReach + 0.16, side * (ux * hornReach + 0.08));
+    const tipEnd = surface.toWorld(along, ridgeY + uy * hornReach + 0.09 + sweep * 0.15, side * (ux * hornReach + 0.17 - sweep * 0.2));
     kit.add('wood', beamBetween(to, tipEnd, 0.075, { depth: 0.11 }));
   }
   // Carved timber king-post pendant dropping below the apex crossing.

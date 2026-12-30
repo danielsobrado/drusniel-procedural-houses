@@ -1,3 +1,4 @@
+import { craft } from '../craft/settings.generated.js';
 import * as THREE from 'three/webgpu';
 import {
   max,
@@ -115,13 +116,15 @@ function weathered(albedo, family, { place, height, up, weather, amount, growth,
   let color = albedo.mul(wash).mul(float(1).sub(streak).sub(drip).sub(crack).max(0.3));
 
   // Large colour fields tie neighbouring units together. Sheltered edges cool toward slate.
-  const shelter = cavity.mul(weather.heraldry);
-  const drift = patch.mul(weather.heraldry);
+  const outside = weather.exterior ?? float(1);
+  const finish = outside.mul(weather.heraldry);
+  const shelter = cavity.mul(finish);
+  const drift = patch.mul(finish);
   const hue = family === WEATHER.roof ? vec3(0.36, 0.14, -0.24) : vec3(0.15, 0.08, -0.08);
   color = color.mul(hue.mul(drift).add(1)).mul(mix(vec3(1), vec3(0.64, 0.73, 0.86), shelter));
 
   const foot = pow(smoothstep(0, DAMP_FOOT, height).oneMinus(), 1.6);
-  const damp = foot.mul(patch.mul(0.5).add(0.75)).mul(family.damp * 0.46).mul(grime).clamp(0, 0.8);
+  const damp = outside.mul(foot).mul(patch.mul(0.5).add(0.75)).mul(family.damp * 0.46).mul(grime).clamp(0, 0.8);
   color = mix(color, DAMP.mul(luminance(albedo).mul(1.35).add(0.12)), damp);
 
   // Sun-bleached dust keeps the hue of what it lies on.
@@ -234,7 +237,15 @@ export function gradeHouseMaterial(material, slot, { plastered, weather: around,
   const roughness = slot === 'roof' ? max(given, smoothstep(10, 42, distance(cameraPosition, positionWorld)).mul(0.62)) : given;
   const rained = underWeather(surface.color, surface.moss ? mix(roughness, float(0.95), surface.moss) : roughness, { up, weather, ...surface });
   const finished = eave && slot === 'stone' ? underEave(rained, eave, weather) : rained;
-  material.colorNode = finished.color;
+  // Keep the sky and ground colour on the outside, leaving the room solver its own bounce.
+  if (grade) {
+    const { skyTint, earthTint, nightTint } = craft.character;
+    const exposure = normalWorldGeometry.y.mul(0.5).add(0.5);
+    const daylight = mix(vec3(...earthTint), vec3(...skyTint), exposure);
+    const tint = mix(daylight, vec3(...nightTint), weather.dusk);
+    const weight = weather.heraldry.mul(weather.exterior ?? float(1)).mul(open).mul(coated.mul(0.5).oneMinus());
+    material.colorNode = finished.color.mul(mix(vec3(1), tint, weight));
+  } else material.colorNode = finished.color;
   material.roughnessNode = finished.roughness;
   if (finished.shine) material.emissiveNode = (material.emissiveNode ?? materialEmissive).add(finished.shine);
   if (bakedAo) {

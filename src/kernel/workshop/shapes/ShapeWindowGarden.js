@@ -1,3 +1,4 @@
+import { windowHarvest } from './WindowHarvest.js';
 import { craft } from '../../craft/settings.generated.js';
 import { shapeRandom } from './ShapeMesh.js';
 
@@ -17,7 +18,9 @@ function trail(mesh, surface, u, top, offset, length, side) {
 }
 
 /** Folded leaves fill the planter while keyed blossoms retain their colors through edits. */
-export function buildShapeWindowGarden(mesh, surface, { seed, id, opening, a, width, top, offset }) {
+export function buildShapeWindowGarden(mesh, surface, options) {
+  const { seed, id, opening, a, width, top, offset } = options;
+  const harvest = windowHarvest(mesh, surface, options);
   const count = Math.min(maxPlants, Math.max(4, Math.ceil(width / spacing)));
   for (let i = 0; i < count; i++) {
     const random = (key) => shapeRandom(seed, id, 'window-garden', `${opening.id}:${i}:${key}`);
@@ -40,7 +43,7 @@ export function buildShapeWindowGarden(mesh, surface, { seed, id, opening, a, wi
       for (const points of [[base, left, mid], [left, tip, mid], [tip, right, mid], [right, base, mid]])
         mesh.triangle(...points, tint);
     }
-    if (random('blossom') > 0.7) continue;
+    if (harvest || random('blossom') > 0.7) continue;
     const group = Math.floor(i / 3);
     const tint = flowers[Math.floor(shapeRandom(seed, id, 'window-garden-group', `${opening.id}:${group}`) * flowers.length)];
     const radius = petalReach * (0.86 + random('size') * 0.41);
