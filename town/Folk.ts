@@ -50,7 +50,7 @@ export class Folk {
     this.random = seededRandom(seed * 13 + 5);
     this.streets = plan;
     this.land = land;
-    const crowd = createNpcCrowd(looks, { copies: 8, castShadow: false });
+    const crowd = createNpcCrowd(looks, { copies: 8, castShadow: false, materialMode: 'hybrid', materialOwner: this.renderer });
     this.crowd = crowd;
     const { random } = this;
     const talkers = meetings(plan, Math.round(folk * TALKERS), seed * 7 + 3, away);

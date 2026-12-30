@@ -5,7 +5,7 @@
   "license": "CC-BY-NC-ND-4.0",
   "type": "module",
   "dependencies": {
-    "@drusniel/procedural-npc": "github:danielsobrado/drusniel-npcs#9ba4e35",
+    "@drusniel/procedural-npc": "github:danielsobrado/drusniel-npcs#e2d7e87",
     "@drusniel/procedural-stone": "github:danielsobrado/drusniel-procedural-stones#f416de7",
     "@drusniel/procedural-valleys": "github:danielsobrado/drusniel-procedural-valleys#313f5e5",
     "procedural-texture-lab": "github:danielsobrado/drusniel-procedural-textures#403135e"
