@@ -130,11 +130,11 @@ function houseGroups(project: Project): ControlGroup[] {
   groups.push(
     {
       id: 'detail', tab: 'look', label: 'Detail', folded: true,
-      note: 'The library builds these levels for near, middle and far distances, and one for the near houses of a street.',
+      note: 'The library builds these levels for near, middle and far distances, one for the near houses of a street, and a shell for castles on the horizon.',
       controls: [
         {
           type: 'chips', id: 'level', label: 'Level shown', words: 'lod triangles distance', fixed: true,
-          options: [{ id: 'near', label: 'Near' }, { id: 'street', label: 'Street' }, { id: 'middle', label: 'Middle' }, { id: 'far', label: 'Far' }],
+          options: [{ id: 'near', label: 'Near' }, { id: 'street', label: 'Street' }, { id: 'middle', label: 'Middle' }, { id: 'far', label: 'Far' }, { id: 'shell', label: 'Shell' }],
           read: ({ level }) => level,
           write: (current, value) => ({ ...current, level: value as HouseLevel })
         },

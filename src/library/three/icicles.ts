@@ -23,7 +23,7 @@ function dice(seed: number): (lane: number, x: number, z: number) => number {
 
 /** Ice along the eaves, in rows with gaps. It is there from the start, and grows with the weather's snow. */
 export function createIcicles({ level, eaves }: Pick<HouseMesh, 'level' | 'eaves'>, seed: number, weather: HouseWeather): Mesh | null {
-  if (level === 'far' || eaves.length === 0) return null;
+  if (level === 'far' || level === 'shell' || eaves.length === 0) return null;
   const roll = dice(seed);
   const sides = SIDES[level];
   const [positions, normals, hangs, indices]: [number[], number[], number[], number[]] = [[], [], [], []];

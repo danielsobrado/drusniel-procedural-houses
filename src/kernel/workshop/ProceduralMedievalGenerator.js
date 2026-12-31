@@ -29,6 +29,8 @@ import { hasStoneCore } from './ProceduralWorkshopMaterials.js';
 import { createRandom, mixSeed } from './ProceduralRandom.js';
 import { hollowBox, hollowDrum } from './ProceduralWorkshopHollowCore.js';
 import { isHouseOpen, noteOpening } from './OpenHouseMode.js';
+import { isShell } from './WorkshopGeometryMode.js';
+import { shellBlock, shellDrum, shellGateway, shellMerlon, shellPanel, stoneTone } from './CastleShell.js';
 import { wornMerlon } from './ProceduralWorkshopMerlonWear.js';
 import { tagOpeningGeometry, tagStructureGeometry } from './ProceduralWorkshopSemantics.js';
 import { buildArchetypeSets, hasArchetypeGenerator } from './ProceduralWorkshopArchetypes.js';
@@ -43,6 +45,7 @@ const isHewn = (recipe) => recipe.stonework === 'hewn';
 
 /** Uneven dressed stones round an opening: jambs, an arch or a lintel, and a sill under a window. */
 function hewnOpeningTrim(recipe, opening, { frontZ, seedOffset, depth = 0.3 }) {
+  if (isShell()) return [];
   const stones = [];
   layDressings(stones, recipe, openingStones(opening, createRandom(mixSeed(recipe.seed ^ 0x6a3b, seedOffset))), {
     depth, seedOffset, ageing: createStoneAgeing(recipe),
@@ -54,7 +57,7 @@ function hewnOpeningTrim(recipe, opening, { frontZ, seedOffset, depth = 0.3 }) {
 
 /** Corner stones up all four corners of a rectangular hewn building `width` by `depth` over its faces. */
 function addCorners(sets, recipe, { width, depth, height, seedOffset, host, ...stones }) {
-  if (!isHewn(recipe)) return;
+  if (!isHewn(recipe) || isShell()) return;
   const ageing = createStoneAgeing(recipe, { height });
   [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([x, z], index) => {
     const placed = [];
@@ -71,6 +74,7 @@ function buildArchTrim(recipe, opening, {
   seedOffset,
   depth = 0.3,
 }) {
+  if (isShell()) return [];
   const stones = [];
   const blockHeight = 0.32;
   const jambCourses = Math.max(2, Math.ceil(opening.springHeight / blockHeight));
@@ -151,6 +155,15 @@ function addOpeningInsert(sets, recipe, opening, {
   rectangular = false,
 }) {
   const height = opening.springHeight + opening.radius;
+  if (isShell()) {
+    // An open gate is a hole in its wall (shellGateway). An open door shows its leaf: from afar it looks the same.
+    if (door && recipe.archetype === 'gatehouse' && opening.componentId === recipe.openDoorId) return;
+    sets[door ? 'wood' : 'recess'].push(tagOpeningGeometry(shellPanel({
+      width: opening.width * 0.91, springHeight: rectangular ? height * 0.95 : opening.springHeight, radius: rectangular ? 0 : opening.radius * 0.91,
+      position: [opening.centerX, opening.bottom, frontZ - 0.02],
+    }), opening, door));
+    return;
+  }
   if (door && isHouseOpen()) {
     if (recipe.archetype === 'gatehouse') addRaisedPortcullis(sets, opening, frontZ, height);
     return;
@@ -219,6 +232,7 @@ function addOpeningInsert(sets, recipe, opening, {
 
 /** Even bars round a rectangular opening `height` tall. */
 function plainFrame(recipe, opening, { frontZ, height, door }) {
+  if (isShell()) return [];
   const trim = Math.max(0.16, Math.min(0.3, opening.width * 0.055));
   const frameDepth = 0.3;
   const frame = [
@@ -291,6 +305,7 @@ function addPlanarOpeningAssemblyDetails(sets, recipe, opening, {
     });
   });
 
+  if (isShell()) return;
   const ordered = [...members].sort((left, right) => (
     left.centerX - right.centerX || left.componentId.localeCompare(right.componentId)
   ));
@@ -332,6 +347,9 @@ function addOpeningDetails(sets, recipe, opening, {
   addOpeningInsert(sets, recipe, opening, { frontZ, door });
 }
 
+/** The colour of what stands on a wall `height` tall. */
+const parapetTone = (recipe, height) => stoneTone(recipe, height, height - 0.5);
+
 function buildBattlementLine(sets, recipe, {
   width,
   depth,
@@ -345,11 +363,12 @@ function buildBattlementLine(sets, recipe, {
   const spacing = width / merlons;
   const random = createRandom(mixSeed(recipe.seed, seedOffset + 930));
   const ageing = createStoneAgeing(recipe);
+  const tone = isShell() ? parapetTone(recipe, y) : null;
   let stableIndex = seedOffset * 10000;
   for (let index = 0; index < merlons; index += 1) {
     const localX = -width / 2 + spacing * (index + 0.5);
     const { height, lean } = wornMerlon(random, 0.62);
-    addStone(sets.stone, recipe, {
+    const merlon = {
       width: Math.min(0.62, spacing * 0.58),
       height,
       depth: depth + 0.2,
@@ -359,8 +378,11 @@ function buildBattlementLine(sets, recipe, {
         centerZ - Math.sin(yaw) * localX,
       ],
       rotation: [0, yaw, lean],
-    }, stableIndex + index, 1, 'field', ageing?.({ index: stableIndex + index, width: Math.min(0.62, spacing * 0.58), height }));
+    };
+    if (tone) sets.stone.push(shellMerlon({ ...merlon, tone }));
+    else addStone(sets.stone, recipe, merlon, stableIndex + index, 1, 'field', ageing?.({ index: stableIndex + index, width: Math.min(0.62, spacing * 0.58), height }));
   }
+  if (tone) return;
   const coping = Math.max(2, Math.ceil(width / 0.7));
   for (let index = 0; index < coping; index += 1) {
     const stoneWidth = width / coping;
@@ -402,6 +424,13 @@ function towerCoreRadius(recipe, { radius, depth }, openings) {
   return Math.max(0.2, open ? radius - depth * 0.46 : radius + depth / 2 - CORE_RECESS);
 }
 
+/** A tower's wall and corbels for the far distance, instead of its courses and its core. */
+function addTowerShell(sets, recipe, { radius, depth, height, centerX = 0, centerZ = 0 }, host) {
+  sets.stone.push(tagStructureGeometry(shellDrum({
+    radius: radius + depth / 2, brim: radius + depth * 0.7, height, centerX, centerZ, tone: stoneTone(recipe, height),
+  }), host));
+}
+
 function buildRoundBattlements(sets, recipe, {
   radius,
   depth,
@@ -413,11 +442,12 @@ function buildRoundBattlements(sets, recipe, {
   const count = Math.max(10, Math.ceil(TAU * radius / 1.05));
   const random = createRandom(mixSeed(recipe.seed, seedOffset + 930));
   const ageing = createStoneAgeing(recipe);
+  const tone = isShell() ? parapetTone(recipe, height) : null;
   let stableIndex = seedOffset * 10000;
   for (let index = 0; index < count; index += 1) {
     const angle = index / count * TAU;
     const { height: merlonHeight, lean } = wornMerlon(random, 0.66);
-    addStone(sets.stone, recipe, {
+    const merlon = {
       width: TAU * radius / count * 0.58,
       height: merlonHeight,
       depth: depth * 1.12,
@@ -427,8 +457,11 @@ function buildRoundBattlements(sets, recipe, {
         centerZ + Math.cos(angle) * (radius + depth * 0.08),
       ],
       rotation: [0, angle, lean],
-    }, stableIndex + index, 1, 'field', ageing?.({ index: stableIndex + index, width: TAU * radius / count * 0.58, height: merlonHeight }));
+    };
+    if (tone) sets.stone.push(shellMerlon({ ...merlon, tone }));
+    else addStone(sets.stone, recipe, merlon, stableIndex + index, 1, 'field', ageing?.({ index: stableIndex + index, width: TAU * radius / count * 0.58, height: merlonHeight }));
   }
+  if (tone) return;
   for (let index = 0; index < count * 2; index += 1) {
     const angle = index / (count * 2) * TAU;
     addStone(sets.stone, recipe, {
@@ -453,6 +486,8 @@ function buildMachicolations(sets, recipe, {
   centerZ,
   seedOffset,
 }) {
+  // A shell's corbels are part of its drum (shellDrum).
+  if (isShell()) return;
   const count = Math.max(12, Math.ceil(TAU * radius / 0.78));
   const ageing = createStoneAgeing(recipe);
   for (let index = 0; index < count; index += 1) {
@@ -620,6 +655,7 @@ function addRoundOpeningAssemblyDetails(sets, recipe, opening, {
     rotateGeneratedRange(sets, starts, centerX, centerZ, member.angle ?? 0);
   }
 
+  if (isShell()) return;
   const trim = Math.max(0.16, Math.min(0.28, opening.width * 0.055));
   const faceRadius = radius + depth * 0.55;
   const surfaceStart = opening.assemblySurfaceStart;
@@ -776,15 +812,20 @@ function buildWall(recipe) {
     : [];
   const openings = resolveWorkshopOpeningLayout(recipe, baseOpenings, [host]).get(host.id);
   const relief = createSurfaceRelief();
-  sets.stone.push(...buildWallCourses(recipe, { openings, seedOffset: 10, relief, fitted: true, ageing: createStoneAgeing(recipe, { openings }) }));
-  sets.mortar.push(tagStructureGeometry(beveledBox({
-    width: recipe.width * 0.995,
-    height: recipe.height * 0.995,
-    depth: recipe.depth * 0.86,
-    position: [0, recipe.height / 2, 0],
-    detail: 1,
-    bevelRatio: 0.012,
-  }), host));
+  if (isShell()) {
+    const { width, depth, height } = recipe;
+    sets.stone.push(tagStructureGeometry(shellBlock({ width, depth, height, coping: recipe.topStyle === 'battlements' ? [width, depth + 0.28] : null, tone: stoneTone(recipe, height) }), host));
+  } else {
+    sets.stone.push(...buildWallCourses(recipe, { openings, seedOffset: 10, relief, fitted: true, ageing: createStoneAgeing(recipe, { openings }) }));
+    sets.mortar.push(tagStructureGeometry(beveledBox({
+      width: recipe.width * 0.995,
+      height: recipe.height * 0.995,
+      depth: recipe.depth * 0.86,
+      position: [0, recipe.height / 2, 0],
+      detail: 1,
+      bevelRatio: 0.012,
+    }), host));
+  }
   openings.forEach((opening, index) => {
     addOpeningDetails(sets, recipe, opening, {
       frontZ: recipe.depth / 2 + 0.07,
@@ -844,7 +885,7 @@ function buildTower(recipe) {
   });
   const openings = resolveWorkshopOpeningLayout(recipe, baseOpenings, [host]).get(host.id);
   const relief = createSurfaceRelief();
-  sets.stone.push(...buildTowerBody(recipe, {
+  if (!isShell()) sets.stone.push(...buildTowerBody(recipe, {
     radius,
     depth,
     height: recipe.height,
@@ -852,7 +893,9 @@ function buildTower(recipe) {
     openings,
     relief,
   }));
-  if (isHouseOpen()) {
+  if (isShell()) {
+    addTowerShell(sets, recipe, { radius, depth, height: recipe.height }, host);
+  } else if (isHouseOpen()) {
     const outer = radius + depth / 2 - CORE_RECESS;
     for (const stave of hollowDrum({ radius: outer, height: recipe.height * 0.995, openings, wall: Math.min(depth * 0.8, outer * 0.4) })) {
       sets.mortar.push(tagStructureGeometry(applyWorkshopProjectedUv(stave), host));
@@ -1004,52 +1047,59 @@ function buildSquareTower(recipe) {
   const openings = resolveWorkshopOpeningLayout(recipe, baseOpenings, [host]).get(host.id);
   const ageing = createStoneAgeing(recipe);
 
-  sets.stone.push(
-    ...buildWallCourses(recipe, {
-      width,
-      depth: wallThickness,
-      height: recipe.height,
-      centerZ: depth / 2,
-      openings,
-      seedOffset: 500,
-      fitted: true,
-      ageing: createStoneAgeing(recipe, { openings }),
-    }),
-    ...buildWallCourses(recipe, {
-      width,
-      depth: wallThickness,
-      height: recipe.height,
-      centerZ: -depth / 2,
-      seedOffset: 510,
-      fitted: true,
-      ageing,
-    }),
-    ...buildWallCourses(recipe, {
-      width: depth,
-      depth: wallThickness,
-      height: recipe.height,
-      centerX: width / 2,
-      yaw: Math.PI / 2,
-      seedOffset: 520,
-      fitted: true,
-      ageing,
-    }),
-    ...buildWallCourses(recipe, {
-      width: depth,
-      depth: wallThickness,
-      height: recipe.height,
-      centerX: -width / 2,
-      yaw: Math.PI / 2,
-      seedOffset: 530,
-      fitted: true,
-      ageing,
-    }),
-  );
-  // The core reaches to just behind the facing stones.
-  const core = { width: width - wallThickness * 0.76, height: recipe.height * 0.995, depth: depth - wallThickness * 0.76 };
-  const cores = isHouseOpen() ? hollowBox({ ...core, openings })
-    : [beveledBox({ ...core, position: [0, recipe.height / 2, 0], detail: 1, bevelRatio: 0.01 })];
-  for (const geometry of cores) sets.mortar.push(tagStructureGeometry(geometry, host));
+  if (isShell()) {
+    sets.stone.push(tagStructureGeometry(shellBlock({
+      width: width + wallThickness, depth: depth + wallThickness, height: recipe.height, tone: stoneTone(recipe, recipe.height),
+      coping: recipe.topStyle === 'battlements' ? [width + wallThickness + 0.4, depth + wallThickness + 0.4] : null,
+    }), host));
+  } else {
+    sets.stone.push(
+      ...buildWallCourses(recipe, {
+        width,
+        depth: wallThickness,
+        height: recipe.height,
+        centerZ: depth / 2,
+        openings,
+        seedOffset: 500,
+        fitted: true,
+        ageing: createStoneAgeing(recipe, { openings }),
+      }),
+      ...buildWallCourses(recipe, {
+        width,
+        depth: wallThickness,
+        height: recipe.height,
+        centerZ: -depth / 2,
+        seedOffset: 510,
+        fitted: true,
+        ageing,
+      }),
+      ...buildWallCourses(recipe, {
+        width: depth,
+        depth: wallThickness,
+        height: recipe.height,
+        centerX: width / 2,
+        yaw: Math.PI / 2,
+        seedOffset: 520,
+        fitted: true,
+        ageing,
+      }),
+      ...buildWallCourses(recipe, {
+        width: depth,
+        depth: wallThickness,
+        height: recipe.height,
+        centerX: -width / 2,
+        yaw: Math.PI / 2,
+        seedOffset: 530,
+        fitted: true,
+        ageing,
+      }),
+    );
+    // The core reaches to just behind the facing stones.
+    const core = { width: width - wallThickness * 0.76, height: recipe.height * 0.995, depth: depth - wallThickness * 0.76 };
+    const cores = isHouseOpen() ? hollowBox({ ...core, openings })
+      : [beveledBox({ ...core, position: [0, recipe.height / 2, 0], detail: 1, bevelRatio: 0.01 })];
+    for (const geometry of cores) sets.mortar.push(tagStructureGeometry(geometry, host));
+  }
   openings.forEach((opening, index) => {
     addOpeningDetails(sets, recipe, opening, {
       frontZ: depth / 2 + wallThickness * 0.56,
@@ -1117,7 +1167,7 @@ function buildGatehouse(recipe) {
   }
   const openingsByHost = resolveWorkshopOpeningLayout(recipe, baseOpenings, hosts);
   const mainOpenings = openingsByHost.get('structure-main');
-  sets.stone.push(...buildWallCourses(recipe, {
+  if (!isShell()) sets.stone.push(...buildWallCourses(recipe, {
     openings: mainOpenings,
     seedOffset: 200,
     fitted: true,
@@ -1133,7 +1183,10 @@ function buildGatehouse(recipe) {
     detail: 1,
     bevelRatio: 0.012,
   }), hosts[0]));
-  if (passage) {
+  if (isShell()) {
+    const wall = { width: recipe.width, depth: recipe.depth, height: recipe.height, coping: [recipe.width, recipe.depth + 0.28], tone: stoneTone(recipe, recipe.height) };
+    sets.stone.push(tagStructureGeometry(passage ? shellGateway({ ...wall, gate: passage }) : shellBlock(wall), hosts[0]));
+  } else if (passage) {
     const fullWidth = recipe.width * 0.995;
     const fullHeight = recipe.height * 0.995;
     const pier = (fullWidth - passage.width) / 2;
@@ -1167,20 +1220,24 @@ function buildGatehouse(recipe) {
     const centerX = side * recipe.width * 0.39;
     const host = hosts[index + 1];
     const openings = openingsByHost.get(host.id);
-    sets.stone.push(...buildTowerBody(recipe, {
-      radius: towerRadius,
-      depth: towerDepth,
-      height: towerHeight,
-      centerX,
-      seedOffset: 260 + index * 80,
-      openings,
-    }));
-    sets.mortar.push(tagStructureGeometry(applyWorkshopProjectedUv(cylinder({
-      radius: towerCoreRadius(recipe, { radius: towerRadius, depth: towerDepth }, openings),
-      height: towerHeight * 0.995,
-      position: [centerX, towerHeight / 2, 0],
-      sides: recipe.detail === 3 ? 64 : 48,
-    })), host));
+    if (isShell()) {
+      addTowerShell(sets, recipe, { radius: towerRadius, depth: towerDepth, height: towerHeight, centerX }, host);
+    } else {
+      sets.stone.push(...buildTowerBody(recipe, {
+        radius: towerRadius,
+        depth: towerDepth,
+        height: towerHeight,
+        centerX,
+        seedOffset: 260 + index * 80,
+        openings,
+      }));
+      sets.mortar.push(tagStructureGeometry(applyWorkshopProjectedUv(cylinder({
+        radius: towerCoreRadius(recipe, { radius: towerRadius, depth: towerDepth }, openings),
+        height: towerHeight * 0.995,
+        position: [centerX, towerHeight / 2, 0],
+        sides: recipe.detail === 3 ? 64 : 48,
+      })), host));
+    }
     addTowerOpeningDetails(sets, recipe, openings, {
       centerX,
       centerZ: 0,
@@ -1246,7 +1303,7 @@ function addRoofCourseLips(sets, recipe, {
 }) {
   // At Ultra detail individual tiles replace these battens outright; keeping
   // both would double the course relief.
-  if (shinglesEnabled(recipe)) return;
+  if (shinglesEnabled(recipe) || isShell()) return;
   const roofDepth = depth + recipe.roofOverhang * 2;
   const angle = Math.atan2(height, roofDepth / 2);
   const rows = Math.max(5, Math.round(height * 3.2));
@@ -1284,7 +1341,7 @@ function addSteppedGableCoping(sets, recipe, {
   height,
   seedOffset,
 }) {
-  if (recipe.shape === 'classic') return;
+  if (recipe.shape === 'classic' || isShell()) return;
   const steps = Math.max(5, Math.ceil(height / 0.38));
   let stableIndex = seedOffset * 10000;
   for (const side of [-1, 1]) {
@@ -1474,7 +1531,7 @@ function buildManor(recipe) {
     }),
   );
 
-  sets.stone.push(...buildWallCourses(recipe, {
+  if (!isShell()) sets.stone.push(...buildWallCourses(recipe, {
     width,
     depth: 0.36,
     height: 0.62,
@@ -1491,7 +1548,7 @@ function buildManor(recipe) {
       seedOffset: 730 + index,
       door: opening.door,
     });
-    if (!opening.door) {
+    if (!opening.door && !isShell()) {
       addFlowerBox(sets, recipe, {
         x: opening.centerX,
         y: opening.bottom - 0.08,

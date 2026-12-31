@@ -264,6 +264,7 @@ export const craft = {
     "errorPixels": 1.5,
     "middleError": 0.0045,
     "farError": 0.012,
+    "shellError": 0.021,
     "hysteresis": 0.1,
     "minimumSize": 6
   },

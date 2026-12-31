@@ -7,9 +7,10 @@ export type HouseSlot = 'stone' | 'mortar' | 'wood' | 'roof' | 'metal' | 'foliag
 
 /**
  * How much of the house is built: everything; the same walls under a roof laid in courses, for a street of houses;
- * plain blocks without ivy and tiny fittings; or its body alone.
+ * plain blocks without ivy and tiny fittings; its body alone; or, for a castle that is a landmark on the horizon, plain
+ * walls under their merlons. What is no castle has nothing lighter than `far`, and gives that for `shell`.
  */
-export type HouseLevel = 'near' | 'street' | 'middle' | 'far';
+export type HouseLevel = 'near' | 'street' | 'middle' | 'far' | 'shell';
 
 /** The levels at the recipe's own detail, from which nothing is taken away. */
 export type FullLevel = 'near' | 'street';
@@ -99,7 +100,7 @@ export interface HouseMesh {
   readonly chimneys: readonly (readonly [number, number, number])[];
   /** What burns or smokes in the open round it. */
   readonly fires: readonly HouseFire[];
-  /** Places along the low edges of its roofs, where water drips and ice hangs: x, y, z of each. Empty for the `far` level. */
+  /** Places along the low edges of its roofs, where water drips and ice hangs: x, y, z of each. Empty for the `far` and the `shell` level. */
   readonly eaves: Float32Array;
   readonly stats: HouseStats;
 }

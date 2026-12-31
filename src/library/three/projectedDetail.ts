@@ -21,7 +21,7 @@ export function detailBounds(meshes: readonly HouseMesh[]): Sphere {
 export function detailError(mesh: HouseMesh, reference: HouseMesh, scale: number): number {
   const { min, max } = reference.bounds;
   const extent = Math.max(settings.minimumSize, max[0]-min[0], max[1]-min[1], max[2]-min[2]);
-  const fraction = mesh.level === 'middle' ? settings.middleError : mesh.level === 'far' ? settings.farError : 0;
+  const fraction = { near: 0, street: 0, middle: settings.middleError, far: settings.farError, shell: settings.shellError }[mesh.level];
   return extent * fraction * scale;
 }
 

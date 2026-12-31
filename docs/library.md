@@ -81,7 +81,7 @@ on the ground's colour as well: set `HOUSE_WEATHER.soilColor.value`, and `HOUSE_
 | Option | Default | Meaning |
 |---|---|---|
 | `builder` | calling thread | A shared builder, with workers |
-| `levels` | all three | Any of `near`, `middle`, `far`. With several, `object` is a `THREE.LOD` |
+| `levels` | `near`, `middle`, `far` | Any of these, `street` and `shell`. With several, `object` is a `THREE.LOD` |
 | `lodScale` | 1 | Multiplies estimated feature error. Values above 1 retain detail longer |
 | `viewportHeight` | 1080 | Physical render height or a getter such as `() => renderer.domElement.height` for a resizable canvas |
 | `weather` | `HOUSE_WEATHER` | From `createHouseWeather`, for houses with a weather of their own |
@@ -105,9 +105,30 @@ These figures are for `house-cottage`, seed 7, default detail, without interiors
 | `middle` | Simpler blocks, continuous roof courses and glazed openings | 33,992 | 2,814,084 |
 | `far` | Main walls, roof, beams and glazing | 15,400 | 1,122,036 |
 
+A castle on the horizon has one level more, which nobody gets without asking for it:
+
+```ts
+const [near, shell] = generateHouseLevels({ archetype: 'tower' }, ['near', 'shell']);
+```
+
+`shell` builds a tower, gatehouse, wall or manor as plain faces where the faces of its stones are, in their mean colour, under the same merlons
+as near by. Windows and doors are painted on, and an open gate stays open. It is not made from another level, so it takes a few milliseconds.
+Triangles of the castles of a town, granite:
+
+| Castle | `near` | `street` | `middle` | `far` | `shell` |
+|---|---:|---:|---:|---:|---:|
+| Tower, 6 by 9 m | 100,842 | 29,266 | 12,350 | 12,252 | 346 |
+| Square tower, 9 by 12 m | 200,418 | 60,370 | 21,758 | 21,660 | 316 |
+| Gatehouse with an open gate, 10 by 7 m | 186,400 | 54,636 | 23,252 | 23,080 | 760 |
+| Wall, 12 by 6 m | 35,811 | 10,696 | 4,260 | 4,260 | 122 |
+| Manor, 12 by 6.5 m | 30,491 | 9,588 | 5,436 | 2,528 | 457 |
+
+It has no baked shade, flags, ivy, corner stones or frames round its openings. Houses, props, free-form designs and castles with a wing built on give
+their `far` level for a `shell`.
+
 Request `middle` and `far` together with `generateHouseLevels` to share the plain build and connected-component analysis. The analysis lives for one request. Each level gets separate transferable buffers. Coarse freeform walls use the same sampling pattern for openings, reveals and glass. Arch samples concentrate near the spring points. Roof decks reuse adjacent rows of vertices, UVs and normals during construction. The lower-detail settings in `config/craftsmanship.yaml` also apply to manually selected detail 1.
 
-Multi-level objects and crowds use the same projected error estimate. Supply the physical height of the active viewport, including render scaling. For crowds pass it to each update. For perspective cameras the estimate in pixels is half the height times the absolute vertical projection coefficient times the world-space feature size divided by depth to the front of the bounding sphere. Orthographic views omit the depth division. The estimate uses 0.45% and 1.2% of the reference model's longest extent (minimum 6 m), scaled by the largest world scale. These fractions are tuning parameters, not measured mesh deviations. Switch down at 1.5 px and back up above 1.65 px. A single requested level stays fixed.
+Multi-level objects and crowds use the same projected error estimate. Supply the physical height of the active viewport, including render scaling. For crowds pass it to each update. For perspective cameras the estimate in pixels is half the height times the absolute vertical projection coefficient times the world-space feature size divided by depth to the front of the bounding sphere. Orthographic views omit the depth division. The estimate uses 0.45%, 1.2% and, for a `shell`, 2.1% of the reference model's longest extent (minimum 6 m), scaled by the largest world scale. These fractions are tuning parameters, not measured mesh deviations. Switch down at 1.5 px and back up above 1.65 px. A single requested level stays fixed.
 
 Middle and far village tile decks and freeform log spans can carry `HousePart.relief`. The Three adapter packs normals and cavity shade in one shared RGBA8 array atlas. Layer 0 holds tiles and layer 1 holds logs. Both layers allocate together on first use and filter independently through the mip chain. Custom renderers should use the part UVs, decode RGB as a tangent normal and use alpha for cavity shading. To retain geometric relief on those levels, set `bake.enabled` to false in `config/craftsmanship.yaml` and rebuild. Near models and direct detail 1 authoring keep their geometry. Dispose crowds before their source houses. The last house using either profile releases the array.
 

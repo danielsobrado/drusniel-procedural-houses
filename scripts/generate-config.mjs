@@ -30,9 +30,9 @@ const policies = {
     }).refine(v => v.minStepM <= v.maxStepM),
     crowd: z.strictObject({ gpuMinimum: count, indirect: z.boolean() }),
     projection: z.strictObject({
-      referenceHeight: count, errorPixels: positive, middleError: positive, farError: positive,
+      referenceHeight: count, errorPixels: positive, middleError: positive, farError: positive, shellError: positive,
       hysteresis: z.number().min(0).max(0.4), minimumSize: positive
-    }).refine(v => v.middleError < v.farError),
+    }).refine(v => v.middleError < v.farError && v.farError < v.shellError),
     bake: z.strictObject({
       enabled: z.boolean(), resolution: z.literal([64,128,256]), tileColumns: count.max(8), tileRows: count.max(8),
       logLength: positive, logDepth: positive.max(0.2), tileDepth: positive.max(0.1)

@@ -43,7 +43,7 @@ export interface HouseObject {
 }
 
 /** Distance, in house sizes, from which each level is drawn. */
-const LEVEL_FROM: Readonly<Record<HouseLevel, number>> = { near: 0, street: 2, middle: 3.5, far: 9 };
+const LEVEL_FROM: Readonly<Record<HouseLevel, number>> = { near: 0, street: 2, middle: 3.5, far: 9, shell: 16 };
 
 /** Small things are looked at from nearer than their size asks for: they count as this many metres large. */
 const SMALLEST = 6;

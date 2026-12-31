@@ -4,7 +4,7 @@ import { bakeOcclusion } from '../kernel/occlusion.js';
 import { weldGeometry } from '../kernel/weldGeometry.js';
 import { createProceduralWorkshopComponentParts } from '../kernel/workshop/ProceduralWorkshopComponentParts.js';
 import { withOpenHouse, withShutHouse } from '../kernel/workshop/OpenHouseMode.js';
-import { withDistanceBake, withGeometryOnly, withStreetDetail } from '../kernel/workshop/WorkshopGeometryMode.js';
+import { withDistanceBake, withGeometryOnly, withShell, withStreetDetail } from '../kernel/workshop/WorkshopGeometryMode.js';
 import { isFullLevel, meshBytes, type HouseComponent, type HouseFire, type HouseLevel, type HouseMesh, type HousePart, type HouseSlot } from './HouseMesh';
 import { buildInterior, type NotedOpenings } from './interior/buildInterior';
 import { findEaves } from './eaves';
@@ -90,6 +90,19 @@ interface OpenHouse {
   readonly steps: Readonly<Record<string, number>>;
 }
 
+const CASTLES: ReadonlySet<HouseRecipe['archetype']> = new Set(['wall', 'tower', 'square-tower', 'gatehouse', 'manor']);
+/** Whether it can be built as plain walls. Free-form designs, houses and wings built on are laid by other generators. */
+const hasShell = ({ archetype, composition, edits }: HouseRecipe): boolean =>
+  CASTLES.has(archetype) && composition.primitives.length === 0 && !edits?.extensions?.length;
+
+/** What nobody makes out on a castle that far away. */
+const SHELL_DROPPED: ReadonlySet<HouseSlot> = new Set(['metal', 'foliage', 'glow']);
+
+function buildShell(recipe: HouseRecipe): OpenHouse {
+  const house = withShell(true, () => build(recipe, true, false));
+  return { ...house, parts: house.parts.filter(({ slot }) => !SHELL_DROPPED.has(slot)) };
+}
+
 /** Everything but shade and levels. The middle and the far level start from the same plain house. */
 function build(recipe: HouseRecipe, plain: boolean, components: boolean, interior = false): OpenHouse {
   const watch = stopwatch();
@@ -104,14 +117,16 @@ function build(recipe: HouseRecipe, plain: boolean, components: boolean, interio
 
 function finish(recipe: HouseRecipe, house: OpenHouse, level: HouseLevel, interior = false, bake: import('./houseMessages').Bake = 'legacy'): HouseMesh {
   const watch = stopwatch();
-  const shell = isFullLevel(level) ? house.parts : lighterHouse(house.parts, recipe, level, house.pieces);
+  const plainWalls = level === 'shell' && hasShell(recipe);
+  const shell = isFullLevel(level) || plainWalls ? house.parts : lighterHouse(house.parts, recipe, level === 'shell' ? 'far' : level, house.pieces);
   if (!isFullLevel(level)) watch.lap('lighten');
   const furnished = interior ? buildInterior(recipe, shell, boundsOf(shell), house.noted, watch.lap, bake) : null;
   const open = furnished?.parts ?? shell;
-  const occlusion = bakeOcclusion(open);
+  // A face as large as a wall has no place for shade but its corners, and one dark corner would darken all of it.
+  const occlusion = plainWalls ? open.map(({ positions }) => new Uint8Array(positions.length / 3).fill(255)) : bakeOcclusion(open);
   watch.lap('occlusion');
   const parts = open.map((part, index): HousePart => ({ ...part, occlusion: occlusion[index] as Uint8Array, room: furnished?.light?.[index] ?? null }));
-  const eaves = level === 'far' ? new Float32Array() : findEaves(shell, house.noted.flues);
+  const eaves = level === 'far' || level === 'shell' ? new Float32Array() : findEaves(shell, house.noted.flues);
   watch.lap('eaves');
   const steps = { ...house.steps, ...watch.steps };
   return {
@@ -166,6 +181,7 @@ export function generateHouseLevels(
   return levels.map((level) => {
     if (level === 'near') return finish(recipe, build(recipe, false, components, interior), level, interior, bake);
     if (level === 'street') return finish(recipe, withStreetDetail(() => build(recipe, false, components)), level);
+    if (level === 'shell' && hasShell(recipe)) return finish(recipe, buildShell(recipe), level);
     plain ??= build(recipe, true, false);
     return finish(recipe, plain, level);
   });

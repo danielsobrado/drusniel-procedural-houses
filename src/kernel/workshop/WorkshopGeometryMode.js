@@ -50,3 +50,21 @@ export function withStreetDetail(generate) {
 }
 
 export const isStreetDetail = () => street;
+
+let shell = false;
+
+/**
+ * Builds a castle for the far distance while `generate` runs: walls as plain faces, merlons as blocks, and a door or a window as one face.
+ * @template T @param {boolean} enabled @param {() => T} generate @returns {T}
+ */
+export function withShell(enabled, generate) {
+  const previous = shell;
+  shell = enabled;
+  try {
+    return generate();
+  } finally {
+    shell = previous;
+  }
+}
+
+export const isShell = () => shell;
