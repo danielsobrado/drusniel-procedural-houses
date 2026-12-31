@@ -21,7 +21,9 @@ const overlapsVertically = (a, b) => a.bottom < topOf(b) + V_PAD && b.bottom < t
 const overlapsHorizontally = (aX, aW, bX, bW) => Math.abs(aX - bX) < (aW + bW) / 2 + GAP - EPS;
 const overlapsPair = (a, b) => overlapsVertically(a, b) && overlapsHorizontally(a.centerX, a.width, b.centerX, b.width);
 
+/** Lowers what stands too high under a beam. A door stays on its floor, however low the storey: raised, it would leave a sill to climb over. */
 function clampOpeningHeadroom(opening, wall) {
+  if (opening.door) return opening;
   const headroom = headroomOf(opening, wall.hasUpper);
   const height = opening.springHeight + opening.radius;
   const maxTop = wall.height - headroom;

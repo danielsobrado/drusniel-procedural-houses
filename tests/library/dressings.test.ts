@@ -118,6 +118,22 @@ describe('a dressed house in a street', () => {
     }
   });
 
+  /** Every cottage: its ground storey is so low that its door nearly reaches the beams. */
+  const cottages = recipes.filter(({ recipe }) => recipe.variant === 'cottage').map((pooled) => [pooled.key, pooled] as const);
+  test.each([...samples, ...cottages])('can be walked into through its open door: %s', (_name, { recipe, openings }) => {
+    const door = openings.find(({ id }) => id === recipe.openDoorId);
+    if (!door) return;
+    const [x, , z] = door.at as [number, number, number], half = door.size[0]! / 2 - 0.15;
+    let inTheWay = 0;
+    for (const { positions } of generateHouse({ ...recipe, dressing: recipe.dressing ?? 'timber' }, { level: 'street' }).parts) {
+      for (let at = 0; at < positions.length; at += 3) {
+        const up = positions[at + 1]!;
+        if (Math.abs(positions[at]! - x) < half && up > 0.2 && up < 1.5 && Math.abs(positions[at + 2]! - z) < 0.4) inTheWay += 1;
+      }
+    }
+    expect(inTheWay).toBe(0);
+  });
+
   test('has dressed stone at its corners when the dressing says so', () => {
     const stone = (dressing: HouseDressing) => generateHouse(house('rowhouse', dressing), { level: 'street' }).parts
       .filter(({ slot }) => slot === 'stone').reduce((sum, { indices }) => sum + indices.length, 0);
