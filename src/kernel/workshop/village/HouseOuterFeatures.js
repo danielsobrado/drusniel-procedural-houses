@@ -90,12 +90,8 @@ export function buildOuterStair(kit, ground, layout) {
   const { x, floor, steps, landing, foot } = layout;
   const stone = ground.wall === 'stone';
   kit.within(storeyRoot(ground), () => {
-    buildStairs(kit, [x, 0, foot], [x, floor, landing[1]], { width: STAIR_WIDTH, steps, material: stone ? 'stone' : 'wood' });
-    if (stone) {
-      kit.stone({ width: STAIR_WIDTH, height: floor + 0.3, depth: LANDING, position: [x, (floor - 0.3) / 2, (landing[0] + landing[1]) / 2] },
-        { category: 'ashlar', heightRatio: 0.5 });
-      return;
-    }
+    buildStairs(kit, [x, 0, foot], [x, floor, landing[1]], { width: STAIR_WIDTH, steps, material: stone ? 'stone' : 'wood', landing: stone ? LANDING : 0 });
+    if (stone) return;
     const half = STAIR_WIDTH / 2;
     buildDeck(kit, { x0: x - half, x1: x + half, z0: landing[0], z1: landing[1], y: floor });
     // Rail on the open edge: posts up the flight, a sloped rail, then round the landing.

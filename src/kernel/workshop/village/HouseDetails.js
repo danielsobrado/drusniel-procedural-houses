@@ -141,16 +141,43 @@ function raiseChimney(kit, { x, z, width = 0.9, depth = 0.9, y0, y1, pots = 2 })
   }
 }
 
+/** Metres the lowest course of a stone flight reaches into the ground. */
+const FLIGHT_FOOTING = 0.25;
+/** Risers in one course of a stone flight's body, and the treads one of its stones is long: from, and how many more. */
+const COURSE_RISERS = 2, STONE_TREADS = [2, 1.4];
+
+/**
+ * The body under a stone flight and its landing: level courses of staggered stones, each course starting where the
+ * steps have risen clear of it. `at(along)` is the plan point that far up the flight.
+ */
+function layFlightBody(kit, { at, yaw, base, rise, tread, end, steps, width }) {
+  const course = rise * COURSE_RISERS, seed = kit.nextSeed;
+  for (let row = 0; (row + 1) * COURSE_RISERS < steps; row += 1) {
+    const bottom = base + row * course - (row === 0 ? FLIGHT_FOOTING : 0), top = base + (row + 1) * course;
+    let along = (row + 1) * COURSE_RISERS * tread;
+    for (let stone = 0; end - along > 0.02; stone += 1) {
+      const dice = Math.abs(Math.sin(seed + row * 12.9898 + stone * 78.233) * 43758.5453) % 1;
+      const wanted = tread * (STONE_TREADS[0] + dice * STONE_TREADS[1]) * (stone === 0 && row % 2 ? 0.6 : 1);
+      // What is left at the end is never a sliver.
+      const length = end - along - wanted < tread ? end - along : wanted;
+      const [x, z] = at(along + length / 2);
+      kit.stone({ width, height: top - bottom, depth: length, position: [x, (top + bottom) / 2, z], rotation: [0, yaw, 0] },
+        { category: 'ashlar', heightRatio: row * COURSE_RISERS / steps });
+      along += length;
+    }
+  }
+}
+
 /**
  * A straight flight from `from` to `to` (world points; `to` is the top
- * landing). Stone flights are solid blocks down to `from.y`; timber flights are
- * treads on a pair of strings.
+ * landing). Stone flights are treads on a coursed body, which runs on under
+ * `landing` metres of level top; timber flights are treads on a pair of strings.
  */
 export function buildStairs(kit, from, to, options = {}) {
   kit.lane('stairs', () => layStairs(kit, from, to, options));
 }
 
-function layStairs(kit, from, to, { width = 1.1, steps = 8, material = 'stone' } = {}) {
+function layStairs(kit, from, to, { width = 1.1, steps = 8, material = 'stone', landing = 0 } = {}) {
   const dx = to[0] - from[0];
   const dz = to[2] - from[2];
   const [low, high] = [0, 2].map((axis) => [Math.min(from[axis], to[axis]) - width / 2, Math.max(from[axis], to[axis]) + width / 2]);
@@ -159,12 +186,15 @@ function layStairs(kit, from, to, { width = 1.1, steps = 8, material = 'stone' }
   const yaw = Math.atan2(dx, dz);
   const rise = (to[1] - from[1]) / steps;
   const tread = run / steps;
+  /** Where the courses under a step end: it is one block from there up. */
+  const bed = (step) => from[1] + (step < COURSE_RISERS ? -FLIGHT_FOOTING : Math.floor(step / COURSE_RISERS) * COURSE_RISERS * rise);
+  const at = (along) => [from[0] + dx / run * along, from[2] + dz / run * along];
   for (let step = 0; step < steps; step += 1) {
     const t = (step + 0.5) / steps;
     const top = from[1] + rise * (step + 1);
     const centre = [from[0] + dx * t, 0, from[2] + dz * t];
     if (material === 'stone') {
-      const height = top - from[1] + 0.2;
+      const height = top - bed(step);
       kit.stone({
         width,
         height,
@@ -181,6 +211,13 @@ function layStairs(kit, from, to, { width = 1.1, steps = 8, material = 'stone' }
         rotation: [0, yaw, 0],
         detail: 1,
       }));
+    }
+  }
+  if (material === 'stone') {
+    layFlightBody(kit, { at, yaw, base: from[1], rise, tread, end: run + landing, steps, width });
+    if (landing > 0) {
+      const under = bed(steps - 1), [x, z] = at(run + landing / 2);
+      kit.stone({ width, height: to[1] - under, depth: landing, position: [x, (to[1] + under) / 2, z], rotation: [0, yaw, 0] }, { category: 'ashlar', heightRatio: 0.5 });
     }
   }
   if (material !== 'stone') {

@@ -103,9 +103,7 @@ export function cottageDesign(recipe) {
         const steps = Math.max(6, Math.round(floor / 0.2));
         const run = steps * 0.28;
         const x = wing.x1 + 0.62;
-        buildStairs(kit, [x, 0, main.z1 + 1.35 + run], [x, floor, main.z1 + 1.35], { width: 1.05, steps });
-        // Landing in front of the wing's first-floor door.
-        kit.stone({ width: 1.05, height: floor + 0.3, depth: 1.15, position: [x, (floor - 0.3) / 2, main.z1 + 0.78] }, { category: 'ashlar', heightRatio: 0.5 });
+        buildStairs(kit, [x, 0, main.z1 + 1.35 + run], [x, floor, main.z1 + 1.35], { width: 1.05, steps, landing: 1.15 }); // in front of the wing's first-floor door
       });
     },
   });
