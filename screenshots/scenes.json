@@ -1,0 +1,15 @@
+{
+  "cottage-morning": { "shows": "A single cottage in morning light", "shot": {"design": "house-cottage", "time": "morning"} },
+  "cottage-close": { "shows": "Walls, timber and thatch from close by", "shot": {"design": "house-cottage", "time": "morning", "camera": {"bearing": 20, "lift": 8, "closer": 2.6}} },
+  "inn-frostgard-sunset": { "shows": "A Frostgard inn in snow at sunset", "shot": {"design": "frostgard-inn-tavern", "time": "sunset", "scene": {"snow": 0.8, "flakes": 0.5}} },
+  "room-frostgard": { "shows": "Inside the Frostgard inn at noon", "shot": {"design": "frostgard-inn-tavern", "time": "noon", "inside": {}} },
+  "inn-zuraldi-wet": { "shows": "A Zuraldi inn after rain", "shot": {"design": "zuraldi-inn-tavern", "time": "overcast", "scene": {"wet": 0.8}} },
+  "room-zuraldi": { "shows": "Inside the Zuraldi inn in the morning", "shot": {"design": "zuraldi-inn-tavern", "time": "morning", "inside": {}} },
+  "inn-goblin": { "shows": "A goblin inn", "shot": {"design": "grukmar-goblin-inn-tavern", "time": "morning", "scene": {"wet": 0.5}} },
+  "room-goblin": { "shows": "Inside the goblin inn", "shot": {"design": "grukmar-goblin-inn-tavern", "time": "morning", "inside": {}} },
+  "walls-courtyard": { "shows": "Free walls round a courtyard", "shot": {"walls": "courtyard", "time": "morning"} },
+  "village-frostgard-night": { "shows": "A Frostgard village street at night", "shot": {"mode": "village", "village": {"people": "frostgard"}, "time": "night", "scene": {"snow": 0.8, "flakes": 0.5}, "camera": {"street": 1.65}} },
+  "village-zuraldi-street": { "shows": "A Zuraldi village street in the morning", "shot": {"mode": "village", "village": {"people": "zuraldi"}, "time": "morning", "camera": {"street": 1.65}} },
+  "village-contia-desert": { "shows": "A whole Contia village in the desert", "shot": {"mode": "village", "village": {"people": "contia"}, "site": {"biome": "hotDesert"}, "time": "morning"} },
+  "village-wyrmreach-sunset": { "shows": "A Wyrmreach village street at sunset", "shot": {"mode": "village", "village": {"people": "wyrmreach"}, "time": "sunset", "camera": {"street": 1.65}} }
+}

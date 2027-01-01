@@ -1,6 +1,6 @@
 import { restorePassState, savePassState } from './passState.js';
 import { Box3, DirectionalLight, Matrix4, Mesh, MeshStandardNodeMaterial, RenderPipeline, Scene, Vector3 } from 'three/webgpu';
-import { builtinAOContext, builtinGIContext, metalness, mrt, normalView, output, pass, roughness, screenUV, vec2, vec4 } from 'three/tsl';
+import { builtinAOContext, builtinIndirectDiffuseContext, metalness, mrt, normalView, output, pass, roughness, screenUV, vec2, vec4 } from 'three/tsl';
 import { lighting } from './LightingPolicy';
 
 function proxies(stage, resources) {
@@ -135,7 +135,10 @@ export async function compareLighting(stage, mode) {
         effect.bounces = 0;
         effect.aoMinVisibility.value = 1;
         effect.useTemporalFiltering = false;
-        beauty.contextNode = builtinGIContext(effect.getAONode().sample(screenUV).r, effect.getGINode().sample(screenUV).rgb);
+        // Coverage takes from a surface's own ambient light what the occlusion did.
+        beauty.contextNode = builtinIndirectDiffuseContext(
+          vec4(effect.getGINode().sample(screenUV).rgb, effect.getAONode().sample(screenUV).r.oneMinus())
+        );
       } else throw Error('Unknown lighting comparison');
     }
     check();

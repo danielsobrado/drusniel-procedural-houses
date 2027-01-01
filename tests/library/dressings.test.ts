@@ -11,7 +11,7 @@ import {
 import fixture from '../fixtures/world-builder-recipes.json';
 
 interface Opening { readonly id: string; readonly kind: string; readonly at: readonly number[]; readonly yaw: number; readonly size: readonly number[] }
-interface Pooled { readonly key: string; readonly recipe: HouseRecipeInput; readonly openings: readonly Opening[] }
+interface Pooled { readonly key: string; readonly recipe: HouseRecipeInput & { readonly openDoorId?: string }; readonly openings: readonly Opening[] }
 /** What the game's towns are built from: scripts/export-house-style-recipes.mjs of the world builder. */
 const recipes = fixture.recipes as unknown as readonly Pooled[];
 

@@ -51,6 +51,7 @@
     "./walls-worker": "./package-dist/walls-worker.js"
   },
   "scripts": {
+    "screenshots": "node tools/screenshots.mjs",
     "generate:config": "node scripts/generate-config.mjs",
     "generate:tags": "node scripts/generate-library-tags.mjs",
     "check:config": "node scripts/generate-config.mjs --check",
@@ -75,13 +76,13 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "@types/three": "0.187.0",
+    "@types/three": "0.188.0",
     "gh-pages": "^6.3.0",
     "js-yaml": "4.3.2",
     "playwright-core": "^1.66.1",
     "polygon-clipping": "0.15.7",
     "straight-skeleton": "1.1.0",
-    "three": "0.187.0",
+    "three": "0.188.0",
     "typescript": "7.0.2",
     "vite": "8.2.1",
     "vitest": "4.1.11",
