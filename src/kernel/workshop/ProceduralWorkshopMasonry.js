@@ -207,7 +207,7 @@ function createCourseWave(seed, courseCount, amplitude = 0.022) {
  * openings given along it (unrolledOpenings). `ageing` is createStoneAgeing's.
  *
  * `stacked` are courses that other walls share, and `ends(row)` the two lengths at the ends of a
- * course that belong to corner blocks.
+ * course that belong to corner blocks. A `butted` wall ends against others, so its bed runs up to them.
  */
 export function buildWallCourses(recipe, {
   width = recipe.width,
@@ -226,6 +226,7 @@ export function buildWallCourses(recipe, {
   ageing = null,
   stacked: laid = null,
   ends = null,
+  butted = false,
 } = {}) {
   const random = createRandom(mixSeed(recipe.seed, seedOffset));
   const geometries = [];
@@ -375,12 +376,16 @@ export function buildWallCourses(recipe, {
       }
     }
   }
-  if (bedding) bedding.push(...layBedding(courses, runsByCourse, { depth, centerX, centerZ, yaw }));
+  if (bedding) bedding.push(...layBedding(courses, runsByCourse, { width, depth, centerX, centerZ, yaw, butted }));
   return geometries;
 }
 
-/** How far the bed stands back from either face of the courses: the depth of a raked joint. */
+/** How far the bed stands back from the courses, at their faces and at their ends: the depth of a raked joint. */
 export const BED_RECESS = 0.05;
+/** Thinnest and shortest bed laid, in metres. */
+const MIN_BED = 0.02;
+/** Two lengths nearer than this are one, in metres. */
+const EDGE = 1e-6;
 
 /** What shows between a house's stones: lime and the dust of the stones, a little darker than they are. */
 export function jointCore(kit, geometry) {
@@ -392,20 +397,31 @@ export function jointCore(kit, geometry) {
  * Mortar behind the courses, one box per run, merged up the wall while the runs
  * stay the same, so it stops where the stones stop at every opening.
  */
-function layBedding(courses, runsByCourse, { depth, centerX, centerZ, yaw }) {
+function layBedding(courses, runsByCourse, { width, depth, centerX, centerZ, yaw, butted }) {
   const beds = [];
+  /** Whether the end of a run is hidden: by the wall it butts against, or by the corner block it is already cut back to. */
+  const isCovered = (edge) => {
+    const inset = width / 2 - Math.abs(edge);
+    return inset < EDGE ? butted : inset <= BED_RECESS + EDGE;
+  };
+  const covers = (a, b) => b.every(([s, e]) => a.some(([from, to]) => from <= s && to >= e));
+  /** Where two beds meet, the wider one stops short, so that none shows level with the stones of a sill or a head. */
+  const meeting = (y, below, above) => y + (covers(below, above) ? -BED_RECESS : covers(above, below) ? BED_RECESS : 0);
   const sameRuns = (a, b) => a.length === b.length && a.every(([s, e], i) => s === b[i][0] && e === b[i][1]);
   for (let first = 0; first < courses.length;) {
     let last = first;
     while (last + 1 < courses.length && sameRuns(runsByCourse[last + 1], runsByCourse[first])) last += 1;
-    const bottom = courses[first].y - courses[first].height / 2;
-    const top = courses[last].y + courses[last].height / 2;
+    const foot = courses[first].y - courses[first].height / 2, head = courses[last].y + courses[last].height / 2;
+    const bottom = first > 0 ? meeting(foot, runsByCourse[first - 1], runsByCourse[first]) : foot;
+    const top = last + 1 < courses.length ? meeting(head, runsByCourse[last], runsByCourse[last + 1]) : head;
     for (const [start, end] of runsByCourse[first]) {
-      const middle = (start + end) / 2;
+      const from = start + (isCovered(start) ? 0 : BED_RECESS), to = end - (isCovered(end) ? 0 : BED_RECESS);
+      if (to - from < MIN_BED || top - bottom < MIN_BED) continue;
+      const middle = (from + to) / 2;
       beds.push(beveledBox({
-        width: end - start,
+        width: to - from,
         height: top - bottom,
-        depth: Math.max(0.02, depth - BED_RECESS * 2),
+        depth: Math.max(MIN_BED, depth - BED_RECESS * 2),
         position: [centerX + Math.cos(yaw) * middle, (bottom + top) / 2, centerZ - Math.sin(yaw) * middle],
         rotation: [0, yaw, 0],
         detail: 1,

@@ -122,6 +122,7 @@ export function layStoneWall(kit, facade, { thickness, openings = [], ground = f
     openings: openingsForSpan(openings, facade, span, baseShift),
     seedOffset: kit.seedOffset(),
     bedding,
+    butted: !bond && span.start > 0,
     ...(bond ? { stacked: bond.stacked, ends: (row) => CORNERS_OF[facade.side].map((corner, end) => cornerOf(facade, end, skip) ? bond.reach(row, ...corner, facade.side === 'front' || facade.side === 'back' ? 0 : 1) : 0) } : {}),
   });
   for (const stone of stones) kit.add('stone', stone.translate(0, y0, 0));

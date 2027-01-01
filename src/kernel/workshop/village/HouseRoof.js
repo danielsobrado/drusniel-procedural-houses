@@ -268,6 +268,9 @@ function gableProfile(surface, end, drop) {
   return points;
 }
 
+/** Metres a gable's infill stands behind the wall it laps, so the two never share a face. */
+const GABLE_SETBACK = 0.006;
+
 /** Triangular (or bell-cast) infill closing a gable end under the roof deck. */
 function gablePanel(kit, surface, end, material, thickness = 0.2) {
   const shape = new THREE.Shape();
@@ -282,7 +285,7 @@ function gablePanel(kit, surface, end, material, thickness = 0.2) {
   geometry.translate(0, 0, -thickness / 2);
   const along = new THREE.Vector3(surface.alongAxis[0] * end, 0, surface.alongAxis[1] * end);
   const across = new THREE.Vector3(-surface.acrossAxis[0] * end, 0, -surface.acrossAxis[1] * end);
-  const origin = surface.toWorld(end * (surface.halfSpan - thickness / 2), 0, 0);
+  const origin = surface.toWorld(end * (surface.halfSpan - thickness / 2 - GABLE_SETBACK), 0, 0);
   geometry.applyMatrix4(new THREE.Matrix4()
     .makeBasis(across, new THREE.Vector3(0, 1, 0), along)
     .setPosition(origin[0], 0, origin[2]));

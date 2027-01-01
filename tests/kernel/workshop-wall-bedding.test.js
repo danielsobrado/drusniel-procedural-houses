@@ -32,3 +32,31 @@ test('a house wall is bedded in mortar behind its stones, open at its door', () 
   // Without a bed asked for, the courses are unchanged.
   assert.equal(buildWallCourses(recipe, { openings: [door] }).length, stones.length);
 });
+
+test('the bed stands back from every end of the stones, so that it never shares a face with them', () => {
+  const window = { centerX: -1.6, bottom: 1, width: 0.9, springHeight: 1, radius: 0, rectangular: true };
+  const bedsOf = (options) => {
+    const bedding = [];
+    const stones = buildWallCourses(recipe, { openings: [door, window], bedding, ...options });
+    return { stones: stones.map(boxOf), beds: bedding.map(boxOf) };
+  };
+  const { stones, beds } = bedsOf();
+  for (const { centerX, width, bottom } of [door, window]) {
+    const y = bottom + 0.5, beside = beds.filter((box) => box.min.y < y && box.max.y > y);
+    const left = Math.max(...beside.filter((box) => box.max.x < centerX).map((box) => box.max.x));
+    const right = Math.min(...beside.filter((box) => box.min.x > centerX).map((box) => box.min.x));
+    assert.ok(left <= centerX - width / 2 - BED_RECESS + 1e-3, `left jamb at ${left.toFixed(3)}`);
+    assert.ok(right >= centerX + width / 2 + BED_RECESS - 1e-3, `right jamb at ${right.toFixed(3)}`);
+  }
+  // Under a sill and over a head it stands back from the stones as well.
+  const over = (boxes) => boxes.filter((box) => box.min.x < window.centerX && box.max.x > window.centerX);
+  const middle = window.bottom + window.springHeight / 2;
+  const below = (boxes) => Math.max(...over(boxes).map((box) => box.max.y).filter((y) => y < middle));
+  const above = (boxes) => Math.min(...over(boxes).map((box) => box.min.y).filter((y) => y > middle));
+  assert.ok(below(stones) - below(beds) > BED_RECESS / 2, 'sill');
+  assert.ok(above(beds) - above(stones) > BED_RECESS / 2, 'head');
+  // A free end is set back; one that another wall covers reaches it.
+  const reach = (list) => Math.max(...list.map((box) => box.max.x));
+  assert.ok(Math.abs(reach(beds) - (recipe.width / 2 - BED_RECESS)) < 1e-3);
+  assert.ok(Math.abs(reach(bedsOf({ butted: true }).beds) - recipe.width / 2) < 1e-3);
+});
