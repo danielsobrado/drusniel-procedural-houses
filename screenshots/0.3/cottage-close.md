@@ -4,7 +4,7 @@
 
 Walls, timber and thatch from close by.
 
-Version 0.3, commit ebabb91b5 with changes not yet committed, 1920 × 1080, drawn by WebGPU, at the quality the Lab starts with.
+Version 0.3, commit 9cb3d324e, 1920 × 1080, drawn by WebGPU, at the quality the Lab starts with.
 
 Take it again:
 
